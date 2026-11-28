@@ -269,11 +269,11 @@ async function hlsFromLink(rawUrl) {
   if (!/^https:\/\//i.test(url)) return null;
 
   function acceptedMedia(media, referer) {
-    const value = clean(media).split('#')[0];
+    const value = clean(media).split('#')[0].replace(/^http:\/\//i, 'https://');
     if (!/^https:\/\//i.test(value) || !/\.m3u8(?:[?#]|$)/i.test(value)) return null;
     const h = hostOf(value);
     // 仅允许已确认的公开 HLS CDN：原有 ooo0ooo 与 88 看球提供的 rtmpcdn。
-    const allowedHost = /(?:^|\.)ooo0ooo\.top$/.test(h) || h === 'rtmpcdn.com' || h === 'www.rtmpcdn.com' || h === 'spl.tiyucdn.com';
+    const allowedHost = /(?:^|\.)ooo0ooo\.top$/.test(h) || h === 'rtmpcdn.com' || h === 'www.rtmpcdn.com' || h === 'spl.tiyucdn.com' || h === 'hls.szsummer.cn';
     if (!allowedHost) return null;
     return { url: value, referer: referer || ORIGIN + '/' };
   }
@@ -413,7 +413,11 @@ async function resolveSportsTeam(rawUrl) {
       html = await requestText('https://' + h + info.path, 'https://' + h + '/');
     } catch (e) {
       lastStatus = clean(e && e.message ? e.message : e).slice(0, 100);
-      continue;
+    }
+    // 部分旧备用播放域仅提供 HTTP 页面；只用于读取公开配置，最终媒体仍必须升级为 HTTPS 并通过 CDN 白名单。
+    if (!html && (h === 'm.sportsteam53.com' || h === 'm.jw1104.com' || h === 'play.sportsteam356.com')) {
+      try { html = await requestText('http://' + h + info.path, 'http://' + h + '/'); }
+      catch (e) { lastStatus = clean(e && e.message ? e.message : e).slice(0, 100); }
     }
     if (!html) continue;
     // steam<ID>.html 是赛事线路详情页：读取 data-play，再按 wen/pao/mgxl 优先级解析。
