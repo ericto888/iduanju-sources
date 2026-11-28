@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "修复英超、西甲等联赛分类页为空：分类统一从首页赛事快照筛选，并兼容联赛 slug 与分类名称。",
+  "description": "仅展示设备本地当天赛事；修复英超、西甲等联赛分类页筛选，88看球仅负责匹配直播线路。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
