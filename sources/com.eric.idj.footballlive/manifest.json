@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.5.7",
+  "version": "0.5.8",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "足球直播：修复比赛分钟重复显示、详情页标题遮挡，并保留赛事时区诊断。",
+  "description": "足球直播：未开赛赛事不显示初始 0-0，统一显示未开始；保留比分、比赛状态及实时分钟展示。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
