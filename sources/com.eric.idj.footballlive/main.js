@@ -584,13 +584,65 @@ async function scoreJson(url) {
   if (res.body && typeof res.body === 'object') return res.body;
   return JSON.parse(String(res.body || '{}'));
 }
+function scoreLeagueSlug(value) {
+  const raw = clean(value).replace(/^\/+|\/+$/g, '');
+  return /^[a-z0-9][a-z0-9.-]{1,63}$/i.test(raw) && !/^\d+$/.test(raw) ? raw : '';
+}
+function scoreLeagueRecord(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const nested = raw.league && typeof raw.league === 'object' ? raw.league : {};
+  const slug = scoreLeagueSlug(raw.slug || raw.leagueSlug || raw.league_slug ||
+    raw.path || raw.key || nested.slug || nested.leagueSlug || nested.league_slug ||
+    raw.id || nested.id);
+  const name = clean(raw.name || raw.displayName || raw.display_name ||
+    raw.leagueName || raw.league_name || raw.title || raw.shortName ||
+    nested.name || nested.displayName || nested.display_name ||
+    nested.leagueName || nested.league_name || nested.title || nested.shortName);
+  const abbreviation = clean(raw.abbreviation || raw.shortName || raw.short_name ||
+    raw.code || nested.abbreviation || nested.shortName || nested.short_name || nested.code);
+  if (!slug || (!name && !abbreviation)) return null;
+  return { slug: slug, name: name, abbreviation: abbreviation,
+    country: clean(raw.country || raw.countryName || raw.country_name || nested.country || nested.countryName),
+    kind: clean(raw.kind || raw.type || nested.kind || nested.type) };
+}
+function collectScoreLeagues(value, output, depth) {
+  if (!value || depth > 6) return;
+  if (Array.isArray(value)) {
+    value.forEach(function (item) { collectScoreLeagues(item, output, depth + 1); });
+    return;
+  }
+  if (typeof value !== 'object') return;
+  const row = scoreLeagueRecord(value);
+  if (row) output.push(row);
+  const containers = ['leagues', 'items', 'competitions', 'data', 'results',
+    'response', 'entries', 'records', 'list', 'content'];
+  for (let i = 0; i < containers.length; i++) {
+    const child = value[containers[i]];
+    if (child && typeof child === 'object') collectScoreLeagues(child, output, depth + 1);
+  }
+}
 async function scoreLeagues() {
-  if (scoreLeagueCache.items.length && Date.now() - scoreLeagueCache.at < 600000) return scoreLeagueCache.items;
+  if (Date.now() - scoreLeagueCache.at < 600000) return scoreLeagueCache.items;
   const data = await scoreJson(SCORE_API + '/leagues?kind=club&available=true');
-  const nested = data && data.data && typeof data.data === 'object' ? data.data : {};
-  const items = Array.isArray(data) ? data : (data.items || data.leagues || nested.items || nested.leagues || (Array.isArray(data.data) ? data.data : []));
-  scoreLeagueCache = { at: Date.now(), items: items.filter(function (x) { return x && (x.slug || x.id); }) };
-  return scoreLeagueCache.items;
+  const rows = [];
+  collectScoreLeagues(data, rows, 0);
+  const seen = Object.create(null), items = [];
+  rows.forEach(function (row) {
+    if (seen[row.slug]) return;
+    seen[row.slug] = true;
+    items.push(row);
+  });
+  scoreLeagueCache = { at: Date.now(), items: items };
+  const topKeys = data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data).slice(0, 12) : [];
+  host.log('足球直播比分联赛目录诊断：' + JSON.stringify({
+    topType: Array.isArray(data) ? 'array' : typeof data,
+    topKeys: topKeys,
+    parsedCount: items.length,
+    sample: items.slice(0, 8).map(function (x) {
+      return { slug: x.slug, name: x.name, abbreviation: x.abbreviation, country: x.country };
+    })
+  }));
+  return items;
 }
 function normalizeTeamName(value) {
   return clean(value).toLowerCase().normalize ? clean(value).toLowerCase().normalize('NFD')
@@ -604,33 +656,65 @@ function sameTeamName(a, b) {
   return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 6 && (x.indexOf(y) >= 0 || y.indexOf(x) >= 0)));
 }
 function leagueForMatch(name, leagues) {
-  const value = clean(name).toLowerCase();
+  const value = clean(name).replace(/联赛|足球/g, '').trim();
   const aliases = {
-    '英超': ['premier league', 'english premier league', 'eng.1'],
-    '西甲': ['la liga', 'laliga', 'spanish la liga', 'esp.1'],
+    '英超': ['premier league', 'english premier league', 'eng.1', '英格兰超级联赛', '英格兰足球超级联赛'],
+    '西甲': ['la liga', 'laliga', 'spanish la liga', 'esp.1', '西班牙甲级联赛'],
+    '意甲': ['serie a', 'ita.1', 'italian serie a', '意大利甲级联赛'],
+    '德甲': ['bundesliga', 'ger.1', 'german bundesliga', '德国甲级联赛'],
+    '法甲': ['ligue 1', 'fra.1', 'french ligue 1', '法国甲级联赛'],
+    '欧冠': ['uefa champions league', 'champions league', 'uefa.champions', '欧冠杯', '欧洲冠军联赛'],
+    '欧联': ['uefa europa league', 'europa league', 'uefa.europa', '欧联杯', '欧洲联赛'],
+    '中超': ['chinese super league', 'chn.1', '中国足球超级联赛'],
+    '亚冠': ['afc champions league', 'afc.champions', '亚冠精英', '亚冠联赛'],
+    '足总杯': ['fa cup', 'english fa cup', 'eng.fa', '英格兰足总杯'],
+    '美职联': ['major league soccer', 'mls', 'usa.1', '美国职业足球大联盟', '美职业'],
     '英冠': ['championship', 'efl championship', 'eng.2'],
     '英甲': ['league one', 'eng.3'],
     '英乙': ['league two', 'eng.4'],
-    '足总杯': ['fa cup', 'english fa cup'],
-    '联赛杯': ['efl cup', 'carabao cup'],
-    '西乙': ['laliga 2', 'la liga 2', 'esp.2']
+    '西乙': ['laliga 2', 'la liga 2', 'esp.2'],
+    '联赛杯': ['efl cup', 'carabao cup', 'eng.league-cup']
   };
-  const wanted = aliases[name] || [value];
+  const wanted = aliases[value] || [value];
+  function normalize(value) {
+    return clean(value).toLowerCase().replace(/&/g, 'and')
+      .replace(/[^a-z0-9\u4e00-\u9fff.]+/g, ' ').trim();
+  }
   for (let i = 0; i < leagues.length; i++) {
-    const l = leagues[i], label = (clean(l.name) + ' ' + clean(l.abbreviation) + ' ' + clean(l.slug)).toLowerCase();
-    for (let j = 0; j < wanted.length; j++) if (label.indexOf(wanted[j]) >= 0) return l.slug || l.id;
+    const league = leagues[i];
+    const label = normalize([league.name, league.abbreviation, league.slug, league.country].join(' '));
+    for (let j = 0; j < wanted.length; j++) {
+      const token = normalize(wanted[j]);
+      if (token && (label === token || label.indexOf(token) >= 0 || (token.indexOf(label) >= 0 && label.length >= 4))) {
+        return league.slug;
+      }
+    }
   }
   return '';
 }
-function scoreboardEvents(payload) {
+function scoreboardEvents(payload, depth) {
+  const level = Number(depth) || 0;
+  if (!payload || level > 6) return [];
   if (Array.isArray(payload)) return payload;
-  if (payload && Array.isArray(payload.events)) return payload.events;
-  if (payload && Array.isArray(payload.items)) return payload.items;
-  if (payload && Array.isArray(payload.data)) return payload.data;
-  if (payload && payload.data && typeof payload.data === 'object') return scoreboardEvents(payload.data);
-  if (payload && Array.isArray(payload.leagues)) {
+  if (typeof payload !== 'object') return [];
+  const arrays = ['events', 'items', 'matches', 'fixtures', 'results', 'response'];
+  for (let i = 0; i < arrays.length; i++) {
+    if (Array.isArray(payload[arrays[i]])) return payload[arrays[i]];
+  }
+  const nested = ['data', 'scoreboard', 'content', 'result'];
+  for (let j = 0; j < nested.length; j++) {
+    if (payload[nested[j]] && typeof payload[nested[j]] === 'object') {
+      const found = scoreboardEvents(payload[nested[j]], level + 1);
+      if (found.length) return found;
+    }
+  }
+  if (Array.isArray(payload.leagues)) {
     const out = [];
-    payload.leagues.forEach(function (l) { if (l && Array.isArray(l.events)) out.push.apply(out, l.events); });
+    payload.leagues.forEach(function (league) {
+      if (!league) return;
+      const found = scoreboardEvents(league.events || league.items || league.matches || [], level + 1);
+      out.push.apply(out, found);
+    });
     return out;
   }
   return [];
@@ -694,45 +778,79 @@ async function enrichWithScoreApi(matches) {
   if (!matches || !matches.length) return matches || [];
   try {
     const leagues = await scoreLeagues(), requests = Object.create(null), leagueByMatch = Object.create(null);
-    matches.forEach(function (m) {
-      const slug = leagueForMatch(m.league, leagues);
-      if (!slug) return;
-      const date = scoreDate(m.date), key = slug + '|' + date;
-      leagueByMatch[m.id] = { slug: slug, date: date };
+    const unmatchedLeagues = Object.create(null);
+    matches.forEach(function (match) {
+      const slug = leagueForMatch(match.league, leagues);
+      if (!slug) {
+        const label = clean(match.league) || '(空联赛)';
+        unmatchedLeagues[label] = (unmatchedLeagues[label] || 0) + 1;
+        return;
+      }
+      const date = scoreDate(match.date), key = slug + '|' + date;
+      leagueByMatch[match.id] = { slug: slug, date: date };
       if (!requests[key]) requests[key] = { slug: slug, date: date };
     });
     const keys = Object.keys(requests);
+    host.log('足球直播比分匹配诊断：' + JSON.stringify({
+      matchCount: matches.length,
+      leagueCatalogCount: leagues.length,
+      matchedMatchCount: Object.keys(leagueByMatch).length,
+      scoreboardRequestCount: keys.length,
+      unmatchedLeagueNames: unmatchedLeagues,
+      requestSample: keys.slice(0, 8)
+    }));
     const fetched = await Promise.all(keys.map(async function (key) {
-      const q = requests[key], cacheKey = q.slug + '|' + q.date, cached = scoreBoardCache[cacheKey];
-      if (cached && Date.now() - cached.at < SCORE_CACHE_MS) return { key: key, events: cached.events };
+      const query = requests[key], cacheKey = query.slug + '|' + query.date;
+      const cached = scoreBoardCache[cacheKey];
+      if (cached && Date.now() - cached.at < SCORE_CACHE_MS) {
+        return { key: key, events: cached.events, cached: true };
+      }
       try {
-        const data = await scoreJson(SCORE_API + '/' + encodeURIComponent(q.slug) + '/scoreboard?dates=' + q.date);
+        const data = await scoreJson(SCORE_API + '/' + encodeURIComponent(query.slug) + '/scoreboard?dates=' + query.date);
         const events = scoreboardEvents(data);
         scoreBoardCache[cacheKey] = { at: Date.now(), events: events };
-        return { key: key, events: events };
+        host.log('足球直播比分赛事目录：' + JSON.stringify({
+          league: query.slug, date: query.date, eventCount: events.length,
+          responseKeys: data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data).slice(0, 10) : []
+        }));
+        return { key: key, events: events, cached: false };
       } catch (e) {
-        host.log('足球直播比分 API 暂不可用：' + q.slug + ' ' + clean(e && e.message ? e.message : e));
-        return { key: key, events: [] };
+        host.log('足球直播比分 API 暂不可用：' + query.slug + ' ' + clean(e && e.message ? e.message : e));
+        return { key: key, events: [], cached: false };
       }
     }));
     const eventMap = Object.create(null);
-    fetched.forEach(function (x) { eventMap[x.key] = x.events; });
-    matches.forEach(function (m) {
-      const ref = leagueByMatch[m.id];
+    fetched.forEach(function (result) { eventMap[result.key] = result.events; });
+    let matchedCount = 0;
+    const unmatchedTeams = [];
+    matches.forEach(function (match) {
+      const ref = leagueByMatch[match.id];
       if (!ref) return;
-      const found = findApiEvent(m, eventMap[ref.slug + '|' + ref.date] || []);
-      if (!found) return;
-      const e = found.event, teams = found.teams, state = apiEventStatus(e);
-      m.apiLeague = ref.slug;
-      m.apiEventId = clean(e.id || e.uid || '');
-      if (teams.home.score != null) m.homeScore = teams.home.score;
-      if (teams.away.score != null) m.awayScore = teams.away.score;
-      if (teams.home.logo) m.homeLogo = teams.home.logo;
-      if (teams.away.logo) m.awayLogo = teams.away.logo;
-      if (state.status) m.status = state.status;
-      if (state.elapsedTime) m.elapsedTime = state.elapsedTime;
-      if (state.statusText) m.apiStatusText = state.statusText;
+      const found = findApiEvent(match, eventMap[ref.slug + '|' + ref.date] || []);
+      if (!found) {
+        if (unmatchedTeams.length < 8) unmatchedTeams.push({
+          league: match.league, home: match.home, away: match.away, date: match.date
+        });
+        return;
+      }
+      matchedCount++;
+      const event = found.event, teams = found.teams, state = apiEventStatus(event);
+      match.apiLeague = ref.slug;
+      match.apiEventId = clean(event.id || event.uid || '');
+      if (teams.home.score != null) match.homeScore = teams.home.score;
+      if (teams.away.score != null) match.awayScore = teams.away.score;
+      if (teams.home.logo) match.homeLogo = teams.home.logo;
+      if (teams.away.logo) match.awayLogo = teams.away.logo;
+      if (state.status) match.status = state.status;
+      if (state.elapsedTime) match.elapsedTime = state.elapsedTime;
+      if (state.statusText) match.apiStatusText = state.statusText;
     });
+    host.log('足球直播比分匹配结果：' + JSON.stringify({
+      scoreboardCount: fetched.length,
+      eventCount: fetched.reduce(function (sum, result) { return sum + result.events.length; }, 0),
+      matchedCount: matchedCount,
+      unmatchedSample: unmatchedTeams
+    }));
   } catch (e) {
     host.log('足球直播比分 API 回退至 88 看球数据：' + clean(e && e.message ? e.message : e));
   }
@@ -797,15 +915,6 @@ export default {
     const filtered = matches.filter(function (m) { return [m.league, m.home, m.away].join(' ').toLowerCase().indexOf(q) >= 0; });
     const size = 30, start = (p - 1) * size;
     return { items: filtered.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < filtered.length };
-  },
-  async liveMatch({ id } = {}) {
-    // Lightweight metadata-only refresh contract. Future sources may populate
-    // elapsedTime, score, status or team details from any permitted live data endpoint.
-    const matchId = validMatchId(id);
-    const refreshed = await enrichWithScoreApi(await loadMatches());
-    const match = findMatch(matchId, refreshed);
-    if (!match) return null;
-    return matchItem(match).liveMatch;
   },
   async detail({ id } = {}) {
     const matchId = validMatchId(id);
