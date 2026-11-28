@@ -418,7 +418,7 @@ async function resolveSportsTeam(rawUrl) {
     if (!html) continue;
     // steam<ID>.html 是赛事线路详情页：读取 data-play，再按 wen/pao/mgxl 优先级解析。
     if (info.type === 'steam') {
-      const channels = [], re = /data-play\s*=\s*(['"])(\/play\/[^'"]+)\1[^>]*>[\\s\\S]*?<strong[^>]*>([^<]*)<\\/strong>/gi;
+      const channels = [], re = /data-play\s*=\s*(['"])(\/play\/[^'"]+)\1[^>]*>[\s\S]*?<strong[^>]*>([^<]*)<\/strong>/gi;
       let cm;
       while ((cm = re.exec(html)) !== null) {
         const path = cm[2].replace(/&amp;/g, '&');
