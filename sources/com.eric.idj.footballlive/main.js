@@ -626,11 +626,14 @@ function scoreDate(value) {
   return String(d.getFullYear()) + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
 }
 function scoreDateOffset(offset) {
-  const d = new Date(Date.now() + Number(offset || 0) * 86400000);
+  const d = new Date();
+  d.setDate(d.getDate() + Number(offset || 0));
   return String(d.getFullYear()) + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
 }
 function apiDateParts(value) {
   const raw = clean(value);
+  // Date-only values are calendar dates, not UTC instants.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return { date: raw, kickoff: '' };
   const d = new Date(raw);
   if (!isFinite(d.getTime())) return { date: raw.slice(0, 10), kickoff: '' };
   return {
@@ -781,22 +784,59 @@ function leagueForMatch(name, leagues) {
     '西乙': ['laliga 2', 'la liga 2', 'esp.2'],
     '联赛杯': ['efl cup', 'carabao cup', 'eng.league-cup']
   };
-  const wanted = aliases[value] || [value];
-  function normalize(value) {
-    return clean(value).toLowerCase().replace(/&/g, 'and')
+  function normalize(input) {
+    return clean(input).toLowerCase().replace(/&/g, 'and')
       .replace(/[^a-z0-9\u4e00-\u9fff.]+/g, ' ').trim();
   }
+  // Prefer stable API slugs: category display names may be Chinese while
+  // the API catalog's name/abbreviation fields are English.
+  const stableIds = {
+    '英超': ['eng.1'], '西甲': ['esp.1'], '意甲': ['ita.1'],
+    '德甲': ['ger.1'], '法甲': ['fra.1'], '英冠': ['eng.2'],
+    '英甲': ['eng.3'], '英乙': ['eng.4'], '西乙': ['esp.2'],
+    '中超': ['chn.1'], '美职联': ['usa.1']
+  };
+  const ids = stableIds[value] || [];
+  for (let i = 0; i < leagues.length; i++) {
+    if (ids.indexOf(normalize(leagues[i].slug)) >= 0) return leagues[i].slug;
+  }
+  const wanted = aliases[value] || [value];
   for (let i = 0; i < leagues.length; i++) {
     const league = leagues[i];
     const label = normalize([league.name, league.abbreviation, league.slug, league.country].join(' '));
     for (let j = 0; j < wanted.length; j++) {
       const token = normalize(wanted[j]);
-      if (token && (label === token || label.indexOf(token) >= 0 || (token.indexOf(label) >= 0 && label.length >= 4))) {
-        return league.slug;
-      }
+      if (token && (label === token || label.indexOf(token) >= 0 ||
+          (token.indexOf(label) >= 0 && label.length >= 4))) return league.slug;
     }
   }
   return '';
+}
+function leagueChineseName(league) {
+  const slug = clean(league && league.slug).toLowerCase();
+  const label = clean([league && league.name, league && league.abbreviation].join(' ')).toLowerCase();
+  const known = {
+    'eng.1': '英超', 'esp.1': '西甲', 'ita.1': '意甲', 'ger.1': '德甲',
+    'fra.1': '法甲', 'eng.2': '英冠', 'eng.3': '英甲', 'eng.4': '英乙',
+    'esp.2': '西乙', 'chn.1': '中超', 'usa.1': '美职联'
+  };
+  if (known[slug]) return known[slug];
+  const patterns = [
+    [/premier league|english premier/i, '英超'],
+    [/la liga|laliga|spanish primera/i, '西甲'],
+    [/serie a|italian serie/i, '意甲'], [/bundesliga/i, '德甲'],
+    [/ligue 1/i, '法甲'], [/championship|efl championship/i, '英冠'],
+    [/league one/i, '英甲'], [/league two/i, '英乙'],
+    [/laliga 2|la liga 2/i, '西乙'], [/chinese super league/i, '中超'],
+    [/major league soccer|\bmls\b/i, '美职联'],
+    [/uefa champions league|champions league/i, '欧冠'],
+    [/uefa europa league|europa league/i, '欧联'],
+    [/fa cup|english fa/i, '足总杯'], [/carabao cup|efl cup/i, '联赛杯']
+  ];
+  for (let i = 0; i < patterns.length; i++) {
+    if (patterns[i][0].test(label + ' ' + slug)) return patterns[i][1];
+  }
+  return clean(league && (league.name || league.abbreviation || league.slug));
 }
 function scoreboardEvents(payload, depth) {
   const level = Number(depth) || 0;
@@ -921,22 +961,25 @@ async function apiFixturesForLeague(league) {
   if (cached && Date.now() - cached.at < API_FIXTURE_CACHE_MS) return cached.matches;
   if (apiFixtureInflight[cacheKey]) return apiFixtureInflight[cacheKey];
   const task = (async function () {
-    // 仅展示设备本地自然日内的赛事；跨午夜后自动切换到新的一天。
-    const from = scoreDate(), to = from;
+    // API may bucket fixtures by UTC or competition-local date. Fetch a wider
+    // window, then retain only the device-local calendar day.
+    const today = scoreDate();
+    const from = scoreDateOffset(-1), to = scoreDateOffset(1);
     const fromIso = from.slice(0, 4) + '-' + from.slice(4, 6) + '-' + from.slice(6, 8);
-    const toIso = fromIso;
+    const toIso = to.slice(0, 4) + '-' + to.slice(4, 6) + '-' + to.slice(6, 8);
+    const todayIso = today.slice(0, 4) + '-' + today.slice(4, 6) + '-' + today.slice(6, 8);
     const url = SCORE_API + '/' + encodeURIComponent(league.slug) +
       '/fixtures?from=' + from + '&to=' + to + '&status=all&page=1&limit=200';
     const data = await scoreJson(url);
     const events = scoreboardEvents(data);
     const matches = events.map(function (event) { return apiMatchFromEvent(event, league); })
       .filter(function (match) {
-        return !!match && !!match.date && match.date === fromIso;
+        return !!match && !!match.date && match.date === todayIso;
       });
     apiFixtureCache[cacheKey] = { at: Date.now(), matches: matches };
     host.log('足球直播赛程窗口：' + JSON.stringify({
       league: league.slug, returned: events.length, inWindow: matches.length,
-      from: fromIso, to: toIso
+      from: fromIso, to: toIso, localToday: todayIso
     }));
     return matches;
   })();
@@ -1085,7 +1128,7 @@ async function attach88PlaybackSources(matches) {
 }
 function apiLeagueCategories(leagues) {
   return [{ id: 'all', name: '全部足球' }].concat(leagues.map(function (league) {
-    return { id: league.slug, name: league.name || league.abbreviation || league.slug,
+    return { id: league.slug, name: leagueChineseName(league),
       logo: league.logo || undefined };
   }));
 }
