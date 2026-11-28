@@ -1031,12 +1031,21 @@ function find88SourceMatch(apiMatch, sourceMatches) {
     const reverse = sameTeamName(apiMatch.home, source.away) && sameTeamName(apiMatch.away, source.home);
     if (!direct && !reverse) return;
     let score = 10;
-    if (source.date && apiMatch.date && source.date === apiMatch.date) score += 4;
+    if (source.date && apiMatch.date) {
+      const sourceDay = Date.parse(source.date.slice(0, 10) + 'T00:00:00');
+      const apiDay = Date.parse(apiMatch.date.slice(0, 10) + 'T00:00:00');
+      const dayDiff = isFinite(sourceDay) && isFinite(apiDay)
+        ? Math.round(Math.abs(sourceDay - apiDay) / 86400000) : 99;
+      // Allow a one-day timezone boundary, but never bind the same clubs from another round.
+      if (dayDiff > 1) return;
+      score += dayDiff === 0 ? 5 : 1;
+    }
     if (source.kickoff && apiMatch.kickoff) {
       const a = source.kickoff.split(':'), b = apiMatch.kickoff.split(':');
-      const diff = Math.abs((Number(a[0]) * 60 + Number(a[1])) - (Number(b[0]) * 60 + Number(b[1])));
-      if (diff <= 10) score += 3;
-      else if (diff > 180) score -= 4;
+      const am = Number(a[0]) * 60 + Number(a[1]), bm = Number(b[0]) * 60 + Number(b[1]);
+      const rawDiff = Math.abs(am - bm), diff = Math.min(rawDiff, 1440 - rawDiff);
+      if (diff <= 15) score += 4;
+      else if (diff > 180) return;
     }
     if (score > bestScore) { best = source; bestScore = score; }
   });
@@ -1061,9 +1070,15 @@ async function attach88PlaybackSources(matches) {
       attached++;
     }
   });
+  const unmatchedSample = matches.filter(function (m) { return !m.sourceMatchId; }).slice(0, 8)
+    .map(function (m) { return { league: m.apiLeague, date: m.date, kickoff: m.kickoff, home: m.home, away: m.away }; });
   host.log('足球直播 API赛事关联88播放源：' + JSON.stringify({
     apiMatchCount: matches.length, sourceMatchCount: sourceMatches.length,
-    attachedCount: attached, unattachedCount: matches.length - attached
+    attachedCount: attached, unattachedCount: matches.length - attached,
+    sourceSample: sourceMatches.slice(0, 5).map(function (m) {
+      return { date: m.date, kickoff: m.kickoff, home: m.home, away: m.away };
+    }),
+    unmatchedSample: unmatchedSample
   }));
   return matches;
 }
