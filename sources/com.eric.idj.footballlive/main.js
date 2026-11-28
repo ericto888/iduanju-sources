@@ -703,7 +703,7 @@ let scoreLeagueCache = { at: 0, items: [] };
 let scoreLeagueInflight = null;
 const scoreBoardCache = Object.create(null);
 const scoreBoardInflight = Object.create(null);
-const SCORE_CACHE_MS = 20000;
+const SCORE_CACHE_MS = 30000;
 function scoreDate(value) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean(value));
   if (m) return m[1] + m[2] + m[3];
@@ -1014,7 +1014,8 @@ let apiAllMatchesInflight = null;
 let sourceIndexCache = { at: 0, items: [] };
 let sourceIndexInflight = null;
 const API_ALL_MATCHES_CACHE_MS = 30000;
-const SOURCE_INDEX_CACHE_MS = 180000;
+// 88 赛事索引与比分无关，延长缓存以避免每次进入详情都重新抓取 12 个分类页。
+const SOURCE_INDEX_CACHE_MS = 900000;
 const apiMatchCache = Object.create(null);
 function apiMatchFromEvent(event, league) {
   const teams = apiEventTeams(event);
@@ -1106,9 +1107,14 @@ async function apiFixturesForLeague(league) {
   try { return await task; }
   finally { delete apiFixtureInflight[cacheKey]; }
 }
-async function loadApiMatches(leagueSlug) {
+async function loadApiMatches(leagueSlug, scoreWindow) {
   const isAll = !leagueSlug || leagueSlug === 'all';
-  if (isAll && Date.now() - apiAllMatchesCache.at < API_ALL_MATCHES_CACHE_MS) return apiAllMatchesCache.items;
+  const windowOffset = Math.max(0, Math.floor(Number(scoreWindow && scoreWindow.offset) || 0));
+  const rawLimit = scoreWindow && scoreWindow.limit;
+  const windowLimit = rawLimit == null ? Infinity : Math.max(0, Math.floor(Number(rawLimit) || 0));
+  const scopeKey = windowOffset + ':' + (isFinite(windowLimit) ? windowLimit : 'all');
+  if (isAll && apiAllMatchesCache.scope === scopeKey &&
+      Date.now() - apiAllMatchesCache.at < API_ALL_MATCHES_CACHE_MS) return apiAllMatchesCache.items;
   if (isAll && apiAllMatchesInflight) return apiAllMatchesInflight;
   const task = (async function () {
   const leagues = await scoreLeagues();
@@ -1129,12 +1135,21 @@ async function loadApiMatches(leagueSlug) {
     }));
     loaded.forEach(function (items) { results.push.apply(results, items); });
   }
+  // 先按首页/当前分类的展示顺序排序，再只刷新当前可见窗口内的实时比分。
+  // 完整赛程仍然保留，避免为了提速而丢失后续分页赛事。
+  results.sort(function (a, b) {
+    const rank = function (m) { return m.status === 'live' ? 0 : m.status === 'upcoming' ? 1 : 2; };
+    const delta = rank(a) - rank(b);
+    if (delta) return delta;
+    return (a.date + ' ' + a.kickoff).localeCompare(b.date + ' ' + b.kickoff);
+  });
+  const scoreTargets = results.slice(windowOffset, isFinite(windowLimit) ? windowOffset + windowLimit : undefined);
   // Refresh live matches using their own match date, including unfinished matches carried over from yesterday.
   const today = scoreDate(), yesterday = scoreDateOffset(-1);
   const todayIso = today.slice(0, 4) + '-' + today.slice(4, 6) + '-' + today.slice(6, 8);
   const yesterdayIso = yesterday.slice(0, 4) + '-' + yesterday.slice(4, 6) + '-' + yesterday.slice(6, 8);
   const liveQueries = Object.create(null);
-  results.forEach(function (match) {
+  scoreTargets.forEach(function (match) {
     if (match.status === 'live' && match.apiLeague &&
         (match.date === todayIso || match.date === yesterdayIso)) {
       const date = scoreDate(match.date);
@@ -1180,7 +1195,7 @@ async function loadApiMatches(leagueSlug) {
     if (delta) return delta;
     return (a.date + ' ' + a.kickoff).localeCompare(b.date + ' ' + b.kickoff);
   });
-  if (isAll) apiAllMatchesCache = { at: Date.now(), items: unique };
+  if (isAll) apiAllMatchesCache = { at: Date.now(), items: unique, scope: scopeKey };
   return unique;
   })();
   if (isAll) apiAllMatchesInflight = task;
@@ -1230,14 +1245,19 @@ async function get88SourceIndex() {
   try { return await sourceIndexInflight; }
   finally { sourceIndexInflight = null; }
 }
-function find88SourceMatch(apiMatch, sourceMatches) {
-  if (!apiMatch || !apiMatch.home || !apiMatch.away) return null;
+function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
+  const diag = diagnostics || {};
+  diag.sourceCount = Array.isArray(sourceMatches) ? sourceMatches.length : 0;
+  diag.invalidSource = 0; diag.teamMismatch = 0; diag.dateMismatch = 0;
+  diag.kickoffMismatch = 0; diag.teamCandidates = 0; diag.ambiguous = false;
+  if (!apiMatch || !apiMatch.home || !apiMatch.away) { diag.reason = 'invalid-api-teams'; return null; }
   const candidates = [];
   (sourceMatches || []).forEach(function (source) {
-    if (!source || !/^\d+$/.test(clean(source.id))) return;
+    if (!source || !/^\d+$/.test(clean(source.id))) { diag.invalidSource++; return; }
     const direct = sameTeamName(apiMatch.home, source.home) && sameTeamName(apiMatch.away, source.away);
     const reverse = sameTeamName(apiMatch.home, source.away) && sameTeamName(apiMatch.away, source.home);
-    if (!direct && !reverse) return;
+    if (!direct && !reverse) { diag.teamMismatch++; return; }
+    diag.teamCandidates++;
 
     let score = 20;
     let hasTimeEvidence = false;
@@ -1247,7 +1267,7 @@ function find88SourceMatch(apiMatch, sourceMatches) {
       const dayDiff = isFinite(sourceDay) && isFinite(apiDay)
         ? Math.round(Math.abs(sourceDay - apiDay) / 86400000) : 99;
       // Allow a one-day timezone boundary, but reject same-team fixtures on other dates.
-      if (dayDiff > 1) return;
+      if (dayDiff > 1) { diag.dateMismatch++; return; }
       score += dayDiff === 0 ? 12 : 4;
       hasTimeEvidence = true;
     }
@@ -1257,7 +1277,7 @@ function find88SourceMatch(apiMatch, sourceMatches) {
       if (a && b) {
         const am = Number(a[1]) * 60 + Number(a[2]), bm = Number(b[1]) * 60 + Number(b[2]);
         const rawDiff = Math.abs(am - bm), diff = Math.min(rawDiff, 1440 - rawDiff);
-        if (diff > 180) return;
+        if (diff > 180) { diag.kickoffMismatch++; return; }
         if (diff <= 15) score += 10;
         else if (diff <= 45) score += 6;
         else if (diff <= 90) score += 2;
@@ -1267,13 +1287,25 @@ function find88SourceMatch(apiMatch, sourceMatches) {
     candidates.push({ source: source, score: score, hasTimeEvidence: hasTimeEvidence });
   });
 
-  if (!candidates.length) return null;
+  if (!candidates.length) {
+    diag.reason = diag.teamCandidates === 0 ? 'team-pair-not-found' :
+      diag.dateMismatch > 0 && diag.kickoffMismatch === 0 ? 'date-mismatch' :
+      diag.kickoffMismatch > 0 ? 'kickoff-mismatch' : 'no-valid-candidate';
+    return null;
+  }
   candidates.sort(function (a, b) { return b.score - a.score; });
   const best = candidates[0], second = candidates[1];
   // Without date/kickoff evidence, only accept a single unique team-pair candidate.
-  if (!best.hasTimeEvidence && candidates.length > 1) return null;
+  if (!best.hasTimeEvidence && candidates.length > 1) {
+    diag.ambiguous = true; diag.reason = 'multiple-team-pair-candidates-without-time';
+    return null;
+  }
   // Never choose arbitrarily between two equally plausible 88 matches.
-  if (second && second.score === best.score && second.source.id !== best.source.id) return null;
+  if (second && second.score === best.score && second.source.id !== best.source.id) {
+    diag.ambiguous = true; diag.reason = 'equal-score-candidates';
+    return null;
+  }
+  diag.reason = 'matched'; diag.selectedSourceId = best.source.id;
   return best.source;
 }
 async function attach88PlaybackSources(matches, prefetchedSourceMatches) {
@@ -1421,10 +1453,28 @@ function isPotentiallyPlayableLink(rawUrl) {
   return (h === '88player.top' || h.endsWith('.88player.top')) &&
     /\/m3u8\.html(?:[?#]|$)/i.test(raw);
 }
+const SOURCE_LINK_CACHE_MS = 60000;
+const sourceLinksCache = Object.create(null);
+const sourceLinksInflight = Object.create(null);
 async function sourceLinks(matchId) {
-  const id = validMatchId(matchId);
-  const raw = await requestText(ORIGIN + '/live/' + id + '/source', ORIGIN + '/live/' + id + '/play');
-  return parseSourceList(raw);
+  const id = validMatchId(matchId), now = Date.now();
+  const cached = sourceLinksCache[id];
+  if (cached && now - cached.at < SOURCE_LINK_CACHE_MS) return cached.items;
+  if (sourceLinksInflight[id]) return sourceLinksInflight[id];
+  const task = (async function () {
+    const raw = await requestText(ORIGIN + '/live/' + id + '/source', ORIGIN + '/live/' + id + '/play');
+    const items = parseSourceList(raw);
+    sourceLinksCache[id] = { at: Date.now(), items: items };
+    const keys = Object.keys(sourceLinksCache);
+    if (keys.length > 80) {
+      keys.sort(function (a, b) { return sourceLinksCache[a].at - sourceLinksCache[b].at; });
+      for (let i = 0; i < keys.length - 80; i++) delete sourceLinksCache[keys[i]];
+    }
+    return items;
+  })();
+  sourceLinksInflight[id] = task;
+  try { return await task; }
+  finally { delete sourceLinksInflight[id]; }
 }
 function matchMetaFromPage(html) {
   const titleMeta = /<meta[^>]+property=['"]og:title['"][^>]+content=['"]([^'"]+)/i.exec(html);
@@ -1441,15 +1491,15 @@ export default {
   async home() {
     const leagues = await scoreLeagues();
     // 首页只请求赛程和比分；88看球播放源延迟到用户打开赛事详情时再匹配。
-    const matches = await loadApiMatches('all');
+    const matches = await loadApiMatches('all', { offset: 0, limit: 30 });
     return { categories: apiLeagueCategories(leagues), items: matches.slice(0, 30).map(matchItem) };
   },
   async category({ id = 'all', page = 1 } = {}) {
     const p = Math.max(1, Math.floor(Number(page) || 1));
     const leagueId = clean(id || 'all');
     if (leagueId === 'all') {
-      const all = await loadApiMatches('all');
       const size = 30, start = (p - 1) * size;
+      const all = await loadApiMatches('all', { offset: start, limit: size });
       return { items: all.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < all.length };
     }
     // Resolve both the stable API slug (eng.1) and category labels/aliases
@@ -1470,7 +1520,8 @@ export default {
       return { items: [], page: p, hasMore: false };
     }
     // 分类页只加载当前联赛，复用该联赛赛程缓存并独立刷新本联赛实时比分。
-    const matches = await loadApiMatches(selected.slug);
+    const size = 30, start = (p - 1) * 30;
+    const matches = await loadApiMatches(selected.slug, { offset: start, limit: 30 });
     host.log('足球直播分类按需加载：' + JSON.stringify({
       categoryId: leagueId, resolvedSlug: selected.slug, leagueName: selected.name,
       categoryCount: matches.length
@@ -1524,7 +1575,8 @@ export default {
     if (!sourceMatchId) {
       try {
         const sourceMatches = await get88SourceIndex();
-        const found = find88SourceMatch(match, sourceMatches);
+        const matchDiagnostics = {};
+        const found = find88SourceMatch(match, sourceMatches, matchDiagnostics);
         if (found) {
           sourceMatchId = found.id;
           // 将已确认的映射写回赛事缓存，避免同一场比赛重复匹配。
@@ -1539,7 +1591,8 @@ export default {
         } else {
           host.log('足球直播 API→88赛事未找到唯一匹配：' + JSON.stringify({
             apiEventId: eventId, league: match.league,
-            teams: [match.home, match.away], date: match.date, kickoff: match.kickoff
+            teams: [match.home, match.away], date: match.date, kickoff: match.kickoff,
+            diagnostics: matchDiagnostics
           }));
         }
       } catch (e) { host.log('足球直播：匹配88播放源失败：' + clean(e && e.message ? e.message : e)); }
