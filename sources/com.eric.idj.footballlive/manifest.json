@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "修复开赛时间时区解析；显示设备本地当天全部赛事，并保留前一天仍未完赛的比赛。",
+  "description": "足球直播：诊断赛事原始日期字段与设备本地时区解析，保留当天赛事及前一天未完赛比赛。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
