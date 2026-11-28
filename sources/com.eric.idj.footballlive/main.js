@@ -780,7 +780,8 @@ function normalizeTeamName(value) {
 }
 function sameTeamName(a, b) {
   const x = normalizeTeamName(a), y = normalizeTeamName(b);
-  return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 6 && (x.indexOf(y) >= 0 || y.indexOf(x) >= 0)));
+  // 只接受规范化后的完整队名一致，避免“曼联/曼城”“某某联/某某城”等子串误匹配。
+  return !!x && !!y && x === y;
 }
 function leagueForMatch(name, leagues) {
   const value = clean(name).replace(/联赛|足球/g, '').trim();
