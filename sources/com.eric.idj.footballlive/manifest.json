@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "88看球赛事与联赛分类；展示主客队队徽及真实比分；支持 sportsteam mgxl、pao、wen 播放页解密及已验证 HLS CDN。",
+  "description": "88看球赛事与联赛分类；展示主客队队徽及真实比分；提供独立赛事信息刷新接口；支持 sportsteam mgxl、pao、wen 播放页解密及已验证 HLS CDN。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
