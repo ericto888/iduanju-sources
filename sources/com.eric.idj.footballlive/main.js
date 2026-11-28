@@ -20,7 +20,7 @@ function clean(v) {
 function enc(v) { return encodeURIComponent(String(v == null ? '' : v)); }
 function apiToken() {
   const v = clean(host.settings && host.settings.apiToken);
-  return v && v.indexOf('@@secret:') !== 0 ? v : '';
+  return v;
 }
 async function request(path) {
   const headers = { Accept: 'application/json', 'User-Agent': UA };
