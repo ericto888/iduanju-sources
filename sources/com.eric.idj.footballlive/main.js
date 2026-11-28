@@ -129,18 +129,30 @@ function parseMatches(html) {
     const score = scoreFromRow(row.html);
     const timeText = classTexts(row.html, 'category-game-time')[0] || '';
     const tm = /(\d{1,2}:\d{2})/.exec(timeText);
-    const link = /<a\b[^>]*href\s*=\s*(['"])\/live\/\d+\/play\1[^>]*>([\s\S]*?)<\/a>/i.exec(row.html);
+    const link = /<a\\b[^>]*href\\s*=\\s*(['"])\\/live\\/\\d+\\/play\\1[^>]*>([\\s\\S]*?)<\\/a>/i.exec(row.html);
     const label = link ? textOf(link[2]) : '';
     let status = 'upcoming';
-    if (/已结束|完场|完赛|比赛结束|回看|赛后|\bFT\b/i.test(label)) status = 'finished';
+    if (/已结束|完场|完赛|比赛结束|回看|赛后|\\bFT\\b/i.test(label)) status = 'finished';
     else if (/取消/.test(label)) status = 'cancelled';
     else if (/腰斩/.test(label)) status = 'abandoned';
     else if (/延期|推迟/.test(label)) status = 'postponed';
     else if (/直播|进行|半场|加时|点球/.test(label)) status = 'live';
+    // Only read explicitly named match-clock fields; kickoff time is not elapsed time.
+    const clockClasses = ['game-minute', 'match-minute', 'live-minute', 'game-progress',
+      'game-status', 'match-status', 'category-game-status', 'live-status'];
+    let clockText = '';
+    for (let ci = 0; ci < clockClasses.length && !clockText; ci++) {
+      clockText = classTexts(row.html, clockClasses[ci])[0] || '';
+    }
+    if (!clockText && status === 'live') clockText = label;
+    const clockMatch = status === 'live'
+      ? /(?:^|[^0-9])(\\d{1,3}(?:\\+\\d{1,2})?)(?:\\s*['′’]|\\s*分钟|\\s*分)?(?:$|\\s)/.exec(clockText)
+      : null;
+    const elapsedTime = clockMatch && Number(clockMatch[1].split('+')[0]) <= 130 ? clockMatch[1] : '';
     matches.push({ id: matchId, league: league, home: teams[0], away: teams[1],
       homeLogo: logos[0] || '', awayLogo: logos[1] || '',
       homeScore: score ? score.home : null, awayScore: score ? score.away : null,
-      kickoff: tm ? tm[1] : '', date: currentDate, status: status });
+      kickoff: tm ? tm[1] : '', date: currentDate, status: status, elapsedTime: elapsedTime });
   }
   const seen = Object.create(null);
   return matches.filter(function (m) {
