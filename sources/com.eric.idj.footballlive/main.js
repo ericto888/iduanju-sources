@@ -921,16 +921,17 @@ async function apiFixturesForLeague(league) {
   if (cached && Date.now() - cached.at < API_FIXTURE_CACHE_MS) return cached.matches;
   if (apiFixtureInflight[cacheKey]) return apiFixtureInflight[cacheKey];
   const task = (async function () {
-    const from = scoreDateOffset(-1), to = scoreDateOffset(7);
+    // 仅展示设备本地自然日内的赛事；跨午夜后自动切换到新的一天。
+    const from = scoreDate(), to = from;
     const fromIso = from.slice(0, 4) + '-' + from.slice(4, 6) + '-' + from.slice(6, 8);
-    const toIso = to.slice(0, 4) + '-' + to.slice(4, 6) + '-' + to.slice(6, 8);
+    const toIso = fromIso;
     const url = SCORE_API + '/' + encodeURIComponent(league.slug) +
       '/fixtures?from=' + from + '&to=' + to + '&status=all&page=1&limit=200';
     const data = await scoreJson(url);
     const events = scoreboardEvents(data);
     const matches = events.map(function (event) { return apiMatchFromEvent(event, league); })
       .filter(function (match) {
-        return !!match && !!match.date && match.date >= fromIso && match.date <= toIso;
+        return !!match && !!match.date && match.date === fromIso;
       });
     apiFixtureCache[cacheKey] = { at: Date.now(), matches: matches };
     host.log('足球直播赛程窗口：' + JSON.stringify({
