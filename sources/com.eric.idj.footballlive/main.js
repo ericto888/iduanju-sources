@@ -273,7 +273,7 @@ function hlsFromLink(rawUrl) {
     if (!/^https:\/\//i.test(value) || !/\.m3u8(?:[?#]|$)/i.test(value)) return null;
     const h = hostOf(value);
     // 仅允许已确认的公开 HLS CDN：原有 ooo0ooo 与 88 看球提供的 rtmpcdn。
-    const allowedHost = /(?:^|\.)ooo0ooo\.top$/.test(h) || h === 'rtmpcdn.com' || h === 'www.rtmpcdn.com';
+    const allowedHost = /(?:^|\.)ooo0ooo\.top$/.test(h) || h === 'rtmpcdn.com' || h === 'www.rtmpcdn.com' || h === 'spl.tiyucdn.com';
     if (!allowedHost) return null;
     return { url: value, referer: referer || ORIGIN + '/' };
   }
