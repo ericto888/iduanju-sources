@@ -242,8 +242,8 @@ function matchItem(m) {
       kickoff: m.kickoff || undefined,
       league: m.league || undefined,
       round: m.round || undefined,
-      statusText: m.status === 'live' ? 'LIVE' : m.status === 'finished' ? '完场' :
-        m.status === 'postponed' ? '延期' : m.status === 'cancelled' ? '已取消' : '未开赛',
+      statusText: m.apiStatusText || (m.status === 'live' ? 'LIVE' : m.status === 'finished' ? '完场' :
+        m.status === 'postponed' ? '延期' : m.status === 'cancelled' ? '已取消' : '未开赛'),
       elapsedTime: m.elapsedTime || undefined,
       apiLeague: m.apiLeague || undefined,
       apiEventId: m.apiEventId || undefined,
@@ -660,6 +660,7 @@ function apiEventStatus(event) {
   const state = clean(type.state).toLowerCase();
   const detail = clean(type.detail || type.shortDetail || type.description || status.displayClock);
   let elapsed = clean(status.displayClock);
+  if (/^\d{1,3}:\d{2}$/.test(elapsed)) elapsed = String(parseInt(elapsed.split(':')[0], 10)) + "'";
   if (!elapsed && Number(status.clock) > 0) elapsed = Math.floor(Number(status.clock) / 60) + "'";
   if (!elapsed) {
     const minute = /(\d{1,3})\s*['′’]?/.exec(detail);
@@ -807,15 +808,31 @@ export default {
       requestText(ORIGIN + '/live/' + matchId + '/play', ORIGIN + '/'),
       sourceLinks(matchId)
     ]);
-    // The event list already supplied league/team metadata. Avoid a third homepage
-    // request here; detail loading should wait only for the match page and channel list.
     const meta = matchMetaFromPage(results[0]), links = results[1], lines = [];
     for (let i = 0; i < links.length; i++) {
       lines.push({ name: clean(links[i].name) || ('线路 ' + (i + 1)),
         episodes: [{ id: matchId + '::' + i, name: '立即播放' }] });
     }
+    // 通过 88 看球赛事 ID 找回原赛事，再按联赛、日期和主客队关联比分 API。
+    // 播放仍使用 88 看球 matchId，绝不把第三方 eventId 当作播放线路 ID。
+    let liveMatch = null, scoreLine = '';
+    try {
+      const current = await enrichWithScoreApi(await loadMatches());
+      const matched = findMatch(matchId, current);
+      if (matched) {
+        liveMatch = matchItem(matched).liveMatch;
+        const hasScore = Number.isInteger(matched.homeScore) && Number.isInteger(matched.awayScore);
+        scoreLine = [matched.league,
+          hasScore ? (matched.home + '  ' + matched.homeScore + ' - ' + matched.awayScore + '  ' + matched.away) : '',
+          matched.status === 'live' ? ('进行中 ' + (matched.elapsedTime || '')) :
+            matched.status === 'finished' ? '已结束' :
+            (matched.date && matched.kickoff ? matched.date + ' ' + matched.kickoff : '')]
+          .filter(Boolean).join(' · ');
+      }
+    } catch (e) { host.log('足球直播详情比分刷新失败，保留原赛事线路：' + clean(e && e.message ? e.message : e)); }
     return { title: meta.title,
-      desc: [meta.desc, '公开线路：' + lines.length, '播放地址将在选择线路后实时解析'].filter(Boolean).join('\n'),
+      desc: [meta.desc, scoreLine, '公开线路：' + lines.length, '播放地址将在选择线路后实时解析'].filter(Boolean).join('\\n'),
+      liveMatch: liveMatch || undefined,
       lines: lines };
   },
   async play({ episodeId } = {}) {
