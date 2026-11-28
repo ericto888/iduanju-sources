@@ -626,7 +626,7 @@ let scoreLeagueCache = { at: 0, items: [] };
 let scoreLeagueInflight = null;
 const scoreBoardCache = Object.create(null);
 const scoreBoardInflight = Object.create(null);
-const SCORE_CACHE_MS = 15000;
+const SCORE_CACHE_MS = 20000;
 function scoreDate(value) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean(value));
   if (m) return m[1] + m[2] + m[3];
@@ -646,22 +646,12 @@ function apiDateParts(value) {
   const normalized = hasZone ? raw : (/[T ]\d{2}:\d{2}/.test(raw) ? raw.replace(' ', 'T') + 'Z' : raw);
   const d = new Date(normalized);
   if (!isFinite(d.getTime())) return { date: raw.slice(0, 10), kickoff: '', source: 'unparsed' };
-  let parts = {};
-  try {
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-    }).formatToParts(d).forEach(function (part) { parts[part.type] = part.value; });
-  } catch (_) {
-    parts = {
-      year: String(d.getUTCFullYear()), month: ('0' + (d.getUTCMonth() + 1)).slice(-2),
-      day: ('0' + d.getUTCDate()).slice(-2), hour: ('0' + d.getUTCHours()).slice(-2),
-      minute: ('0' + d.getUTCMinutes()).slice(-2)
-    };
-  }
+  // 不依赖 Intl 时区数据库；固定转换为 UTC+8，避免 iOS JavaScriptCore 回退到 UTC。
+  const shanghai = new Date(d.getTime() + 8 * 60 * 60 * 1000);
+  const pad = function (n) { return ('0' + n).slice(-2); };
   return {
-    date: parts.year + '-' + parts.month + '-' + parts.day,
-    kickoff: parts.hour + ':' + parts.minute,
+    date: shanghai.getUTCFullYear() + '-' + pad(shanghai.getUTCMonth() + 1) + '-' + pad(shanghai.getUTCDate()),
+    kickoff: pad(shanghai.getUTCHours()) + ':' + pad(shanghai.getUTCMinutes()),
     source: hasZone ? 'timestamp-with-zone' : 'timestamp-assumed-utc'
   };
 }
@@ -762,155 +752,93 @@ async function loadScoreboardEvents(slug, date) {
   try { return await task; }
   finally { delete scoreBoardInflight[key]; }
 }
-function normalizeTeamName(value) {
+// 统一球队字典：展示和 88 看球赛事匹配共用同一份标准名称。
+const TEAM_CHINESE_NAMES = {
+  arsenal:'阿森纳',astonvilla:'阿斯顿维拉',bournemouth:'伯恩茅斯',brentford:'布伦特福德',
+  brighton:'布莱顿',brightonandhovealbion:'布莱顿',burnley:'伯恩利',chelsea:'切尔西',
+  crystalpalace:'水晶宫',everton:'埃弗顿',fulham:'富勒姆',leedsunited:'利兹联',
+  liverpool:'利物浦',manchestercity:'曼城',manchesterunited:'曼联',
+  newcastleunited:'纽卡斯尔联',nottinghamforest:'诺丁汉森林',sunderland:'桑德兰',
+  tottenhamhotspur:'托特纳姆热刺',westhamunited:'西汉姆联',wolves:'狼队',
+  wolverhamptonwanderers:'狼队',ipswichtown:'伊普斯维奇',leicestercity:'莱斯特城',
+  barcelona:'巴塞罗那',realmadrid:'皇家马德里',atletikomadrid:'马德里竞技',
+  girona:'赫罗纳',sevilla:'塞维利亚',valencia:'瓦伦西亚',villarreal:'比利亚雷亚尔',
+  realbetis:'皇家贝蒂斯',athleticclub:'毕尔巴鄂竞技',realsociedad:'皇家社会',
+  osasuna:'奥萨苏纳',celtavigo:'塞尔塔',getafe:'赫塔费',mallorca:'马略卡',
+  espanyol:'西班牙人',alaves:'阿拉维斯',rayovallecano:'巴列卡诺',
+  laspalmas:'拉斯帕尔马斯',valladolid:'巴拉多利德',leganes:'莱加内斯',
+  bayernmunich:'拜仁慕尼黑',bayern:'拜仁慕尼黑',borussiadortmund:'多特蒙德',
+  dortmund:'多特蒙德',rbleipzig:'莱比锡',bayerleverkusen:'勒沃库森',
+  leverkusen:'勒沃库森',eintrachtfrankfurt:'法兰克福',stuttgart:'斯图加特',
+  hoffenheim:'霍芬海姆',wolfsburg:'沃尔夫斯堡',freiburg:'弗赖堡',mainz:'美因茨',
+  augsburg:'奥格斯堡',werderbremen:'云达不来梅',unionberlin:'柏林联合',
+  borussiamonchengladbach:'门兴格拉德巴赫',schalke04:'沙尔克04',hamburg:'汉堡',
+  juventus:'尤文图斯',inter:'国际米兰',intermilan:'国际米兰',milan:'AC米兰',
+  acmilan:'AC米兰',napoli:'那不勒斯',roma:'罗马',lazio:'拉齐奥',
+  atalanta:'亚特兰大',fiorentina:'佛罗伦萨',bologna:'博洛尼亚',torino:'都灵',
+  udinese:'乌迪内斯',genoa:'热那亚',cagliari:'卡利亚里',lecce:'莱切',
+  sassuolo:'萨索洛',parma:'帕尔马',como:'科莫',empoli:'恩波利',venezia:'威尼斯',
+  parissaintgermain:'巴黎圣日耳曼',psg:'巴黎圣日耳曼',marseille:'马赛',
+  lyon:'里昂',monaco:'摩纳哥',lille:'里尔',rennes:'雷恩',nice:'尼斯',
+  lens:'朗斯',strasbourg:'斯特拉斯堡',toulouse:'图卢兹',nantes:'南特',
+  reims:'兰斯',montpellier:'蒙彼利埃',brest:'布雷斯特',lorient:'洛里昂',
+  saintetienne:'圣埃蒂安',ajax:'阿贾克斯',psv:'埃因霍温',psveindhoven:'埃因霍温',
+  feyenoord:'费耶诺德',twente:'特温特',azalkmaar:'阿尔克马尔',
+  benfica:'本菲卡',porto:'波尔图',sportingcp:'葡萄牙体育',
+  celtic:'凯尔特人',rangers:'格拉斯哥流浪者',
+  norwichcity:'诺维奇',middlesbrough:'米德尔斯堡',sheffieldunited:'谢菲尔德联',
+  sheffieldwednesday:'谢菲尔德星期三',westbromwichalbion:'西布朗',
+  stokecity:'斯托克城',blackburnrovers:'布莱克本',queensparkrangers:'女王公园巡游者',
+  watford:'沃特福德',derbycounty:'德比郡',portsmouth:'朴茨茅斯',swansea:'斯旺西',
+  cardiffcity:'卡迪夫城',bristolcity:'布里斯托尔城',millwall:'米尔沃尔',
+  prestonnorthend:'普雷斯顿',oxfordunited:'牛津联',lutontown:'卢顿',
+  coventrycity:'考文垂',hullcity:'赫尔城',
+  intermiami:'迈阿密国际',losangelesfc:'洛杉矶FC',losangelesgalaxy:'洛杉矶银河',
+  seattlesounders:'西雅图海湾人',atlantaunited:'亚特兰大联',
+  newyorkcityfc:'纽约城',newyorkredbulls:'纽约红牛'
+};
+const TEAM_MATCH_ALIASES = {
+  '曼联':'manchesterunited','曼彻斯特联':'manchesterunited','manutd':'manchesterunited',
+  '曼城':'manchestercity','曼彻斯特城':'manchestercity','mancity':'manchestercity',
+  '利兹':'leedsunited','利兹联':'leedsunited','leeds':'leedsunited',
+  '伊普斯维奇':'ipswichtown','伊普斯维奇镇':'ipswichtown','ipswich':'ipswichtown',
+  '布莱顿霍夫阿尔比恩':'brighton','brightonhovealbion':'brighton',
+  'brightonandhovealbion':'brighton',
+  '纽卡斯尔':'newcastleunited','纽卡斯尔联':'newcastleunited','newcastle':'newcastleunited',
+  '热刺':'tottenhamhotspur','托特纳姆热刺':'tottenhamhotspur','tottenham':'tottenhamhotspur',
+  'spurs':'tottenhamhotspur','赫尔':'hullcity','赫尔城':'hullcity','hull':'hullcity',
+  '诺丁汉森林':'nottinghamforest','nottmforest':'nottinghamforest',
+  '巴黎':'parissaintgermain','国米':'inter','国际米兰':'inter','intermilan':'inter',
+  'ac米兰':'milan','acmilan':'milan','皇马':'realmadrid','巴萨':'barcelona',
+  '马竞':'atletikomadrid','毕尔巴鄂':'athleticclub','狼队':'wolves',
+  'wolverhamptonwanderers':'wolves','拜仁':'bayernmunich','多特':'borussiadortmund',
+  '莱比锡红牛':'rbleipzig','葡萄牙体育':'sportingcp','迈阿密国际':'intermiami'
+};
+const TEAM_CHINESE_TO_KEY = Object.create(null);
+Object.keys(TEAM_CHINESE_NAMES).forEach(function (key) {
+  const chinese = TEAM_CHINESE_NAMES[key];
+  if (chinese && !TEAM_CHINESE_TO_KEY[chinese]) TEAM_CHINESE_TO_KEY[chinese] = key;
+});
+function normalizedTeamToken(value) {
   const raw = clean(value).toLowerCase();
-  const normalized = raw.normalize ? raw.normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'and')
-    .replace(/\b(fc|cf|afc|sc|club|football|soccer|the)\b/g, '')
-    .replace(/[^a-z0-9\u4e00-\u9fff]/g, '') :
-    raw.replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
-  // 88看球使用中文队名，比分 API 使用英文队名；统一映射到稳定的英文队伍标识。
-  const aliases = {
-    '曼联':'manchesterunited', '曼彻斯特联':'manchesterunited', 'manutd':'manchesterunited',
-    '布伦特福德':'brentford',
-    '利兹联':'leedsunited', '利兹':'leedsunited', 'leeds':'leedsunited',
-    '考文垂':'coventrycity', 'coventry':'coventrycity',
-    '伊普斯维奇':'ipswichtown', '伊普斯维奇镇':'ipswichtown', 'ipswich':'ipswichtown',
-    '阿斯顿维拉':'astonvilla',
-    '埃弗顿':'everton',
-    '利物浦':'liverpool',
-    '布莱顿':'brighton', '布莱顿霍夫阿尔比恩':'brighton',
-    'brightonandhovealbion':'brighton', 'brightonhovealbion':'brighton',
-    '纽卡斯尔':'newcastleunited', '纽卡斯尔联':'newcastleunited', 'newcastle':'newcastleunited',
-    '水晶宫':'crystalpalace',
-    '赫尔城':'hullcity', '赫尔':'hullcity', 'hull':'hullcity',
-    '桑德兰':'sunderland',
-    '热刺':'tottenhamhotspur', '托特纳姆热刺':'tottenhamhotspur',
-    'tottenham':'tottenhamhotspur', 'spurs':'tottenhamhotspur',
-    '富勒姆':'fulham',
-    '伯恩茅斯':'bournemouth', 'afcbournemouth':'bournemouth',
-    '阿森纳':'arsenal',
-    '诺丁汉森林':'nottinghamforest', 'nottmforest':'nottinghamforest',
-    '曼城':'manchestercity', '曼彻斯特城':'manchestercity', 'mancity':'manchestercity',
-    '切尔西':'chelsea'
-  };
-  return aliases[normalized] || normalized;
+  if (raw.normalize) return raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, 'and').replace(/\b(fc|cf|afc|sc|club|football|soccer|the)\b/g, '')
+    .replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
+  return raw.replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
+}
+function normalizeTeamName(value) {
+  const normalized = normalizedTeamToken(value);
+  return TEAM_MATCH_ALIASES[normalized] || TEAM_CHINESE_TO_KEY[normalized] || normalized;
 }
 function sameTeamName(a, b) {
   const x = normalizeTeamName(a), y = normalizeTeamName(b);
-  // 只接受规范化后的完整队名一致，避免“曼联/曼城”“某某联/某某城”等子串误匹配。
   return !!x && !!y && x === y;
-}
-function leagueForMatch(name, leagues) {
-  const value = clean(name).replace(/联赛|足球/g, '').trim();
-  const aliases = {
-    '英超': ['premier league', 'english premier league', 'eng.1', '英格兰超级联赛', '英格兰足球超级联赛'],
-    '西甲': ['la liga', 'laliga', 'spanish la liga', 'esp.1', '西班牙甲级联赛'],
-    '意甲': ['serie a', 'ita.1', 'italian serie a', '意大利甲级联赛'],
-    '德甲': ['bundesliga', 'ger.1', 'german bundesliga', '德国甲级联赛'],
-    '法甲': ['ligue 1', 'fra.1', 'french ligue 1', '法国甲级联赛'],
-    '欧冠': ['uefa champions league', 'champions league', 'uefa.champions', '欧冠杯', '欧洲冠军联赛'],
-    '欧联': ['uefa europa league', 'europa league', 'uefa.europa', '欧联杯', '欧洲联赛'],
-    '中超': ['chinese super league', 'chn.1', '中国足球超级联赛'],
-    '亚冠': ['afc champions league', 'afc.champions', '亚冠精英', '亚冠联赛'],
-    '足总杯': ['fa cup', 'english fa cup', 'eng.fa', '英格兰足总杯'],
-    '美职联': ['major league soccer', 'mls', 'usa.1', '美国职业足球大联盟', '美职业'],
-    '英冠': ['championship', 'efl championship', 'eng.2'],
-    '英甲': ['league one', 'eng.3'],
-    '英乙': ['league two', 'eng.4'],
-    '西乙': ['laliga 2', 'la liga 2', 'esp.2'],
-    '联赛杯': ['efl cup', 'carabao cup', 'eng.league-cup']
-  };
-  function normalize(input) {
-    return clean(input).toLowerCase().replace(/&/g, 'and')
-      .replace(/[^a-z0-9\u4e00-\u9fff.]+/g, ' ').trim();
-  }
-  // Prefer stable API slugs: category display names may be Chinese while
-  // the API catalog's name/abbreviation fields are English.
-  const stableIds = {
-    '英超': ['eng.1'], '西甲': ['esp.1'], '意甲': ['ita.1'],
-    '德甲': ['ger.1'], '法甲': ['fra.1'], '英冠': ['eng.2'],
-    '英甲': ['eng.3'], '英乙': ['eng.4'], '西乙': ['esp.2'],
-    '中超': ['chn.1'], '美职联': ['usa.1']
-  };
-  const ids = stableIds[value] || [];
-  for (let i = 0; i < leagues.length; i++) {
-    if (ids.indexOf(normalize(leagues[i].slug)) >= 0) return leagues[i].slug;
-  }
-  const wanted = aliases[value] || [value];
-  for (let i = 0; i < leagues.length; i++) {
-    const league = leagues[i];
-    const label = normalize([league.name, league.abbreviation, league.slug, league.country].join(' '));
-    for (let j = 0; j < wanted.length; j++) {
-      const token = normalize(wanted[j]);
-      if (token && (label === token || label.indexOf(token) >= 0 ||
-          (token.indexOf(label) >= 0 && label.length >= 4))) return league.slug;
-    }
-  }
-  return '';
-}
-function leagueChineseName(league) {
-  const slug = clean(league && league.slug).toLowerCase();
-  const label = clean([league && league.name, league && league.abbreviation].join(' ')).toLowerCase();
-  const known = {
-    'eng.1': '英超', 'esp.1': '西甲', 'ita.1': '意甲', 'ger.1': '德甲',
-    'fra.1': '法甲', 'eng.2': '英冠', 'eng.3': '英甲', 'eng.4': '英乙',
-    'esp.2': '西乙', 'chn.1': '中超', 'usa.1': '美职联',
-    'uefa.champions': '欧冠', 'uefa.europa': '欧联', 'eng.fa': '足总杯',
-    'eng.league-cup': '英联杯', 'uefa.europa.conf': '欧协联'
-  };
-  if (known[slug]) return known[slug];
-  const patterns = [
-    [/premier league|english premier/i, '英超'],
-    [/la liga|laliga|spanish primera/i, '西甲'],
-    [/serie a|italian serie/i, '意甲'], [/bundesliga/i, '德甲'],
-    [/ligue 1/i, '法甲'], [/championship|efl championship/i, '英冠'],
-    [/league one/i, '英甲'], [/league two/i, '英乙'],
-    [/laliga 2|la liga 2/i, '西乙'], [/chinese super league/i, '中超'],
-    [/major league soccer|\bmls\b/i, '美职联'],
-    [/uefa champions league|champions league/i, '欧冠'],
-    [/uefa europa league|europa league/i, '欧联'],
-    [/fa cup|english fa/i, '足总杯'], [/carabao cup|efl cup/i, '联赛杯']
-  ];
-  for (let i = 0; i < patterns.length; i++) {
-    if (patterns[i][0].test(label + ' ' + slug)) return patterns[i][1];
-  }
-  return clean(league && (league.name || league.abbreviation || league.slug));
 }
 function teamChineseName(value) {
   const raw = clean(value);
   if (!raw) return '';
-  const normalized = raw.toLowerCase().normalize
-    ? raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/&/g, 'and').replace(/\b(fc|cf|afc|sc|club|football|the)\b/g, '')
-      .replace(/[^a-z0-9]/g, '')
-    : raw.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const names = {
-    arsenal: '阿森纳', astonvilla: '阿斯顿维拉', bournemouth: '伯恩茅斯',
-    brentford: '布伦特福德', brighton: '布莱顿', brightonandhovealbion: '布莱顿',
-    burnley: '伯恩利', chelsea: '切尔西', crystalpalace: '水晶宫',
-    everton: '埃弗顿', fulham: '富勒姆', leedsunited: '利兹联',
-    liverpool: '利物浦', manchestercity: '曼城', manchesterunited: '曼联',
-    newcastleunited: '纽卡斯尔联', nottinghamforest: '诺丁汉森林',
-    sunderland: '桑德兰', tottenhamhotspur: '托特纳姆热刺', westhamunited: '西汉姆联',
-    wolves: '狼队', wolverhamptonwanderers: '狼队',
-    barcelona: '巴塞罗那', realmadrid: '皇家马德里', atletikomadrid: '马德里竞技',
-    girona: '赫罗纳', sevilla: '塞维利亚', valencia: '瓦伦西亚',
-    villarreal: '比利亚雷亚尔', realbetis: '皇家贝蒂斯', athleticclub: '毕尔巴鄂竞技',
-    bayernmunich: '拜仁慕尼黑', bayern: '拜仁慕尼黑', borussiadortmund: '多特蒙德',
-    dortmund: '多特蒙德', rbleipzig: '莱比锡', bayerleverkusen: '勒沃库森',
-    leverkusen: '勒沃库森', eintrachtfrankfurt: '法兰克福',
-    juventus: '尤文图斯', inter: '国际米兰', intermilan: '国际米兰',
-    milan: 'AC米兰', acmilan: 'AC米兰', napoli: '那不勒斯', roma: '罗马',
-    lazio: '拉齐奥', atalanta: '亚特兰大', fiorentina: '佛罗伦萨',
-    parissaintgermain: '巴黎圣日耳曼', psg: '巴黎圣日耳曼',
-    marseille: '马赛', lyon: '里昂', monaco: '摩纳哥', lille: '里尔',
-    ajax: '阿贾克斯', psv: '埃因霍温', feyenoord: '费耶诺德',
-    benfica: '本菲卡', porto: '波尔图', sportingcp: '葡萄牙体育',
-    celtic: '凯尔特人', rangers: '格拉斯哥流浪者',
-    intermiami: '迈阿密国际', losangelesfc: '洛杉矶FC', losangelesgalaxy: '洛杉矶银河'
-  };
-  return names[normalized] || raw;
+  if (/[\u4e00-\u9fff]/.test(raw)) return raw;
+  return TEAM_CHINESE_NAMES[normalizedTeamToken(raw)] || raw;
 }
 function scoreboardEvents(payload, depth) {
   const level = Number(depth) || 0;
@@ -1107,8 +1035,8 @@ async function loadApiMatches(leagueSlug) {
   const results = [];
   // Fetch more leagues concurrently to avoid serial batches dominating cold-start time.
   // Keep a conservative cap so the public API is not flooded by dozens of requests.
-  for (let i = 0; i < selected.length; i += 10) {
-    const batch = selected.slice(i, i + 10);
+  for (let i = 0; i < selected.length; i += 15) {
+    const batch = selected.slice(i, i + 15);
     const loaded = await Promise.all(batch.map(async function (league) {
       try { return await apiFixturesForLeague(league); }
       catch (e) {
@@ -1427,14 +1355,11 @@ export default {
       }));
       return { items: [], page: p, hasMore: false };
     }
-    // Use the same all-league fixture snapshot as Home, then filter by the
-    // resolved league slug. This prevents category pages from diverging from
-    // the Home list because of separate per-league request/response handling.
-    const all = await loadApiMatches('all');
-    const matches = all.filter(function (match) { return match.apiLeague === selected.slug; });
-    host.log('足球直播分类筛选：' + JSON.stringify({
+    // 分类页只加载当前联赛，复用该联赛赛程缓存并独立刷新本联赛实时比分。
+    const matches = await loadApiMatches(selected.slug);
+    host.log('足球直播分类按需加载：' + JSON.stringify({
       categoryId: leagueId, resolvedSlug: selected.slug, leagueName: selected.name,
-      allCount: all.length, categoryCount: matches.length
+      categoryCount: matches.length
     }));
     const size = 30, start = (p - 1) * size;
     return { items: matches.slice(start, start + size).map(matchItem), page: p,
