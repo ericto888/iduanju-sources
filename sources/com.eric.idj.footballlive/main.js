@@ -1323,29 +1323,15 @@ export default {
   async init() { host.log('足球直播：API 赛事列表 + 88 看球播放源架构已加载'); },
   async home() {
     const leagues = await scoreLeagues();
-    // 88 看球索引与比分赛程并行加载，避免两个独立网络请求串行等待。
-    const loaded = await Promise.all([
-      loadApiMatches('all'),
-      get88SourceIndex().catch(function (e) {
-        host.log('足球直播：88 看球播放源索引暂不可用：' + clean(e && e.message ? e.message : e));
-        return [];
-      })
-    ]);
-    const matches = await attach88PlaybackSources(loaded[0], loaded[1]);
+    // 首页只请求赛程和比分；88看球播放源延迟到用户打开赛事详情时再匹配。
+    const matches = await loadApiMatches('all');
     return { categories: apiLeagueCategories(leagues), items: matches.slice(0, 30).map(matchItem) };
   },
   async category({ id = 'all', page = 1 } = {}) {
     const p = Math.max(1, Math.floor(Number(page) || 1));
     const leagueId = clean(id || 'all');
     if (leagueId === 'all') {
-      const loaded = await Promise.all([
-        loadApiMatches('all'),
-        get88SourceIndex().catch(function (e) {
-          host.log('足球直播：88 看球播放源索引暂不可用：' + clean(e && e.message ? e.message : e));
-          return [];
-        })
-      ]);
-      const all = await attach88PlaybackSources(loaded[0], loaded[1]);
+      const all = await loadApiMatches('all');
       const size = 30, start = (p - 1) * size;
       return { items: all.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < all.length };
     }
@@ -1375,26 +1361,14 @@ export default {
       categoryId: leagueId, resolvedSlug: selected.slug, leagueName: selected.name,
       allCount: all.length, categoryCount: matches.length
     }));
-    const sourceMatches = await get88SourceIndex().catch(function (e) {
-      host.log('足球直播：88 看球播放源索引暂不可用：' + clean(e && e.message ? e.message : e));
-      return [];
-    });
-    const enriched = await attach88PlaybackSources(matches, sourceMatches);
     const size = 30, start = (p - 1) * size;
-    return { items: enriched.slice(start, start + size).map(matchItem), page: p,
-      hasMore: start + size < enriched.length };
+    return { items: matches.slice(start, start + size).map(matchItem), page: p,
+      hasMore: start + size < matches.length };
   },
   async search({ keyword = '', page = 1 } = {}) {
     const q = clean(keyword).toLowerCase(), p = Math.max(1, Math.floor(Number(page) || 1));
     if (!q) return { items: [], page: p, hasMore: false };
-    const loaded = await Promise.all([
-      loadApiMatches('all'),
-      get88SourceIndex().catch(function (e) {
-        host.log('足球直播：88 看球播放源索引暂不可用：' + clean(e && e.message ? e.message : e));
-        return [];
-      })
-    ]);
-    const matches = await attach88PlaybackSources(loaded[0], loaded[1]);
+    const matches = await loadApiMatches('all');
     const filtered = matches.filter(function (m) {
       return [m.league, m.home, m.away].join(' ').toLowerCase().indexOf(q) >= 0;
     });
@@ -1456,7 +1430,8 @@ export default {
         });
         supported.forEach(function (entry, i) {
           lines.push({ name: clean(entry.link.name) || ('线路 ' + (i + 1)),
-            episodes: [{ id: sourceMatchId + '::' + entry.index, name: '立即播放' }] });
+            // 直播线路本身就是播放入口，不伪装成名为“立即播放”的普通短剧集数。
+            episodes: [{ id: sourceMatchId + '::' + entry.index, name: '' }] });
         });
         host.log('足球直播可播放线路筛选：' + JSON.stringify({
           matchId: sourceMatchId, total: results[1].length, supported: supported.length,
@@ -1471,8 +1446,8 @@ export default {
     const teamsLine = hasScore
       ? (match.home + '  ' + match.homeScore + ' - ' + match.awayScore + '  ' + match.away)
       : (match.home + ' vs ' + match.away);
-    // 详情页标题只显示联赛，避免主客队标题与顶部返回按钮重叠；
-    // 双方信息统一放在正文，比赛分钟也只在这里出现一次。
+    const detailTitle = [teamsLine, match.league].filter(Boolean).join(' · ');
+    // 详情页导航标题采用“主客队 · 联赛”，由原生导航栏居中展示。
     const statusLine = match.status === 'live'
       ? ('进行中' + (match.elapsedTime ? ' · ' + match.elapsedTime : ''))
       : match.status === 'finished' ? '已结束'
@@ -1480,8 +1455,9 @@ export default {
       : match.status === 'cancelled' ? '已取消'
       : match.status === 'abandoned' ? '腰斩'
       : '未开始';
-    return { title: match.league || '足球赛事',
-      desc: [teamsLine, statusLine, '直播线路：' + lines.length,
+    return { title: detailTitle || '足球赛事',
+      isLive: true,
+      desc: [statusLine, '直播线路：' + lines.length,
         lines.length ? '播放地址将在选择线路后实时解析' : '暂无匹配的88看球直播线路'].filter(Boolean).join('\\n'),
       lines: lines };
   },
