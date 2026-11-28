@@ -40,6 +40,37 @@ function leagueChineseName(league) {
   return LEAGUE_CHINESE_NAMES[normalized] || value;
 }
 
+function leagueForMatch(value, leagues) {
+  const raw = clean(value);
+  if (!raw || !Array.isArray(leagues)) return '';
+  const direct = leagues.find(function (league) {
+    return league && clean(league.slug).toLowerCase() === raw.toLowerCase();
+  });
+  if (direct) return direct.slug;
+  function key(name) { return clean(name).toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, ''); }
+  const canonical = leagueChineseName(raw), target = key(canonical);
+  const found = leagues.find(function (league) {
+    return league && [league.name, league.abbreviation, league.slug].some(function (name) {
+      return name && (key(leagueChineseName(String(name))) === target || key(name) === key(raw));
+    });
+  });
+  if (found) return found.slug;
+  const aliases = {
+    '英格兰超级联赛':'英超','英格兰足球超级联赛':'英超','西班牙甲级联赛':'西甲',
+    '西班牙足球甲级联赛':'西甲','意大利甲级联赛':'意甲','德国甲级联赛':'德甲',
+    '法国甲级联赛':'法甲','荷兰甲级联赛':'荷甲','葡萄牙超级联赛':'葡超',
+    '比利时甲级联赛':'比甲','苏格兰超级联赛':'苏超','沙特职业联赛':'沙特联',
+    '美国职业足球大联盟':'美职联','欧洲冠军联赛':'欧冠','欧洲联赛':'欧联',
+    '欧洲协会联赛':'欧协联'
+  };
+  const aliasKey = key(aliases[raw] || aliases[canonical] || canonical);
+  const byAlias = leagues.find(function (league) {
+    return league && [league.name, league.abbreviation].some(function (name) {
+      return name && key(leagueChineseName(String(name))) === aliasKey;
+    });
+  });
+  return byAlias ? byAlias.slug : '';
+}
 function clean(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
 function fail(code, message) { throw host.error(code, message); }
 function decodeHTML(v) {
@@ -273,6 +304,24 @@ async function loadMatches() {
   }
   host.log('足球直播：首页识别到 ' + items.length + ' 场赛事');
   return items;
+}
+function discoverFootballLeaguePaths(html) {
+  const source = String(html || ''), paths = [], seen = Object.create(null);
+  const re = /<a\b([^>]*?)href\s*=\s*(['"])(\/match\/\d+\/live(?:\?[^'"]*)?)\2([^>]*)>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(source)) !== null) {
+    const label = textOf(m[5]).replace(/直播|赛事|联赛/g, '').trim();
+    const path = m[3].split('?')[0];
+    if (!label || NON_FOOTBALL.test(label) || seen[path]) continue;
+    const known = LEAGUES.some(function (league) {
+      return league.id !== 'all' && (label.indexOf(league.name) >= 0 || league.name.indexOf(label) >= 0);
+    });
+    const footballLike = known || /足球|英超|英冠|英甲|英乙|西甲|西乙|意甲|德甲|法甲|荷甲|葡超|苏超|比甲|奥甲|土超|沙特|美职|中超|日职|韩K|欧冠|欧联|欧协|足总杯|联赛|杯赛|Premier|La Liga|Serie A|Bundesliga|Ligue|Eredivisie|MLS/i.test(label);
+    if (!footballLike) continue;
+    seen[path] = true;
+    paths.push({ path: path, name: label });
+  }
+  return paths;
 }
 function leaguePathFromHtml(html, leagueId) {
   const aliases = {
@@ -840,7 +889,11 @@ const TEAM_MATCH_ALIASES = {
   'ac米兰':'milan','acmilan':'milan','皇马':'realmadrid','巴萨':'barcelona',
   '马竞':'atleticomadrid','atleticodemadrid':'atleticomadrid','毕尔巴鄂':'athleticclub','狼队':'wolves',
   'wolverhamptonwanderers':'wolves','拜仁':'bayernmunich','多特':'borussiadortmund',
-  '莱比锡红牛':'rbleipzig','葡萄牙体育':'sportingcp','迈阿密国际':'intermiami'
+  '莱比锡红牛':'rbleipzig','葡萄牙体育':'sportingcp','迈阿密国际':'intermiami',
+  '色格拉布鲁日':'cerclebrugge','cerclebruggeksv':'cerclebrugge',
+  '梅赫伦':'mechelen','kvmechelen':'mechelen','mechelen':'mechelen',
+  '皇家安特卫普':'royalantwerp','royalantwerpfc':'royalantwerp',
+  '圣吉罗斯联合':'unionsg','unionstgilloise':'unionsg'
 };
 const TEAM_CHINESE_TO_KEY = Object.create(null);
 Object.keys(TEAM_CHINESE_NAMES).forEach(function (key) {
@@ -850,9 +903,11 @@ Object.keys(TEAM_CHINESE_NAMES).forEach(function (key) {
 function normalizedTeamToken(value) {
   const raw = clean(value).toLowerCase();
   if (raw.normalize) return raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/&/g, 'and').replace(/\b(fc|cf|afc|sc|club|football|soccer|the)\b/g, '')
+    .replace(/&/g, 'and')
+    .replace(/\b(kvc|ksv|kv|sv|fk|bk|sk|nk|rc|krc|fc|cf|afc|sc|club|football|soccer|the)\b/g, '')
     .replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
-  return raw.replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
+  return raw.replace(/\b(kvc|ksv|kv|sv|fk|bk|sk|nk|rc|krc|fc|cf|afc|sc)\b/g, '')
+    .replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
 }
 function normalizeTeamName(value) {
   const normalized = normalizedTeamToken(value);
@@ -1136,8 +1191,39 @@ async function get88SourceIndex() {
   if (Date.now() - sourceIndexCache.at < SOURCE_INDEX_CACHE_MS) return sourceIndexCache.items;
   if (sourceIndexInflight) return sourceIndexInflight;
   sourceIndexInflight = (async function () {
-    const html = await requestText(ORIGIN + '/', ORIGIN + '/');
-    const items = parseMatches(html, '88直播源', true);
+    const homeHtml = await requestText(ORIGIN + '/', ORIGIN + '/');
+    const homeItems = parseMatches(homeHtml, '88直播源', true);
+    const paths = discoverFootballLeaguePaths(homeHtml);
+    const merged = homeItems.slice();
+    let fetchedPages = 0, failedPages = 0;
+    for (let i = 0; i < paths.length; i += 5) {
+      const batch = paths.slice(i, i + 5);
+      const pages = await Promise.all(batch.map(async function (entry) {
+        try {
+          const html = await requestText(ORIGIN + entry.path, ORIGIN + '/');
+          return parseMatches(html, entry.name, true);
+        } catch (e) {
+          failedPages++;
+          host.log('足球直播 88联赛页读取失败：' + JSON.stringify({
+            league: entry.name, path: entry.path,
+            error: clean(e && e.message ? e.message : e).slice(0, 120)
+          }));
+          return [];
+        }
+      }));
+      pages.forEach(function (items) { fetchedPages++; merged.push.apply(merged, items); });
+    }
+    const seen = Object.create(null), items = [];
+    merged.forEach(function (match) {
+      if (!match || !/^\d+$/.test(clean(match.id)) || seen[match.id]) return;
+      seen[match.id] = true; items.push(match);
+    });
+    host.log('足球直播 88赛事索引构建：' + JSON.stringify({
+      homepageMatches: homeItems.length, discoveredLeaguePages: paths.length,
+      fetchedLeaguePages: fetchedPages, failedLeaguePages: failedPages,
+      mergedUniqueMatches: items.length,
+      leaguePageSample: paths.slice(0, 12).map(function (item) { return item.name; })
+    }));
     sourceIndexCache = { at: Date.now(), items: items };
     return items;
   })();
