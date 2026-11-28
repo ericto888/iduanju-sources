@@ -276,22 +276,24 @@ function leaguePathFromHtml(html, leagueId) {
 }
 function matchItem(m) {
   const time = [m.date, m.kickoff].filter(Boolean).join(' ');
+  const homeName = teamChineseName(m.home), awayName = teamChineseName(m.away);
+  const leagueName = leagueChineseName({ slug: m.apiLeague, name: m.league }) || m.league;
   const scoreVisible = m.status === 'live' || m.status === 'finished';
   const status = m.status === 'live' ? '直播中' : m.status === 'finished' ? '已结束' :
     m.status === 'postponed' ? '延期' : m.status === 'cancelled' ? '已取消' :
     m.status === 'abandoned' ? '腰斩' : '未开始';
-  return { id: m.id, title: m.home + ' vs ' + m.away, remarks: status,
-    desc: [m.league, time].filter(Boolean).join(' · '),
+  return { id: m.id, title: homeName + ' vs ' + awayName, remarks: status,
+    desc: [leagueName, time].filter(Boolean).join(' · '),
     liveMatch: {
-      home: { name: m.home, logo: m.homeLogo || undefined },
-      away: { name: m.away, logo: m.awayLogo || undefined },
+      home: { name: homeName, logo: m.homeLogo || undefined },
+      away: { name: awayName, logo: m.awayLogo || undefined },
       // 赛前接口可能把初始比分返回为 0-0；只有比赛开始或结束后才传比分。
       homeScore: scoreVisible && Number.isInteger(m.homeScore) ? m.homeScore : undefined,
       awayScore: scoreVisible && Number.isInteger(m.awayScore) ? m.awayScore : undefined,
       status: m.status === 'live' ? 'live' : m.status === 'finished' ? 'finished' : 'scheduled',
       date: m.date || undefined,
       kickoff: m.kickoff || undefined,
-      league: m.league || undefined,
+      league: leagueName || undefined,
       round: m.round || undefined,
       // 比赛分钟只通过 elapsedTime 传递，避免 API statusText 内含分钟时重复显示。
       statusText: m.status === 'live' ? '进行中' : m.status === 'finished' ? '完场' :
@@ -628,23 +630,39 @@ const SCORE_CACHE_MS = 15000;
 function scoreDate(value) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean(value));
   if (m) return m[1] + m[2] + m[3];
-  const d = new Date();
-  return String(d.getFullYear()) + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
+  return apiDateParts(new Date().toISOString()).date.replace(/-/g, '');
 }
 function scoreDateOffset(offset) {
-  const d = new Date();
-  d.setDate(d.getDate() + Number(offset || 0));
-  return String(d.getFullYear()) + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
+  const d = new Date(Date.now() + Number(offset || 0) * 86400000);
+  return apiDateParts(d.toISOString()).date.replace(/-/g, '');
 }
 function apiDateParts(value) {
   const raw = clean(value);
-  // Date-only values are calendar dates, not UTC instants.
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return { date: raw, kickoff: '' };
-  const d = new Date(raw);
-  if (!isFinite(d.getTime())) return { date: raw.slice(0, 10), kickoff: '' };
+  // API 的纯日期是赛事日历日期，不做时区换算。
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return { date: raw, kickoff: '', source: 'date-only' };
+  // 带 Z/偏移的值按真实时间戳解析，并统一按中国观赛时区展示。
+  // API 返回不带时区的日期时间时，按 UTC 解释，避免随设备所在地区改变比赛日。
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+  const normalized = hasZone ? raw : (/[T ]\d{2}:\d{2}/.test(raw) ? raw.replace(' ', 'T') + 'Z' : raw);
+  const d = new Date(normalized);
+  if (!isFinite(d.getTime())) return { date: raw.slice(0, 10), kickoff: '', source: 'unparsed' };
+  let parts = {};
+  try {
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(d).forEach(function (part) { parts[part.type] = part.value; });
+  } catch (_) {
+    parts = {
+      year: String(d.getUTCFullYear()), month: ('0' + (d.getUTCMonth() + 1)).slice(-2),
+      day: ('0' + d.getUTCDate()).slice(-2), hour: ('0' + d.getUTCHours()).slice(-2),
+      minute: ('0' + d.getUTCMinutes()).slice(-2)
+    };
+  }
   return {
-    date: d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2),
-    kickoff: ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2)
+    date: parts.year + '-' + parts.month + '-' + parts.day,
+    kickoff: parts.hour + ':' + parts.minute,
+    source: hasZone ? 'timestamp-with-zone' : 'timestamp-assumed-utc'
   };
 }
 async function scoreJson(url) {
@@ -837,7 +855,9 @@ function leagueChineseName(league) {
   const known = {
     'eng.1': '英超', 'esp.1': '西甲', 'ita.1': '意甲', 'ger.1': '德甲',
     'fra.1': '法甲', 'eng.2': '英冠', 'eng.3': '英甲', 'eng.4': '英乙',
-    'esp.2': '西乙', 'chn.1': '中超', 'usa.1': '美职联'
+    'esp.2': '西乙', 'chn.1': '中超', 'usa.1': '美职联',
+    'uefa.champions': '欧冠', 'uefa.europa': '欧联', 'eng.fa': '足总杯',
+    'eng.league-cup': '英联杯', 'uefa.europa.conf': '欧协联'
   };
   if (known[slug]) return known[slug];
   const patterns = [
@@ -856,6 +876,41 @@ function leagueChineseName(league) {
     if (patterns[i][0].test(label + ' ' + slug)) return patterns[i][1];
   }
   return clean(league && (league.name || league.abbreviation || league.slug));
+}
+function teamChineseName(value) {
+  const raw = clean(value);
+  if (!raw) return '';
+  const normalized = raw.toLowerCase().normalize
+    ? raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/&/g, 'and').replace(/\b(fc|cf|afc|sc|club|football|the)\b/g, '')
+      .replace(/[^a-z0-9]/g, '')
+    : raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const names = {
+    arsenal: '阿森纳', astonvilla: '阿斯顿维拉', bournemouth: '伯恩茅斯',
+    brentford: '布伦特福德', brighton: '布莱顿', brightonandhovealbion: '布莱顿',
+    burnley: '伯恩利', chelsea: '切尔西', crystalpalace: '水晶宫',
+    everton: '埃弗顿', fulham: '富勒姆', leedsunited: '利兹联',
+    liverpool: '利物浦', manchestercity: '曼城', manchesterunited: '曼联',
+    newcastleunited: '纽卡斯尔联', nottinghamforest: '诺丁汉森林',
+    sunderland: '桑德兰', tottenhamhotspur: '托特纳姆热刺', westhamunited: '西汉姆联',
+    wolves: '狼队', wolverhamptonwanderers: '狼队',
+    barcelona: '巴塞罗那', realmadrid: '皇家马德里', atletikomadrid: '马德里竞技',
+    girona: '赫罗纳', sevilla: '塞维利亚', valencia: '瓦伦西亚',
+    villarreal: '比利亚雷亚尔', realbetis: '皇家贝蒂斯', athleticclub: '毕尔巴鄂竞技',
+    bayernmunich: '拜仁慕尼黑', bayern: '拜仁慕尼黑', borussiadortmund: '多特蒙德',
+    dortmund: '多特蒙德', rbleipzig: '莱比锡', bayerleverkusen: '勒沃库森',
+    leverkusen: '勒沃库森', eintrachtfrankfurt: '法兰克福',
+    juventus: '尤文图斯', inter: '国际米兰', intermilan: '国际米兰',
+    milan: 'AC米兰', acmilan: 'AC米兰', napoli: '那不勒斯', roma: '罗马',
+    lazio: '拉齐奥', atalanta: '亚特兰大', fiorentina: '佛罗伦萨',
+    parissaintgermain: '巴黎圣日耳曼', psg: '巴黎圣日耳曼',
+    marseille: '马赛', lyon: '里昂', monaco: '摩纳哥', lille: '里尔',
+    ajax: '阿贾克斯', psv: '埃因霍温', feyenoord: '费耶诺德',
+    benfica: '本菲卡', porto: '波尔图', sportingcp: '葡萄牙体育',
+    celtic: '凯尔特人', rangers: '格拉斯哥流浪者',
+    intermiami: '迈阿密国际', losangelesfc: '洛杉矶FC', losangelesgalaxy: '洛杉矶银河'
+  };
+  return names[normalized] || raw;
 }
 function scoreboardEvents(payload, depth) {
   const level = Number(depth) || 0;
@@ -999,7 +1054,7 @@ async function apiFixturesForLeague(league) {
     const matches = events.map(function (event) { return apiMatchFromEvent(event, league); })
       .filter(function (match) {
         return !!match && !!match.date &&
-          (match.date === todayIso || (match.date === yesterdayIso && match.status !== 'finished'));
+          (match.date === todayIso || (match.date === yesterdayIso && match.status === 'live'));
       });
     apiFixtureCache[cacheKey] = { at: Date.now(), matches: matches };
     const dateSamples = events.slice(0, 12).map(function (event) {
@@ -1025,8 +1080,8 @@ async function apiFixturesForLeague(league) {
     host.log('足球直播赛程窗口：' + JSON.stringify({
       league: league.slug, returned: events.length, inWindow: matches.length,
       from: fromIso, to: toIso, localToday: todayIso, localYesterday: yesterdayIso,
-      retainedUnfinishedPreviousDay: matches.filter(function (match) {
-        return match.date === yesterdayIso && match.status !== 'finished';
+      retainedLivePreviousDay: matches.filter(function (match) {
+        return match.date === yesterdayIso && match.status === 'live';
       }).length,
       deviceTimeZone: (function () {
         try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; }
@@ -1087,7 +1142,7 @@ async function loadApiMatches(leagueSlug) {
         const fresh = events.map(function (event) { return apiMatchFromEvent(event, league); })
           .filter(function (match) {
             return !!match && (match.date === todayIso ||
-              (match.date === yesterdayIso && match.status !== 'finished'));
+              (match.date === yesterdayIso && match.status === 'live'));
           });
         fresh.forEach(function (next) {
           const index = results.findIndex(function (old) { return old.apiLeague === next.apiLeague &&
@@ -1390,7 +1445,8 @@ export default {
     if (!q) return { items: [], page: p, hasMore: false };
     const matches = await loadApiMatches('all');
     const filtered = matches.filter(function (m) {
-      return [m.league, m.home, m.away].join(' ').toLowerCase().indexOf(q) >= 0;
+      return [m.league, leagueChineseName({ slug: m.apiLeague, name: m.league }),
+        m.home, m.away, teamChineseName(m.home), teamChineseName(m.away)].join(' ').toLowerCase().indexOf(q) >= 0;
     });
     const size = 30, start = (p - 1) * size;
     return { items: filtered.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < filtered.length };
@@ -1475,10 +1531,12 @@ export default {
     liveMatch.sourceMatchId = sourceMatchId || undefined;
     const scoreVisible = match.status === 'live' || match.status === 'finished';
     const hasScore = scoreVisible && Number.isInteger(match.homeScore) && Number.isInteger(match.awayScore);
+    const displayHome = teamChineseName(match.home), displayAway = teamChineseName(match.away);
+    const displayLeague = leagueChineseName({ slug: match.apiLeague || slug, name: match.league });
     const teamsLine = hasScore
-      ? (match.home + '  ' + match.homeScore + ' - ' + match.awayScore + '  ' + match.away)
-      : (match.home + ' vs ' + match.away);
-    const detailTitle = [teamsLine, match.league].filter(Boolean).join(' · ');
+      ? (displayHome + '  ' + match.homeScore + ' - ' + match.awayScore + '  ' + displayAway)
+      : (displayHome + ' vs ' + displayAway);
+    const detailTitle = [teamsLine, displayLeague].filter(Boolean).join(' · ');
     // 详情页导航标题采用“主客队 · 联赛”，由原生导航栏居中展示。
     const statusLine = match.status === 'live'
       ? ('进行中' + (match.elapsedTime ? ' · ' + match.elapsedTime : ''))
