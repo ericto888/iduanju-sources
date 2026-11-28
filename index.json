@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.5.8",
-      "description": "足球直播：未开赛赛事不显示初始 0-0，统一显示未开始；保留比分、比赛状态及实时分钟展示。",
+      "version": "0.5.9",
+      "description": "足球直播：优化首页加载，赛程与88看球索引并行请求、提高受控并发并缓存实时比分请求。",
       "category": "live",
       "author": "Eric"
     }
