@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.2.7",
-      "description": "88看球赛事与联赛分类；支持 rtmpcdn、tiyucdn 等已确认的公开 HLS 线路。",
+      "version": "0.2.8",
+      "description": "88看球赛事与联赛分类；新增 sportsteam mgxl、pao、wen 播放页 XXTEA 解密解析。",
       "category": "live",
       "author": "Eric"
     }
