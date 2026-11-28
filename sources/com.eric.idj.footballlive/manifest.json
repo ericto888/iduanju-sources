@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "足球直播：补齐联赛中文名称映射，修复首页、分类、赛事卡片及搜索中的联赛名称解析异常。",
+  "description": "足球直播：修复联赛映射缺失，扩展88看球联赛赛事索引与球队别名匹配。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
