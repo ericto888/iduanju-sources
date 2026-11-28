@@ -192,22 +192,73 @@ function decodeBase64Utf8(value) {
 }
 function parseSourceList(raw) {
   let envelope;
-  try { envelope = JSON.parse(raw); } catch (_) { fail('E_PARSE', '88看球线路接口没有返回有效 JSON'); }
+  try { envelope = JSON.parse(raw); }
+  catch (_) {
+    host.log('足球直播线路诊断：' + JSON.stringify({ responseLength: String(raw || '').length, json: false }));
+    fail('E_PARSE', '88看球线路接口没有返回有效 JSON');
+  }
   let payload = envelope && envelope.data;
+  const diag = {
+    responseLength: String(raw || '').length,
+    envelopeKeys: envelope && typeof envelope === 'object' ? Object.keys(envelope).slice(0, 12) : [],
+    dataType: payload === null ? 'null' : typeof payload,
+    dataLength: typeof payload === 'string' ? payload.length : 0,
+    dataLooksWrapped: typeof payload === 'string' ? payload.length > 8 : false
+  };
   if (typeof payload === 'string') {
     const wrapped = payload.length > 8 ? payload.slice(6, -2) : '';
-    if (!wrapped) fail('E_PARSE', '88看球线路数据为空');
-    payload = JSON.parse(decodeBase64Utf8(wrapped));
+    if (!wrapped) {
+      host.log('足球直播线路诊断：' + JSON.stringify(diag));
+      fail('E_PARSE', '88看球线路数据为空');
+    }
+    try { payload = JSON.parse(decodeBase64Utf8(wrapped)); }
+    catch (e) {
+      diag.decodeError = clean(e && e.message ? e.message : e).slice(0, 100);
+      host.log('足球直播线路诊断：' + JSON.stringify(diag));
+      fail('E_PARSE', '88看球线路数据解码失败，请查看线路诊断日志');
+    }
   }
   const links = payload && Array.isArray(payload.links) ? payload.links : [];
-  if (!links.length) fail('E_NOT_FOUND', '这场比赛暂时没有公开线路');
-  return links.filter(function (item) {
+  const validLinks = links.filter(function (item) {
     return item && typeof item === 'object' && clean(item.name) && clean(item.url);
   });
+  diag.payloadType = payload === null ? 'null' : typeof payload;
+  diag.payloadKeys = payload && typeof payload === 'object' ? Object.keys(payload).slice(0, 12) : [];
+  diag.linksType = Array.isArray(links) ? 'array' : typeof links;
+  diag.linksCount = links.length;
+  diag.validLinksCount = validLinks.length;
+  diag.firstLinkKeys = validLinks.length ? Object.keys(validLinks[0]).slice(0, 12) : [];
+  diag.firstUrlShape = validLinks.length ? safeUrlShape(validLinks[0].url) : null;
+  host.log('足球直播线路诊断：' + JSON.stringify(diag));
+  if (!validLinks.length) fail('E_NOT_FOUND', '这场比赛暂时没有可识别的公开线路');
+  return validLinks;
 }
 function hostOf(url) {
   const m = /^https:\/\/([^/:?#]+)/i.exec(String(url || ''));
   return m ? m[1].toLowerCase() : '';
+}
+function safeUrlShape(rawUrl) {
+  const url = clean(rawUrl);
+  const host = hostOf(url) || (url.indexOf('//') === 0 ? hostOf('https:' + url) : '');
+  const pathMatch = /^https?:\/\/[^/?#]+([^?#]*)/i.exec(url);
+  const path = pathMatch ? pathMatch[1] : '';
+  const queryMatch = /\?([^#]*)/.exec(url);
+  const queryKeys = [];
+  if (queryMatch) {
+    const parts = queryMatch[1].split('&');
+    for (let i = 0; i < parts.length; i++) {
+      const eq = parts[i].indexOf('=');
+      const key = (eq < 0 ? parts[i] : parts[i].slice(0, eq)).toLowerCase();
+      if (key && queryKeys.indexOf(key) < 0) queryKeys.push(key);
+    }
+  }
+  return {
+    length: url.length,
+    protocol: /^https:\/\//i.test(url) ? 'https' : /^http:\/\//i.test(url) ? 'http' : url.indexOf('//') === 0 ? 'protocol-relative' : 'other',
+    host: host || 'unknown',
+    pathKind: /\.m3u8(?:$|[?#])/i.test(url) ? 'm3u8' : /\/m3u8\.html(?:$|[?#])/i.test(url) ? 'player-page' : 'other',
+    queryKeys: queryKeys
+  };
 }
 function hlsFromLink(rawUrl) {
   let url = clean(rawUrl);
@@ -330,7 +381,10 @@ export default {
     if (!/^\d{1,4}$/.test(indexText)) fail('E_PARSE', '线路序号无效');
     const index = Number(indexText), links = await sourceLinks(matchId);
     if (index >= links.length) fail('E_NOT_FOUND', '该线路已失效，请返回详情刷新线路');
-    const link = links[index], resolved = hlsFromLink(link.url);
+    const link = links[index];
+    const shapeInfo = safeUrlShape(link.url);
+    host.log('足球直播播放诊断：' + JSON.stringify({ matchId: matchId, lineIndex: index, lineName: clean(link.name), urlShape: shapeInfo }));
+    const resolved = hlsFromLink(link.url);
     if (!resolved) {
       const raw = clean(link.url);
       const host = hostOf(raw) || (raw.indexOf('//') === 0 ? hostOf('https:' + raw) : '');
