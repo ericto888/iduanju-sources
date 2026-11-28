@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "88看球赛事与联赛分类；支持 88player 解析出的 rtmpcdn HLS 线路。",
+  "description": "88看球赛事与联赛分类；支持 rtmpcdn、tiyucdn 等已确认的公开 HLS 线路。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
@@ -20,7 +20,8 @@
     "media": [
       "*.ooo0ooo.top",
       "rtmpcdn.com",
-      "www.rtmpcdn.com"
+      "www.rtmpcdn.com",
+      "spl.tiyucdn.com"
     ],
     "storage": false,
     "login": false
