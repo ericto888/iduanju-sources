@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "88看球赛事与联赛分类；支持 sportsteam mgxl、pao、wen 播放页 XXTEA 解密、HTTP 配置页读取及已验证 HLS CDN。",
+  "description": "88看球赛事与联赛分类；展示主客队队徽及真实比分；支持 sportsteam mgxl、pao、wen 播放页解密及已验证 HLS CDN。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
@@ -27,7 +27,9 @@
       "www.rtmpcdn.com",
       "spl.tiyucdn.com",
       "hls.szsummer.cn",
-      "hlsz.yjjcfw.com"
+      "hlsz.yjjcfw.com",
+      "mat1.gtimg.com",
+      "sd.qunliao.info"
     ],
     "storage": false,
     "login": false
