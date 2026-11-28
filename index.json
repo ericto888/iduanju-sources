@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.3.0",
-      "description": "88看球赛事与联赛分类；支持 sportsteam 播放页解密及已验证 HLS CDN。",
+      "version": "0.4.0",
+      "description": "88看球赛事卡片：主客队队徽、真实比分与比赛状态；保留原有赛事线路播放。",
       "category": "live",
       "author": "Eric"
     }
