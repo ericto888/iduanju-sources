@@ -290,8 +290,9 @@ function matchItem(m) {
       kickoff: m.kickoff || undefined,
       league: m.league || undefined,
       round: m.round || undefined,
-      statusText: m.apiStatusText || (m.status === 'live' ? 'LIVE' : m.status === 'finished' ? '完场' :
-        m.status === 'postponed' ? '延期' : m.status === 'cancelled' ? '已取消' : '未开赛'),
+      // 比赛分钟只通过 elapsedTime 传递，避免 API statusText 内含分钟时重复显示。
+      statusText: m.status === 'live' ? '进行中' : m.status === 'finished' ? '完场' :
+        m.status === 'postponed' ? '延期' : m.status === 'cancelled' ? '已取消' : '未开赛',
       elapsedTime: m.elapsedTime || undefined,
       apiLeague: m.apiLeague || undefined,
       apiEventId: m.apiEventId || undefined,
@@ -1421,14 +1422,19 @@ export default {
     const liveMatch = matchItem(match).liveMatch;
     liveMatch.sourceMatchId = sourceMatchId || undefined;
     const hasScore = Number.isInteger(match.homeScore) && Number.isInteger(match.awayScore);
-    const scoreLine = [match.league,
-      hasScore ? (match.home + '  ' + match.homeScore + ' - ' + match.awayScore + '  ' + match.away) : '',
-      match.status === 'live' ? ('进行中 ' + (match.elapsedTime || '')) :
-        match.status === 'finished' ? '已结束' :
-        (match.date && match.kickoff ? match.date + ' ' + match.kickoff : '')]
-      .filter(Boolean).join(' · ');
-    return { title: metaTitle,
-      desc: [scoreLine, '直播线路：' + lines.length,
+    const teamsLine = hasScore
+      ? (match.home + '  ' + match.homeScore + ' - ' + match.awayScore + '  ' + match.away)
+      : (match.home + ' vs ' + match.away);
+    // 详情页标题只显示联赛，避免主客队标题与顶部返回按钮重叠；
+    // 双方信息统一放在正文，比赛分钟也只在这里出现一次。
+    const statusLine = match.status === 'live'
+      ? ('进行中' + (match.elapsedTime ? ' · ' + match.elapsedTime : ''))
+      : match.status === 'finished' ? '已结束'
+      : match.status === 'postponed' ? '延期'
+      : match.status === 'cancelled' ? '已取消'
+      : (match.date && match.kickoff ? match.date + ' ' + match.kickoff : '未开赛');
+    return { title: match.league || '足球赛事',
+      desc: [teamsLine, statusLine, '直播线路：' + lines.length,
         lines.length ? '播放地址将在选择线路后实时解析' : '暂无匹配的88看球直播线路'].filter(Boolean).join('\\n'),
       lines: lines };
   },
