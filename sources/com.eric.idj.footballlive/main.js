@@ -409,14 +409,18 @@ async function resolveSportsTeam(rawUrl) {
     if (seen[h]) continue;
     seen[h] = true;
     let html = '';
+    let pageOrigin = 'https://' + h;
     try {
-      html = await requestText('https://' + h + info.path, 'https://' + h + '/');
+      html = await requestText(pageOrigin + info.path, pageOrigin + '/');
     } catch (e) {
       lastStatus = clean(e && e.message ? e.message : e).slice(0, 100);
     }
-    // 部分旧备用播放域仅提供 HTTP 页面；只用于读取公开配置，最终媒体仍必须升级为 HTTPS 并通过 CDN 白名单。
-    if (!html && (h === 'm.sportsteam53.com' || h === 'm.jw1104.com' || h === 'play.sportsteam356.com')) {
-      try { html = await requestText('http://' + h + info.path, 'http://' + h + '/'); }
+    // sportsteam368 的播放器页面在设备侧 HTTPS 握手失败，但 HTTP 页面可公开访问。
+    // HTTP 仅用于读取播放器配置；解出的媒体地址仍必须是 HTTPS 且命中 CDN 白名单。
+    if (!html && (h === 'play.sportsteam368.com' || h === 'm.sportsteam53.com' ||
+        h === 'm.jw1104.com' || h === 'play.sportsteam356.com')) {
+      pageOrigin = 'http://' + h;
+      try { html = await requestText(pageOrigin + info.path, pageOrigin + '/'); }
       catch (e) { lastStatus = clean(e && e.message ? e.message : e).slice(0, 100); }
     }
     if (!html) continue;
@@ -473,7 +477,7 @@ async function resolveSportsTeam(rawUrl) {
       decodedLength: decoded.length, mediaFound: !!media,
       mediaShape: media ? safeUrlShape(media) : null
     }));
-    if (media) return { url: media, referer: 'https://' + h + '/' };
+    if (media) return { url: media, referer: pageOrigin + '/' };
   }
   if (lastStatus) host.log('足球直播播放器备用域请求诊断：' + lastStatus);
   return null;
