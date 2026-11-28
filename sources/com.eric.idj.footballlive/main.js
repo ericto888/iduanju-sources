@@ -61,17 +61,17 @@ function targetListRows(html) {
   return rows;
 }
 function classBlocks(html, className) {
-  const source = String(html || ''), out = [], open = /<([a-z][a-z0-9:-]*)\\b([^>]*)>/gi;
+  const source = String(html || ''), out = [], open = /<([a-z][a-z0-9:-]*)\b([^>]*)>/gi;
   let m;
   while ((m = open.exec(source)) !== null) {
-    const attr = /\\bclass\\s*=\\s*(['"])(.*?)\\1/i.exec(m[2]);
-    if (!attr || attr[2].split(/\\s+/).indexOf(className) < 0) continue;
+    const attr = /\bclass\s*=\s*(['"])(.*?)\1/i.exec(m[2]);
+    if (!attr || attr[2].split(/\s+/).indexOf(className) < 0) continue;
     const tag = m[1], token = new RegExp('</?' + tag + '[^>]*>', 'ig');
     token.lastIndex = m.index;
     let depth = 0, t, finish = -1;
     while ((t = token.exec(source)) !== null) {
-      if (/^<\\//.test(t[0])) depth--;
-      else if (!/\\/>$/.test(t[0])) depth++;
+      if (/^<\//.test(t[0])) depth--;
+      else if (!/\/>$/.test(t[0])) depth++;
       if (depth === 0) { finish = token.lastIndex; break; }
     }
     if (finish > m.index) out.push(source.slice(m.index, finish));
@@ -79,7 +79,7 @@ function classBlocks(html, className) {
   return out;
 }
 function imageFromBlock(block) {
-  const m = /<img\\b[^>]*?\\bsrc\\s*=\\s*(['"])(.*?)\\1/i.exec(String(block || ''));
+  const m = /<img\b[^>]*?\bsrc\s*=\s*(['"])(.*?)\1/i.exec(String(block || ''));
   return m ? m[2].replace(/&amp;/g, '&').trim() : '';
 }
 function teamLogos(rowHtml) {
@@ -94,7 +94,7 @@ function scoreFromRow(rowHtml) {
   for (let i = 0; i < names.length; i++) {
     const values = classTexts(rowHtml, names[i]);
     if (!values.length) continue;
-    const m = /(?:^|\\s)(\\d{1,2})\\s*[-:：]\\s*(\\d{1,2})(?:\\s|$)/.exec(' ' + values[0] + ' ');
+    const m = /(?:^|\s)(\d{1,2})\s*[-:：]\s*(\d{1,2})(?:\s|$)/.exec(' ' + values[0] + ' ');
     if (m) return { home: Number(m[1]), away: Number(m[2]) };
   }
   return null;
