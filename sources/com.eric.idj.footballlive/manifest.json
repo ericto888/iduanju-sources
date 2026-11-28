@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.6.7",
+  "version": "0.6.8",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "足球直播：修复联赛映射缺失，扩展88看球联赛赛事索引与球队别名匹配。",
+  "description": "足球直播：按可见赛事刷新比分，延长88赛事索引缓存，复用线路请求并增加匹配失败诊断。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
