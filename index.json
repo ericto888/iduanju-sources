@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.2.4",
-      "description": "88看球足球赛事与联赛分类；增加公开线路响应结构及播放地址解析诊断。",
+      "version": "0.2.5",
+      "description": "88看球赛事与联赛分类；增加公开线路响应结构及播放地址解析诊断。",
       "category": "live",
       "author": "Eric"
     }
