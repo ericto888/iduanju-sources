@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.4.3",
-      "description": "足球直播：增强联赛目录解析与赛事匹配，首页和打开详情时同步实时比分、比赛状态及可识别的比赛分钟；保留88看球原始赛事及直播线路。",
+      "version": "0.4.4",
+      "description": "足球直播：修正联赛页赛事归属识别，增强实时比分匹配；首页和详情同步比分、比赛状态及可识别的比赛分钟，保留88看球原始赛事及直播线路。",
       "category": "live",
       "author": "Eric"
     }
