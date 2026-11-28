@@ -1134,7 +1134,7 @@ async function get88SourceIndex() {
 }
 function find88SourceMatch(apiMatch, sourceMatches) {
   if (!apiMatch || !apiMatch.home || !apiMatch.away) return null;
-  const candidates = [], seenIds = Object.create(null);
+  const candidates = [];
   (sourceMatches || []).forEach(function (source) {
     if (!source || !/^\\d+$/.test(clean(source.id))) return;
     const direct = sameTeamName(apiMatch.home, source.home) && sameTeamName(apiMatch.away, source.away);
