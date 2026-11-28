@@ -668,11 +668,38 @@ async function scoreLeagues() {
   return items;
 }
 function normalizeTeamName(value) {
-  return clean(value).toLowerCase().normalize ? clean(value).toLowerCase().normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'and')
-    .replace(/\b(fc|cf|afc|sc|club|football|soccer|the)\b/g, '')
-    .replace(/[^a-z0-9\u4e00-\u9fff]/g, '') :
-    clean(value).toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
+  const raw = clean(value).toLowerCase();
+  const normalized = raw.normalize ? raw.normalize('NFD')
+    .replace(/[\\u0300-\\u036f]/g, '').replace(/&/g, 'and')
+    .replace(/\\b(fc|cf|afc|sc|club|football|soccer|the)\\b/g, '')
+    .replace(/[^a-z0-9\\u4e00-\\u9fff]/g, '') :
+    raw.replace(/[^a-z0-9\\u4e00-\\u9fff]/g, '');
+  // 88看球使用中文队名，比分 API 使用英文队名；统一映射到稳定的英文队伍标识。
+  const aliases = {
+    '曼联':'manchesterunited', '曼彻斯特联':'manchesterunited', 'manutd':'manchesterunited',
+    '布伦特福德':'brentford',
+    '利兹联':'leedsunited', '利兹':'leedsunited', 'leeds':'leedsunited',
+    '考文垂':'coventrycity', 'coventry':'coventrycity',
+    '伊普斯维奇':'ipswichtown', '伊普斯维奇镇':'ipswichtown', 'ipswich':'ipswichtown',
+    '阿斯顿维拉':'astonvilla',
+    '埃弗顿':'everton',
+    '利物浦':'liverpool',
+    '布莱顿':'brighton', '布莱顿霍夫阿尔比恩':'brighton',
+    'brightonandhovealbion':'brighton', 'brightonhovealbion':'brighton',
+    '纽卡斯尔':'newcastleunited', '纽卡斯尔联':'newcastleunited', 'newcastle':'newcastleunited',
+    '水晶宫':'crystalpalace',
+    '赫尔城':'hullcity', '赫尔':'hullcity', 'hull':'hullcity',
+    '桑德兰':'sunderland',
+    '热刺':'tottenhamhotspur', '托特纳姆热刺':'tottenhamhotspur',
+    'tottenham':'tottenhamhotspur', 'spurs':'tottenhamhotspur',
+    '富勒姆':'fulham',
+    '伯恩茅斯':'bournemouth', 'afcbournemouth':'bournemouth',
+    '阿森纳':'arsenal',
+    '诺丁汉森林':'nottinghamforest', 'nottmforest':'nottinghamforest',
+    '曼城':'manchestercity', '曼彻斯特城':'manchestercity', 'mancity':'manchestercity',
+    '切尔西':'chelsea'
+  };
+  return aliases[normalized] || normalized;
 }
 function sameTeamName(a, b) {
   const x = normalizeTeamName(a), y = normalizeTeamName(b);
@@ -834,6 +861,10 @@ async function enrichWithScoreApi(matches) {
         scoreBoardCache[cacheKey] = { at: Date.now(), events: events };
         host.log('足球直播比分赛事目录：' + JSON.stringify({
           league: query.slug, date: query.date, eventCount: events.length,
+          teamSample: events.slice(0, 5).map(function (event) {
+            const teams = apiEventTeams(event);
+            return { home: teams.home.name, away: teams.away.name, date: clean(event.date) };
+          }),
           responseKeys: data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data).slice(0, 10) : []
         }));
         return { key: key, events: events, cached: false };
