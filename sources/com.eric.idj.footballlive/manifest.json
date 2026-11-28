@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "88看球赛事与联赛分类；支持 rtmpcdn、tiyucdn 等已确认的公开 HLS 线路。",
+  "description": "88看球赛事与联赛分类；新增 JRKAN sportsteam mgxl、pao、wen 播放页 XXTEA 解密解析。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
@@ -15,7 +15,11 @@
   "permissions": {
     "http": [
       "88kanqiu.cx",
-      "www.88kanqiu.cx"
+      "www.88kanqiu.cx",
+      "play.sportsteam356.com",
+      "play.sportsteam368.com",
+      "m.sportsteam53.com",
+      "m.jw1104.com"
     ],
     "media": [
       "*.ooo0ooo.top",
