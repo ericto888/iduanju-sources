@@ -981,6 +981,24 @@ async function loadApiMatches(leagueSlug) {
   });
   return unique;
 }
+function find88SourceMatch(apiMatch, sourceMatches) {
+  let best = null, bestScore = -1;
+  (sourceMatches || []).forEach(function (source) {
+    const direct = sameTeamName(apiMatch.home, source.home) && sameTeamName(apiMatch.away, source.away);
+    const reverse = sameTeamName(apiMatch.home, source.away) && sameTeamName(apiMatch.away, source.home);
+    if (!direct && !reverse) return;
+    let score = 10;
+    if (source.date && apiMatch.date && source.date === apiMatch.date) score += 4;
+    if (source.kickoff && apiMatch.kickoff) {
+      const a = source.kickoff.split(':'), b = apiMatch.kickoff.split(':');
+      const diff = Math.abs((Number(a[0]) * 60 + Number(a[1])) - (Number(b[0]) * 60 + Number(b[1])));
+      if (diff <= 10) score += 3;
+      else if (diff > 180) score -= 4;
+    }
+    if (score > bestScore) { best = source; bestScore = score; }
+  });
+  return best;
+}
 async function attach88PlaybackSources(matches) {
   if (!matches || !matches.length) return matches || [];
   let sourceMatches = [];
@@ -993,21 +1011,7 @@ async function attach88PlaybackSources(matches) {
   }
   let attached = 0;
   matches.forEach(function (match) {
-    let best = null, bestScore = -1;
-    sourceMatches.forEach(function (source) {
-      const direct = sameTeamName(match.home, source.home) && sameTeamName(match.away, source.away);
-      const reverse = sameTeamName(match.home, source.away) && sameTeamName(match.away, source.home);
-      if (!direct && !reverse) return;
-      let score = 10;
-      if (source.date && match.date && source.date === match.date) score += 4;
-      if (source.kickoff && match.kickoff) {
-        const a = source.kickoff.split(':'), b = match.kickoff.split(':');
-        const diff = Math.abs((Number(a[0]) * 60 + Number(a[1])) - (Number(b[0]) * 60 + Number(b[1])));
-        if (diff <= 10) score += 3;
-        else if (diff > 180) score -= 4;
-      }
-      if (score > bestScore) { best = source; bestScore = score; }
-    });
+    const best = find88SourceMatch(match, sourceMatches);
     if (best) {
       match.sourceMatchId = best.id;
       if (!match.homeLogo && best.homeLogo) match.homeLogo = best.homeLogo;
@@ -1169,17 +1173,31 @@ export default {
     if (!league) fail('E_NOT_FOUND', '找不到该场比赛所属联赛');
     let match = apiMatchCache[value] || null;
     if (!match) {
-      const summary = await scoreJson(SCORE_API + '/' + encodeURIComponent(slug) + '/summary?event=' + encodeURIComponent(eventId));
-      const events = scoreboardEvents(summary);
-      if (events.length) match = apiMatchFromEvent(events[0], league);
+      try {
+        const fixtures = await apiFixturesForLeague(league);
+        match = fixtures.find(function (item) { return item.apiEventId === eventId; }) || null;
+      } catch (_) {}
+    }
+    if (!match) {
+      try {
+        const summary = await scoreJson(SCORE_API + '/' + encodeURIComponent(slug) + '/summary?event=' + encodeURIComponent(eventId));
+        const source = summary && (summary.header || summary);
+        if (source) {
+          const eventLike = {};
+          Object.keys(source).forEach(function (key) { eventLike[key] = source[key]; });
+          if (!eventLike.id) eventLike.id = eventId;
+          if (!eventLike.competitions && source.competitions) eventLike.competitions = source.competitions;
+          match = apiMatchFromEvent(eventLike, league);
+        }
+      } catch (_) {}
     }
     if (!match) fail('E_NOT_FOUND', '比分 API 暂无该场比赛详情');
     let sourceMatchId = match.sourceMatchId || '';
     if (!sourceMatchId) {
       try {
         const sourceMatches = parseMatches(await requestText(ORIGIN + '/', ORIGIN + '/'), '88直播源', true);
-        const found = findApiEvent(match, sourceMatches);
-        if (found) sourceMatchId = found.event.id;
+        const found = find88SourceMatch(match, sourceMatches);
+        if (found) sourceMatchId = found.id;
       } catch (e) { host.log('足球直播：匹配88播放源失败：' + clean(e && e.message ? e.message : e)); }
     }
     const lines = [];
