@@ -273,7 +273,7 @@ async function hlsFromLink(rawUrl) {
     if (!/^https:\/\//i.test(value) || !/\.m3u8(?:[?#]|$)/i.test(value)) return null;
     const h = hostOf(value);
     // 仅允许已确认的公开 HLS CDN：原有 ooo0ooo 与 88 看球提供的 rtmpcdn。
-    const allowedHost = /(?:^|\.)ooo0ooo\.top$/.test(h) || h === 'rtmpcdn.com' || h === 'www.rtmpcdn.com' || h === 'spl.tiyucdn.com' || h === 'hls.szsummer.cn';
+    const allowedHost = /(?:^|\.)ooo0ooo\.top$/.test(h) || h === 'rtmpcdn.com' || h === 'www.rtmpcdn.com' || h === 'spl.tiyucdn.com' || h === 'hls.szsummer.cn' || h === 'hlsz.yjjcfw.com';
     if (!allowedHost) return null;
     return { url: value, referer: referer || ORIGIN + '/' };
   }
@@ -288,9 +288,9 @@ async function hlsFromLink(rawUrl) {
     host.log('足球直播：sportsteam 解密成功，但媒体地址未通过现有 CDN 白名单：' + JSON.stringify(safeUrlShape(sports.url)));
   }
 
-  const host = hostOf(url);
+  const playerHost = hostOf(url);
   // 仅解析 88 看球公开播放器页，不执行页面脚本。
-  if (host !== '88player.top' && !host.endsWith('.88player.top')) return null;
+  if (playerHost !== '88player.top' && !playerHost.endsWith('.88player.top')) return null;
   const query = /\?([^#]*)/.exec(url);
   const params = query ? query[1].split('&') : [];
   for (let i = 0; i < params.length; i++) {
