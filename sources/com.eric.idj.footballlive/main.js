@@ -590,7 +590,8 @@ function scoreLeagueSlug(value) {
 }
 function scoreLeagueRecord(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const nested = raw.league && typeof raw.league === 'object' ? raw.league : {};
+  const nested = raw.league && typeof raw.league === 'object' ? raw.league :
+    (raw.competition && typeof raw.competition === 'object' ? raw.competition : {});
   const slug = scoreLeagueSlug(raw.slug || raw.leagueSlug || raw.league_slug ||
     raw.path || raw.key || nested.slug || nested.leagueSlug || nested.league_slug ||
     raw.id || nested.id);
@@ -614,12 +615,26 @@ function collectScoreLeagues(value, output, depth) {
   if (typeof value !== 'object') return;
   const row = scoreLeagueRecord(value);
   if (row) output.push(row);
-  const containers = ['leagues', 'items', 'competitions', 'data', 'results',
+  const containers = ['leagues', 'items', 'competitions', 'competition', 'data', 'results',
     'response', 'entries', 'records', 'list', 'content'];
+  const known = Object.create(null);
   for (let i = 0; i < containers.length; i++) {
-    const child = value[containers[i]];
+    const key = containers[i];
+    known[key] = true;
+    const child = value[key];
     if (child && typeof child === 'object') collectScoreLeagues(child, output, depth + 1);
   }
+  // Some catalog responses are keyed by slug instead of returning a leagues array.
+  Object.keys(value).forEach(function (key) {
+    const child = value[key];
+    if (known[key] || !child || typeof child !== 'object' || Array.isArray(child) ||
+        !/^[a-z0-9][a-z0-9.-]{1,63}$/i.test(key)) return;
+    const keyed = {};
+    Object.keys(child).forEach(function (field) { keyed[field] = child[field]; });
+    if (!keyed.slug && !keyed.id) keyed.slug = key;
+    const row = scoreLeagueRecord(keyed);
+    if (row) output.push(row);
+  });
 }
 async function scoreLeagues() {
   if (Date.now() - scoreLeagueCache.at < 600000) return scoreLeagueCache.items;
