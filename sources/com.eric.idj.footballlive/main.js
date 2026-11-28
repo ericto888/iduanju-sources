@@ -936,7 +936,7 @@ function apiMatchFromEvent(event, league) {
   if (!teams.home.name || !teams.away.name) return null;
   const dateCandidates = [event.date, event.dateUtc, event.startDate].filter(Boolean);
   const preciseDate = dateCandidates.find(function (value) {
-    return /[T ]\\d{2}:\\d{2}/.test(clean(value));
+    return /[T ]\d{2}:\d{2}/.test(clean(value));
   });
   const when = apiDateParts(preciseDate || dateCandidates[0] || '');
   const state = apiEventStatus(event);
@@ -968,22 +968,27 @@ async function apiFixturesForLeague(league) {
     // API may bucket fixtures by UTC or competition-local date. Fetch a wider
     // window, then retain only the device-local calendar day.
     const today = scoreDate();
-    const from = scoreDateOffset(-1), to = scoreDateOffset(1);
+    const yesterday = scoreDateOffset(-1), from = yesterday, to = scoreDateOffset(1);
     const fromIso = from.slice(0, 4) + '-' + from.slice(4, 6) + '-' + from.slice(6, 8);
     const toIso = to.slice(0, 4) + '-' + to.slice(4, 6) + '-' + to.slice(6, 8);
     const todayIso = today.slice(0, 4) + '-' + today.slice(4, 6) + '-' + today.slice(6, 8);
+    const yesterdayIso = yesterday.slice(0, 4) + '-' + yesterday.slice(4, 6) + '-' + yesterday.slice(6, 8);
     const url = SCORE_API + '/' + encodeURIComponent(league.slug) +
       '/fixtures?from=' + from + '&to=' + to + '&status=all&page=1&limit=200';
     const data = await scoreJson(url);
     const events = scoreboardEvents(data);
     const matches = events.map(function (event) { return apiMatchFromEvent(event, league); })
       .filter(function (match) {
-        return !!match && !!match.date && match.date === todayIso;
+        return !!match && !!match.date &&
+          (match.date === todayIso || (match.date === yesterdayIso && match.status !== 'finished'));
       });
     apiFixtureCache[cacheKey] = { at: Date.now(), matches: matches };
     host.log('足球直播赛程窗口：' + JSON.stringify({
       league: league.slug, returned: events.length, inWindow: matches.length,
-      from: fromIso, to: toIso, localToday: todayIso
+      from: fromIso, to: toIso, localToday: todayIso, localYesterday: yesterdayIso,
+      retainedUnfinishedPreviousDay: matches.filter(function (match) {
+        return match.date === yesterdayIso && match.status !== 'finished';
+      }).length
     }));
     return matches;
   })();
@@ -1013,22 +1018,33 @@ async function loadApiMatches(leagueSlug) {
     }));
     loaded.forEach(function (items) { results.push.apply(results, items); });
   }
-  // Refresh only competitions that currently contain live events using the short-lived scoreboard.
-  const today = scoreDate();
-  const liveLeagues = Object.create(null);
+  // Refresh live matches using their own match date, including unfinished matches carried over from yesterday.
+  const today = scoreDate(), yesterday = scoreDateOffset(-1);
+  const todayIso = today.slice(0, 4) + '-' + today.slice(4, 6) + '-' + today.slice(6, 8);
+  const yesterdayIso = yesterday.slice(0, 4) + '-' + yesterday.slice(4, 6) + '-' + yesterday.slice(6, 8);
+  const liveQueries = Object.create(null);
   results.forEach(function (match) {
-    if (match.status === 'live' && match.date === today && match.apiLeague) liveLeagues[match.apiLeague] = true;
+    if (match.status === 'live' && match.apiLeague &&
+        (match.date === todayIso || match.date === yesterdayIso)) {
+      const date = scoreDate(match.date);
+      liveQueries[match.apiLeague + '|' + date] = { slug: match.apiLeague, date: date };
+    }
   });
-  const liveSlugs = Object.keys(liveLeagues);
-  for (let i = 0; i < liveSlugs.length; i += 4) {
-    const batch = liveSlugs.slice(i, i + 4);
-    await Promise.all(batch.map(async function (slug) {
+  const liveKeys = Object.keys(liveQueries);
+  for (let i = 0; i < liveKeys.length; i += 4) {
+    const batch = liveKeys.slice(i, i + 4);
+    await Promise.all(batch.map(async function (key) {
+      const query = liveQueries[key], slug = query.slug, date = query.date;
       try {
-        const data = await scoreJson(SCORE_API + '/' + encodeURIComponent(slug) + '/scoreboard?dates=' + today);
+        const data = await scoreJson(SCORE_API + '/' + encodeURIComponent(slug) + '/scoreboard?dates=' + date);
         const events = scoreboardEvents(data);
         const league = selected.find(function (item) { return item.slug === slug; }) ||
           leagues.find(function (item) { return item.slug === slug; });
-        const fresh = events.map(function (event) { return apiMatchFromEvent(event, league); }).filter(Boolean);
+        const fresh = events.map(function (event) { return apiMatchFromEvent(event, league); })
+          .filter(function (match) {
+            return !!match && (match.date === todayIso ||
+              (match.date === yesterdayIso && match.status !== 'finished'));
+          });
         fresh.forEach(function (next) {
           const index = results.findIndex(function (old) { return old.apiLeague === next.apiLeague &&
             old.apiEventId === next.apiEventId; });
@@ -1036,7 +1052,8 @@ async function loadApiMatches(leagueSlug) {
           else results.push(next);
         });
       } catch (e) {
-        host.log('足球直播 API 实时比分刷新失败：' + slug + ' ' + clean(e && e.message ? e.message : e));
+        host.log('足球直播 API 实时比分刷新失败：' + slug + ' ' + date + ' ' +
+          clean(e && e.message ? e.message : e));
       }
     }));
   }
