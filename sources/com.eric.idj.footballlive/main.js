@@ -815,7 +815,7 @@ export default {
     const lines = [];
     for (let i = 0; i < links.length; i++) {
       lines.push({ name: clean(links[i].name) || ('线路 ' + (i + 1)),
-        episodes: [{ id: matchId + '::' + i, name: '' }] });
+        episodes: [{ id: matchId + '::' + i, name: '直播' }] });
     }
     const match = liveMatch && typeof liveMatch === 'object' ? liveMatch : {};
     const home = match.home && typeof match.home === 'object' ? clean(match.home.name) : '';
