@@ -135,6 +135,34 @@ async function loadMatches() {
   host.log('足球直播：首页识别到 ' + items.length + ' 场赛事');
   return items;
 }
+function leaguePathFromHtml(html, leagueId) {
+  const aliases = {
+    '英超': ['英超','英格兰超级联赛'],
+    '西甲': ['西甲','西班牙甲级联赛'],
+    '意甲': ['意甲','意大利甲级联赛'],
+    '德甲': ['德甲','德国甲级联赛'],
+    '法甲': ['法甲','法国甲级联赛'],
+    '欧冠': ['欧冠','欧冠杯','欧洲冠军联赛'],
+    '欧联': ['欧联','欧联杯','欧洲联赛'],
+    '中超': ['中超','中国足球超级联赛'],
+    '亚冠': ['亚冠','亚冠精英','亚冠联赛'],
+    '足总杯': ['足总杯','英格兰足总杯'],
+    '美职联': ['美职联','美职业','美国职业足球大联盟']
+  };
+  const names = aliases[leagueId] || [leagueId];
+  const re = /<a\\b([^>]*?)href\\s*=\\s*(['"])(\\/match\\/\\d+\\/live(?:\\?[^'"]*)?)\\2([^>]*)>([\\s\\S]*?)<\\/a>/gi;
+  let m;
+  while ((m = re.exec(String(html || ''))) !== null) {
+    const label = textOf(m[5]).replace(/直播|赛事|联赛/g, '').trim();
+    if (!label) continue;
+    for (let i = 0; i < names.length; i++) {
+      if (label.indexOf(names[i]) >= 0 || names[i].indexOf(label) >= 0) {
+        return m[3].split('?')[0];
+      }
+    }
+  }
+  return '';
+}
 function matchItem(m) {
   const time = [m.date, m.kickoff].filter(Boolean).join(' ');
   const status = m.status === 'live' ? '直播中' : m.status === 'finished' ? '已结束' :
@@ -248,10 +276,27 @@ export default {
     return { categories: LEAGUES, items: matches.slice(0, 30).map(matchItem) };
   },
   async category({ id = 'all', page = 1 } = {}) {
-    const p = Math.max(1, Math.floor(Number(page) || 1)), matches = await loadMatches();
-    const filtered = id && id !== 'all' ? matches.filter(function (m) { return m.league.indexOf(clean(id)) >= 0; }) : matches;
+    const p = Math.max(1, Math.floor(Number(page) || 1));
+    const leagueId = clean(id || 'all');
+    let matches;
+    if (!leagueId || leagueId === 'all') {
+      matches = await loadMatches();
+    } else {
+      // 联赛分类应读取 88 看球自己的联赛页，不能只筛首页有限的 60 场赛事。
+      const homeHtml = await requestText(ORIGIN + '/', ORIGIN + '/');
+      const leaguePath = leaguePathFromHtml(homeHtml, leagueId);
+      if (leaguePath) {
+        const leagueHtml = await requestText(ORIGIN + leaguePath, ORIGIN + '/');
+        matches = parseMatches(leagueHtml);
+        host.log('足球直播：联赛 ' + leagueId + ' 页面 ' + leaguePath + ' 识别到 ' + matches.length + ' 场赛事');
+      } else {
+        const homeMatches = parseMatches(homeHtml);
+        matches = homeMatches.filter(function (m) { return m.league.indexOf(leagueId) >= 0; });
+        host.log('足球直播：未在首页导航找到 ' + leagueId + ' 联赛入口，回退筛选首页，匹配 ' + matches.length + ' 场');
+      }
+    }
     const size = 30, start = (p - 1) * size;
-    return { items: filtered.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < filtered.length };
+    return { items: matches.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < matches.length };
   },
   async search({ keyword = '', page = 1 } = {}) {
     const q = clean(keyword).toLowerCase(), p = Math.max(1, Math.floor(Number(page) || 1));
