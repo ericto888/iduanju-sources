@@ -12,6 +12,34 @@ const LEAGUES = [
 ];
 const NON_FOOTBALL = /篮球|男篮|女篮|NBA|CBA|WNBA|NBL|排球|羽毛球|乒乓球|网球|棒球|冰球|橄榄球|手球|拳击|搏击|斯诺克|台球|高尔夫|赛车|电竞/i;
 
+ // 联赛名称统一转换：兼容比分 API slug、英文名称和 88 看球中文名称。
+const LEAGUE_CHINESE_NAMES = {
+  'eng.1':'英超','eng.2':'英冠','eng.3':'英甲','eng.4':'英乙',
+  'esp.1':'西甲','esp.2':'西乙','ita.1':'意甲','ita.2':'意乙',
+  'ger.1':'德甲','ger.2':'德乙','fra.1':'法甲','fra.2':'法乙',
+  'ned.1':'荷甲','por.1':'葡超','sco.1':'苏超','bel.1':'比甲',
+  'aut.1':'奥甲','tur.1':'土超','ksa.1':'沙特联','usa.1':'美职联',
+  'chn.1':'中超','jpn.1':'日职联','kor.1':'韩K联',
+  'uefa.champions':'欧冠','uefa.europa':'欧联','uefa.europa.conf':'欧协联',
+  'uefa.nations':'欧国联','fifa.world':'世界杯',
+  'english premier league':'英超','premier league':'英超',
+  'la liga':'西甲','spanish la liga':'西甲','serie a':'意甲',
+  'bundesliga':'德甲','ligue 1':'法甲','eredivisie':'荷甲',
+  'primeira liga':'葡超','scottish premiership':'苏超',
+  'major league soccer':'美职联','mls':'美职联'
+};
+function leagueChineseName(league) {
+  if (league == null) return '';
+  const value = typeof league === 'string' ? clean(league) :
+    clean(league.name || league.abbreviation || league.slug || '');
+  const slug = typeof league === 'object' ? clean(league.slug).toLowerCase() : '';
+  if (slug && LEAGUE_CHINESE_NAMES[slug]) return LEAGUE_CHINESE_NAMES[slug];
+  if (!value) return '';
+  if (/[\u4e00-\u9fff]/.test(value)) return value;
+  const normalized = value.toLowerCase().replace(/\s+/g, ' ').trim();
+  return LEAGUE_CHINESE_NAMES[normalized] || value;
+}
+
 function clean(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
 function fail(code, message) { throw host.error(code, message); }
 function decodeHTML(v) {
