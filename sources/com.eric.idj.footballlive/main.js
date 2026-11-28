@@ -1136,7 +1136,7 @@ function find88SourceMatch(apiMatch, sourceMatches) {
   if (!apiMatch || !apiMatch.home || !apiMatch.away) return null;
   const candidates = [];
   (sourceMatches || []).forEach(function (source) {
-    if (!source || !/^\\d+$/.test(clean(source.id))) return;
+    if (!source || !/^\d+$/.test(clean(source.id))) return;
     const direct = sameTeamName(apiMatch.home, source.home) && sameTeamName(apiMatch.away, source.away);
     const reverse = sameTeamName(apiMatch.home, source.away) && sameTeamName(apiMatch.away, source.home);
     if (!direct && !reverse) return;
@@ -1154,8 +1154,8 @@ function find88SourceMatch(apiMatch, sourceMatches) {
       hasTimeEvidence = true;
     }
     if (source.kickoff && apiMatch.kickoff) {
-      const a = /^(\\d{1,2}):(\\d{2})$/.exec(source.kickoff);
-      const b = /^(\\d{1,2}):(\\d{2})$/.exec(apiMatch.kickoff);
+      const a = /^(\d{1,2}):(\d{2})$/.exec(source.kickoff);
+      const b = /^(\d{1,2}):(\d{2})$/.exec(apiMatch.kickoff);
       if (a && b) {
         const am = Number(a[1]) * 60 + Number(a[2]), bm = Number(b[1]) * 60 + Number(b[2]);
         const rawDiff = Math.abs(am - bm), diff = Math.min(rawDiff, 1440 - rawDiff);
