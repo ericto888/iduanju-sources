@@ -521,14 +521,17 @@ function yeguoCover(value, base, depth) {
 // 野果封面由主程序 PluginMedia 根据 coverTransform 原生解密。
 // 保留站点返回的原始图片 URL，不再追加 idj=drleao. 查询参数；该旧标记
 // 属于早期 Android 专用拦截方案，不应进入 iOS idjimg:// 图片加载链路。
-const COVER_TRANSFORM = {
-  type: 'aes',
-  key: 'f5d965df75336270',
-  iv: '97b60394abc2fbe1',
-  keyEncoding: 'utf8',
-  mode: 'cbc',
-  padding: 'none'
-};
+// 每次创建独立的普通对象，避免宿主桥接层对共享 JS 对象引用处理不一致。
+function createCoverTransform() {
+  return {
+    type: 'aes',
+    key: 'f5d965df75336270',
+    iv: '97b60394abc2fbe1',
+    keyEncoding: 'utf8',
+    mode: 'cbc',
+    padding: 'none'
+  };
+}
 function isBiaceaCover(url) {
   const m = /^https?:\/\/([^/?#]+)/i.exec(String(url || ''));
   const host = m ? m[1].toLowerCase() : '';
@@ -547,10 +550,15 @@ function setCover(item, cover) {
   item.orientation = 'portrait';
   // 图片 URL 保持原样，避免旧版 Android 解密标记污染原始 URL。
   item.cover = u;
+  // headers 与 transform 始终作为独立普通对象随封面返回。
+  item.coverHeaders = { Referer: ORIGIN + '/' };
   if (isAESCover(u)) {
-    item.coverTransform = COVER_TRANSFORM;
+    item.coverTransform = createCoverTransform();
+    // 兼容使用通用图片 transform 字段的旧版插件宿主；当前 iOS 宿主读取 coverTransform。
+    item.transform = createCoverTransform();
   } else {
-    item.coverHeaders = { Referer: ORIGIN + '/' };
+    delete item.coverTransform;
+    delete item.transform;
   }
 }
 function yeguoEpisodePage(id, number) {
