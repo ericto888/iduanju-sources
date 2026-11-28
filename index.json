@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.2.9",
-      "description": "88看球赛事与联赛分类；支持 sportsteam mgxl、pao、wen 播放页 XXTEA 解密及 HTTP 配置页读取。",
+      "version": "0.3.0",
+      "description": "88看球赛事与联赛分类；支持 sportsteam 播放页解密及已验证 HLS CDN。",
       "category": "live",
       "author": "Eric"
     }
