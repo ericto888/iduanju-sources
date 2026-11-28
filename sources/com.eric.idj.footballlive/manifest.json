@@ -7,7 +7,7 @@
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "88看球赛事与联赛分类；首页每30秒刷新比分与比赛状态，尽可能提取官方比赛分钟；详情页独立刷新赛事信息，保留原有线路播放。",
+  "description": "88看球赛事与直播线路；接入 worldcup26.ir 免费实时比分 API，按联赛、日期及主客队匹配比赛，展示比分、比赛状态和比赛分钟；详情页同步赛事信息，保留原有 88 看球播放线路。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
