@@ -587,7 +587,8 @@ async function scoreJson(url) {
 async function scoreLeagues() {
   if (scoreLeagueCache.items.length && Date.now() - scoreLeagueCache.at < 600000) return scoreLeagueCache.items;
   const data = await scoreJson(SCORE_API + '/leagues?kind=club&available=true');
-  const items = Array.isArray(data) ? data : (data.items || data.leagues || data.data || []);
+  const nested = data && data.data && typeof data.data === 'object' ? data.data : {};
+  const items = Array.isArray(data) ? data : (data.items || data.leagues || nested.items || nested.leagues || (Array.isArray(data.data) ? data.data : []));
   scoreLeagueCache = { at: Date.now(), items: items.filter(function (x) { return x && (x.slug || x.id); }) };
   return scoreLeagueCache.items;
 }
@@ -626,6 +627,7 @@ function scoreboardEvents(payload) {
   if (payload && Array.isArray(payload.events)) return payload.events;
   if (payload && Array.isArray(payload.items)) return payload.items;
   if (payload && Array.isArray(payload.data)) return payload.data;
+  if (payload && payload.data && typeof payload.data === 'object') return scoreboardEvents(payload.data);
   if (payload && Array.isArray(payload.leagues)) {
     const out = [];
     payload.leagues.forEach(function (l) { if (l && Array.isArray(l.events)) out.push.apply(out, l.events); });
@@ -680,7 +682,10 @@ function findApiEvent(match, events) {
     const reverse = sameTeamName(match.home, teams.away.name) && sameTeamName(match.away, teams.home.name);
     if (!direct && !reverse) continue;
     const apiDate = clean(e.date).slice(0, 10), matchDate = clean(match.date);
-    if (apiDate && matchDate && apiDate !== matchDate) continue;
+    if (apiDate && matchDate && apiDate !== matchDate) {
+      const a = Date.parse(apiDate + 'T00:00:00Z'), b = Date.parse(matchDate + 'T00:00:00Z');
+      if (isFinite(a) && isFinite(b) && Math.abs(a - b) > 86400000) continue;
+    }
     return { event: e, teams: reverse ? { home: teams.away, away: teams.home } : teams };
   }
   return null;
@@ -832,7 +837,6 @@ export default {
     } catch (e) { host.log('足球直播详情比分刷新失败，保留原赛事线路：' + clean(e && e.message ? e.message : e)); }
     return { title: meta.title,
       desc: [meta.desc, scoreLine, '公开线路：' + lines.length, '播放地址将在选择线路后实时解析'].filter(Boolean).join('\\n'),
-      liveMatch: liveMatch || undefined,
       lines: lines };
   },
   async play({ episodeId } = {}) {
