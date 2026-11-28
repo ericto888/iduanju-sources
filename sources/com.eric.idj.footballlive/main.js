@@ -276,15 +276,18 @@ function leaguePathFromHtml(html, leagueId) {
 }
 function matchItem(m) {
   const time = [m.date, m.kickoff].filter(Boolean).join(' ');
+  const scoreVisible = m.status === 'live' || m.status === 'finished';
   const status = m.status === 'live' ? '直播中' : m.status === 'finished' ? '已结束' :
-    m.status === 'postponed' ? '延期' : m.status === 'cancelled' ? '已取消' : (time || '即将开始');
+    m.status === 'postponed' ? '延期' : m.status === 'cancelled' ? '已取消' :
+    m.status === 'abandoned' ? '腰斩' : '未开始';
   return { id: m.id, title: m.home + ' vs ' + m.away, remarks: status,
     desc: [m.league, time].filter(Boolean).join(' · '),
     liveMatch: {
       home: { name: m.home, logo: m.homeLogo || undefined },
       away: { name: m.away, logo: m.awayLogo || undefined },
-      homeScore: Number.isInteger(m.homeScore) ? m.homeScore : undefined,
-      awayScore: Number.isInteger(m.awayScore) ? m.awayScore : undefined,
+      // 赛前接口可能把初始比分返回为 0-0；只有比赛开始或结束后才传比分。
+      homeScore: scoreVisible && Number.isInteger(m.homeScore) ? m.homeScore : undefined,
+      awayScore: scoreVisible && Number.isInteger(m.awayScore) ? m.awayScore : undefined,
       status: m.status === 'live' ? 'live' : m.status === 'finished' ? 'finished' : 'scheduled',
       date: m.date || undefined,
       kickoff: m.kickoff || undefined,
@@ -1421,7 +1424,8 @@ export default {
     }
     const liveMatch = matchItem(match).liveMatch;
     liveMatch.sourceMatchId = sourceMatchId || undefined;
-    const hasScore = Number.isInteger(match.homeScore) && Number.isInteger(match.awayScore);
+    const scoreVisible = match.status === 'live' || match.status === 'finished';
+    const hasScore = scoreVisible && Number.isInteger(match.homeScore) && Number.isInteger(match.awayScore);
     const teamsLine = hasScore
       ? (match.home + '  ' + match.homeScore + ' - ' + match.awayScore + '  ' + match.away)
       : (match.home + ' vs ' + match.away);
@@ -1432,7 +1436,8 @@ export default {
       : match.status === 'finished' ? '已结束'
       : match.status === 'postponed' ? '延期'
       : match.status === 'cancelled' ? '已取消'
-      : (match.date && match.kickoff ? match.date + ' ' + match.kickoff : '未开赛');
+      : match.status === 'abandoned' ? '腰斩'
+      : '未开始';
     return { title: match.league || '足球赛事',
       desc: [teamsLine, statusLine, '直播线路：' + lines.length,
         lines.length ? '播放地址将在选择线路后实时解析' : '暂无匹配的88看球直播线路'].filter(Boolean).join('\\n'),
