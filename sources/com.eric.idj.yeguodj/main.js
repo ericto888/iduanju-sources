@@ -538,7 +538,7 @@ function isAESCover(url) {
   const m = /^https?:\/\/([^/?#]+)/i.exec(String(url || ''));
   const host = m ? m[1].toLowerCase() : '';
   // 野果当前图片 CDN 默认返回与黄果 AI 相同的 AES-128-CBC NoPadding 密文。
-  return isBiaceaCover(url) || host === 'pic.nsxxlj.cn' || host.endsWith('.nsxxlj.cn');
+  return isBiaceaCover(url) || host === 'pic.nsxxlj.cn' || host.endsWith('.nsxxlj.cn') || host === 'pic.vojggi.cn';
 }
 function setCover(item, cover) {
   const u = clean(cover);
