@@ -118,7 +118,7 @@ function parseMatches(html) {
     const teamNames = classTexts(row.html, 'team-name');
     const teams = teamNames.length >= 2 ? teamNames.slice(0, 2) :
       classTexts(row.html, 'home-team').concat(classTexts(row.html, 'away-team'));
-    if (!/^\\d+$/.test(matchId) || teams.length < 2) continue;
+    if (!/^\d+$/.test(matchId) || teams.length < 2) continue;
     const logos = teamLogos(row.html);
     const score = scoreFromRow(row.html);
     const timeText = classTexts(row.html, 'category-game-time')[0] || '';
