@@ -42,22 +42,21 @@ function classTexts(html, className) {
   return out;
 }
 function targetListRows(html) {
-  // 兼容旧版解析规则中的 .list-group .group-game-item；
-  // 赛事卡片不一定是 li，也可能是 div 等容器。
-  const source = String(html || ''), rows = [], re = /<([a-z][a-z0-9:-]*)\\b([^>]*)>/gi;
+  // 兼容旧版规则 .list-group .group-game-item；赛事卡片可能是 div 而非 li。
+  const source = String(html || ''), rows = [], re = /<([a-z][a-z0-9:-]*)\b([^>]*)>/gi;
   let m;
   while ((m = re.exec(source)) !== null) {
-    const cls = /\\bclass\\s*=\\s*(['"])(.*?)\\1/i.exec(m[2]);
-    if (!cls || cls[2].split(/\\s+/).indexOf('group-game-item') < 0) continue;
-    const tag = m[1], token = new RegExp('<\\\\/?' + tag + '\\\\b[^>]*>', 'ig');
+    const cls = /\bclass\s*=\s*(['"])(.*?)\1/i.exec(m[2]);
+    if (!cls || cls[2].split(/\s+/).indexOf('group-game-item') < 0) continue;
+    const tag = m[1], token = new RegExp('<\/?' + tag + '\b[^>]*>', 'ig');
     token.lastIndex = m.index;
     let depth = 0, t, finish = -1;
     while ((t = token.exec(source)) !== null) {
-      if (/^<\\//.test(t[0])) depth--;
-      else if (!/\\/>$/.test(t[0])) depth++;
+      if (/^<\//.test(t[0])) depth--;
+      else if (!/\/>$/.test(t[0])) depth++;
       if (depth === 0) { finish = token.lastIndex; break; }
     }
-    if (finish > m.index) rows.push({ classes: cls[2].split(/\\s+/), html: source.slice(m.index, finish) });
+    if (finish > m.index) rows.push({ classes: cls[2].split(/\s+/), html: source.slice(m.index, finish) });
   }
   return rows;
 }
@@ -119,11 +118,11 @@ async function loadMatches() {
     const classes = ['group-game-item','game-type','team-name','d-none','btn'];
     const counts = {};
     for (let i = 0; i < classes.length; i++) {
-      const re = new RegExp('class\\\\s*=\\\\s*([\\\\x22\\\\x27])[^\\\\x22\\\\x27]*\\\\b' + classes[i] + '\\\\b[^\\\\x22\\\\x27]*\\\\1','gi');
+      const re = new RegExp('class\s*=\s*([\x22\x27])[^\x22\x27]*\b' + classes[i] + '\b[^\x22\x27]*\1','gi');
       counts[classes[i]] = (html.match(re) || []).length;
     }
-    const title = /<title[^>]*>([\\s\\S]*?)<\\/title>/i.exec(html);
-    const scripts = [], sr = /<script\\b[^>]*\\bsrc\\s*=\\s*(['"])(.*?)\\1/gi;
+    const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+    const scripts = [], sr = /<script\b[^>]*\bsrc\s*=\s*(['"])(.*?)\1/gi;
     let sm;
     while ((sm = sr.exec(html)) !== null && scripts.length < 6) scripts.push(sm[2]);
     host.log('足球直播诊断：' + JSON.stringify({length:html.length,title:title ? textOf(title[1]).slice(0,80) : '',classes:counts,scripts:scripts}));
