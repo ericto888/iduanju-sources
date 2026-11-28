@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "88看球赛事列表与联赛独立页面分类解析，兼容公开播放器页的 url/embed HLS 线路。",
+  "description": "88看球赛事与联赛分类；增加线路接口结构、线路地址类型及解析失败诊断日志。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
