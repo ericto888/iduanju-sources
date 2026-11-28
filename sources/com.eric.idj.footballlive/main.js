@@ -86,8 +86,14 @@ function teamLogos(rowHtml) {
   const named = classBlocks(rowHtml, 'team-name');
   const home = classBlocks(rowHtml, 'home-team');
   const away = classBlocks(rowHtml, 'away-team');
-  const blocks = named.length >= 2 ? named.slice(0, 2) : (home.length && away.length ? [home[0], away[0]] : []);
-  return blocks.map(imageFromBlock);
+  const namedPair = named.length >= 2 ? named.slice(0, 2) : [];
+  const namedLogos = namedPair.map(imageFromBlock);
+  if (namedLogos.length === 2 && namedLogos.every(Boolean)) return namedLogos;
+  if (home.length && away.length) {
+    const teamPair = [imageFromBlock(home[0]), imageFromBlock(away[0])];
+    if (teamPair.some(Boolean)) return teamPair;
+  }
+  return namedLogos;
 }
 function scoreFromRow(rowHtml) {
   const names = ['game-score', 'category-game-score', 'score'];
