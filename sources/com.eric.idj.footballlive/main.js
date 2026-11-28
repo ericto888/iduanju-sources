@@ -234,7 +234,7 @@ function parseSourceList(raw) {
   return validLinks;
 }
 function hostOf(url) {
-  const m = /^https:\/\/([^/:?#]+)/i.exec(String(url || ''));
+  const m = /^https?:\/\/([^/:?#]+)/i.exec(String(url || ''));
   return m ? m[1].toLowerCase() : '';
 }
 function safeUrlShape(rawUrl) {
@@ -260,7 +260,7 @@ function safeUrlShape(rawUrl) {
     queryKeys: queryKeys
   };
 }
-function hlsFromLink(rawUrl) {
+async function hlsFromLink(rawUrl) {
   let url = clean(rawUrl);
   if (!url) return null;
   // 88看球线路可能返回 //host/path 或 http 地址，统一为 HTTPS。
@@ -280,6 +280,13 @@ function hlsFromLink(rawUrl) {
 
   const direct = acceptedMedia(url, ORIGIN + '/');
   if (direct) return direct;
+
+  const sports = await resolveSportsTeam(url);
+  if (sports) {
+    const resolvedSports = acceptedMedia(sports.url, sports.referer);
+    if (resolvedSports) return resolvedSports;
+    host.log('足球直播：sportsteam 解密成功，但媒体地址未通过现有 CDN 白名单：' + JSON.stringify(safeUrlShape(sports.url)));
+  }
 
   const host = hostOf(url);
   // 仅解析 88 看球公开播放器页，不执行页面脚本。
@@ -301,6 +308,154 @@ function hlsFromLink(rawUrl) {
   }
   return null;
 }
+
+// JRKAN / sportsteam 播放器公开页面解析：读取 encodedStr，Base64 解码后执行 XXTEA 解密。
+// 不执行播放器页面脚本，不跟随 iframe 任意跳转；最终媒体地址仍由 acceptedMedia 白名单校验。
+function decodeBase64Bytes(value) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let input = String(value || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '');
+  input += '='.repeat((4 - input.length % 4) % 4);
+  const out = [];
+  for (let i = 0; i < input.length; i += 4) {
+    const a = alphabet.indexOf(input[i]), b = alphabet.indexOf(input[i + 1]);
+    const c = input[i + 2] === '=' ? 0 : alphabet.indexOf(input[i + 2]);
+    const d = input[i + 3] === '=' ? 0 : alphabet.indexOf(input[i + 3]);
+    if (a < 0 || b < 0 || c < 0 || d < 0) fail('E_PARSE', '播放器 encodedStr Base64 格式错误');
+    const n = (a << 18) | (b << 12) | (c << 6) | d;
+    out.push((n >>> 16) & 255);
+    if (input[i + 2] !== '=') out.push((n >>> 8) & 255);
+    if (input[i + 3] !== '=') out.push(n & 255);
+  }
+  return out;
+}
+function bytesToUtf8(bytes) {
+  let encoded = '';
+  for (let i = 0; i < bytes.length; i++) encoded += '%' + ('0' + (bytes[i] & 255).toString(16)).slice(-2);
+  try { return decodeURIComponent(encoded); }
+  catch (_) {
+    // 保留可诊断的 ASCII 内容；无效 UTF-8 不应导致脚本崩溃。
+    return bytes.map(function (b) { return b >= 32 && b < 127 ? String.fromCharCode(b) : ''; }).join('');
+  }
+}
+function xxteaDecryptBase64(encoded) {
+  const bytes = decodeBase64Bytes(encoded);
+  if (!bytes.length || bytes.length % 4 !== 0) fail('E_PARSE', '播放器加密数据长度无效');
+  const words = [];
+  for (let i = 0; i < bytes.length; i += 4) {
+    words.push((bytes[i] | (bytes[i + 1] << 8) | (bytes[i + 2] << 16) | (bytes[i + 3] << 24)) >>> 0);
+  }
+  if (words.length < 2) fail('E_PARSE', '播放器加密数据长度不足');
+  const keyText = 'ABCDEFGHIJKLMNOPQRSTUVWX';
+  const key = [];
+  for (let k = 0; k < 16; k += 4) {
+    key.push((keyText.charCodeAt(k) | (keyText.charCodeAt(k + 1) << 8) |
+      (keyText.charCodeAt(k + 2) << 16) | (keyText.charCodeAt(k + 3) << 24)) >>> 0);
+  }
+  const n = words.length, delta = 0x9E3779B9;
+  let rounds = 6 + Math.floor(52 / n), sum = (rounds * delta) >>> 0;
+  let y = words[0], z;
+  while (sum !== 0) {
+    const e = (sum >>> 2) & 3;
+    for (let p = n - 1; p > 0; p--) {
+      z = words[p - 1];
+      const mix = ((((z >>> 5) ^ (y << 2)) + ((y >>> 3) ^ (z << 4))) ^
+        ((sum ^ y) + (key[(p & 3) ^ e] ^ z))) >>> 0;
+      words[p] = (words[p] - mix) >>> 0;
+      y = words[p];
+    }
+    z = words[n - 1];
+    const mix0 = ((((z >>> 5) ^ (y << 2)) + ((y >>> 3) ^ (z << 4))) ^
+      ((sum ^ y) + (key[e] ^ z))) >>> 0;
+    words[0] = (words[0] - mix0) >>> 0;
+    y = words[0];
+    sum = (sum - delta) >>> 0;
+  }
+  const output = [];
+  for (let j = 0; j < words.length; j++) {
+    const w = words[j];
+    output.push(w & 255, (w >>> 8) & 255, (w >>> 16) & 255, (w >>> 24) & 255);
+  }
+  return bytesToUtf8(output).replace(/\0+$/g, '').trim();
+}
+function playerPageInfo(rawUrl) {
+  const raw = clean(rawUrl);
+  const m = /^https?:\/\/([^/?#]+)(\/play\/(wen|pao|mgxl)\/?)(?:\?([^#]*))?/i.exec(raw);
+  if (!m) return null;
+  const host = m[1].toLowerCase();
+  const allowed = ['play.sportsteam356.com','play.sportsteam368.com','m.sportsteam53.com','m.jw1104.com'];
+  if (allowed.indexOf(host) < 0) return null;
+  const query = m[4] || '', params = query.split('&');
+  let id = '';
+  for (let i = 0; i < params.length; i++) {
+    const eq = params[i].indexOf('=');
+    if (eq < 0 || params[i].slice(0, eq).toLowerCase() !== 'id') continue;
+    try { id = decodeURIComponent(params[i].slice(eq + 1).replace(/\+/g, '%20')); }
+    catch (_) { id = params[i].slice(eq + 1); }
+    break;
+  }
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) return null;
+  return { host: host, path: m[2] + '?id=' + encodeURIComponent(id) + '&id2=', type: m[3].toLowerCase(), id: id };
+}
+async function resolveSportsTeam(rawUrl) {
+  const info = playerPageInfo(rawUrl);
+  if (!info) return null;
+  const hosts = [info.host, 'play.sportsteam356.com', 'play.sportsteam368.com',
+    'm.sportsteam53.com', 'm.jw1104.com'];
+  const seen = Object.create(null);
+  let lastStatus = 0;
+  for (let i = 0; i < hosts.length; i++) {
+    const h = hosts[i];
+    if (seen[h]) continue;
+    seen[h] = true;
+    let html = '';
+    try {
+      html = await requestText('https://' + h + info.path, 'https://' + h + '/');
+    } catch (e) {
+      lastStatus = clean(e && e.message ? e.message : e).slice(0, 100);
+      continue;
+    }
+    if (!html) continue;
+    const match = /encodedStr\s*=\s*(['"])([A-Za-z0-9+/_=-]{24,})\1/i.exec(html);
+    if (!match) {
+      host.log('足球直播播放器诊断：' + JSON.stringify({
+        type: info.type, host: h, pageLength: html.length,
+        encodedStrFound: false, pageTitle: (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [,''])[1].slice(0,80)
+      }));
+      continue;
+    }
+    let decoded = '';
+    try { decoded = xxteaDecryptBase64(match[2]); }
+    catch (e) {
+      host.log('足球直播播放器解密失败：' + JSON.stringify({
+        type: info.type, host: h, encodedLength: match[2].length,
+        error: clean(e && e.message ? e.message : e).slice(0,100)
+      }));
+      continue;
+    }
+    let media = '';
+    try {
+      const json = JSON.parse(decoded);
+      if (json && typeof json.url === 'string') media = json.url;
+    } catch (_) {}
+    if (!media) {
+      const normalized = decoded.replace(/\\\//g, '/');
+      const urls = normalized.match(/https?:\/\/[^"'\\\s<>]+/ig) || [];
+      for (let j = 0; j < urls.length; j++) {
+        const candidate = urls[j].replace(/[),;]+$/g, '');
+        if (/\.m3u8(?:[?#]|$)/i.test(candidate)) { media = candidate; break; }
+      }
+    }
+    host.log('足球直播播放器解析：' + JSON.stringify({
+      type: info.type, host: h, encodedLength: match[2].length,
+      decodedLength: decoded.length, mediaFound: !!media,
+      mediaShape: media ? safeUrlShape(media) : null
+    }));
+    if (media) return { url: media, referer: 'https://' + h + '/' };
+  }
+  if (lastStatus) host.log('足球直播播放器备用域请求诊断：' + lastStatus);
+  return null;
+}
+
 function validMatchId(id) {
   const value = clean(id);
   if (!/^\d{1,12}$/.test(value)) fail('E_PARSE', '比赛编号无效');
@@ -386,7 +541,7 @@ export default {
     const link = links[index];
     const shapeInfo = safeUrlShape(link.url);
     host.log('足球直播播放诊断：' + JSON.stringify({ matchId: matchId, lineIndex: index, lineName: clean(link.name), urlShape: shapeInfo }));
-    const resolved = hlsFromLink(link.url);
+    const resolved = await hlsFromLink(link.url);
     if (!resolved) {
       const raw = clean(link.url);
       const host = hostOf(raw) || (raw.indexOf('//') === 0 ? hostOf('https:' + raw) : '');
