@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "足球直播：增强比分 API 与 88 看球赛事匹配，结合球队、比赛日期和开球时间进行校验；歧义场次不强行匹配，并缓存成功映射。",
+  "description": "足球直播：增强比分 API 与 88 看球赛事匹配，使用完整规范队名并结合比赛日期、开球时间校验；歧义场次不强行匹配，成功映射会缓存。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
