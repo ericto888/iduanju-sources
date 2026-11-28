@@ -934,7 +934,11 @@ const apiMatchCache = Object.create(null);
 function apiMatchFromEvent(event, league) {
   const teams = apiEventTeams(event);
   if (!teams.home.name || !teams.away.name) return null;
-  const when = apiDateParts(event.date || event.dateUtc || event.startDate || '');
+  const dateCandidates = [event.date, event.dateUtc, event.startDate].filter(Boolean);
+  const preciseDate = dateCandidates.find(function (value) {
+    return /[T ]\\d{2}:\\d{2}/.test(clean(value));
+  });
+  const when = apiDateParts(preciseDate || dateCandidates[0] || '');
   const state = apiEventStatus(event);
   const id = clean(event.id || event.uid || event.eventId || '');
   if (!id) return null;
