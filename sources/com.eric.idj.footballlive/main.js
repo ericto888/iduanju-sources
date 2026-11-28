@@ -12,39 +12,39 @@ const LEAGUES = [
 ];
 const NON_FOOTBALL = /篮球|男篮|女篮|NBA|CBA|WNBA|NBL|排球|羽毛球|乒乓球|网球|棒球|冰球|橄榄球|手球|拳击|搏击|斯诺克|台球|高尔夫|赛车|电竞/i;
 
-function clean(v) { return String(v == null ? '' : v).replace(/\\s+/g, ' ').trim(); }
+function clean(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
 function fail(code, message) { throw host.error(code, message); }
 function decodeHTML(v) {
   return String(v || '').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\\d+);/g, function (_, n) { return String.fromCharCode(Number(n)); })
+    .replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(Number(n)); })
     .replace(/&#x([0-9a-f]+);/gi, function (_, n) { return String.fromCharCode(parseInt(n, 16)); });
 }
 function textOf(html) {
-  return decodeHTML(String(html || '').replace(/<!--[\\s\\S]*?-->/g, ' ')
-    .replace(/<(script|style)\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi, ' ')
-    .replace(/<[^>]*>/g, ' ')).replace(/\\s+/g, ' ').trim();
+  return decodeHTML(String(html || '').replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
 }
 function classTexts(html, className) {
-  const out = [];
-  const re = new RegExp('<([a-z0-9]+)\\b[^>]*class\\s*=\\s*([\\\\"\\\\'])([^>]*\\\\b' +
-    className + '\\\\b[^>]*?)\\\\2[^>]*>([\\s\\S]*?)<\\\\/\\\\1\\\\s*>', 'gi');
+  const out = [], re = /<([a-z0-9]+)\\b([^>]*)>([\\s\\S]*?)<\\/\\1\\s*>/gi;
   let m;
   while ((m = re.exec(String(html || ''))) !== null) {
-    const value = textOf(m[4]);
+    const attr = /\\bclass\\s*=\\s*(['"])(.*?)\\1/i.exec(m[2]);
+    if (!attr || attr[2].split(/\\s+/).indexOf(className) < 0) continue;
+    const value = textOf(m[3]);
     if (value) out.push(value);
   }
   return out;
 }
 function targetListRows(html) {
-  const source = String(html || ''), tags = /<\\/?li\\b[^>]*>/gi, rows = [];
+  const source = String(html || ''), tags = /<\/?li\b[^>]*>/gi, rows = [];
   let active = null, m;
   while ((m = tags.exec(source)) !== null) {
-    const tag = m[0], closing = /^<\\//.test(tag);
+    const tag = m[0], closing = /^<\//.test(tag);
     if (!active && !closing) {
-      const cls = /\\bclass\\s*=\\s*(['"])(.*?)\\1/i.exec(tag);
-      const classes = cls ? cls[2].split(/\\s+/) : [];
+      const cls = /\bclass\s*=\s*(['"])(.*?)\1/i.exec(tag);
+      const classes = cls ? cls[2].split(/\s+/) : [];
       if (classes.indexOf('group-game-item') >= 0 || classes.indexOf('live-list-group-time') >= 0) {
         active = { start: m.index, depth: 1, classes: classes };
       }
@@ -66,24 +66,24 @@ function parseMatches(html) {
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     if (row.classes.indexOf('live-list-group-time') >= 0) {
-      const dm = /(\\d{4})-(\\d{2})-(\\d{2})/.exec(textOf(row.html));
+      const dm = /(\d{4})-(\d{2})-(\d{2})/.exec(textOf(row.html));
       currentDate = dm ? dm[1] + '-' + dm[2] + '-' + dm[3] : '';
       continue;
     }
     if (row.classes.indexOf('group-game-item') < 0) continue;
     const league = (classTexts(row.html, 'game-type')[0] || '').replace(/联赛/g, '').trim();
     if (!league || NON_FOOTBALL.test(league)) continue;
-    const idMatch = /\\bdata-id\\s*=\\s*(['"])(\\d+)\\1/i.exec(row.html) ||
-      /href\\s*=\\s*(['"])\\/live\\/(\\d+)\\/play\\1/i.exec(row.html);
+    const idMatch = /\bdata-id\s*=\s*(['"])(\d+)\1/i.exec(row.html) ||
+      /href\s*=\s*(['"])\/live\/(\d+)\/play\1/i.exec(row.html);
     const matchId = idMatch ? idMatch[2] : '';
     const teams = classTexts(row.html, 'team-name').filter(function (v, n, a) { return v && a.indexOf(v) === n; });
-    if (!/^\\d+$/.test(matchId) || teams.length < 2) continue;
+    if (!/^\d+$/.test(matchId) || teams.length < 2) continue;
     const timeText = classTexts(row.html, 'category-game-time')[0] || '';
-    const tm = /(\\d{1,2}:\\d{2})/.exec(timeText);
-    const link = /<a\\b[^>]*href\\s*=\\s*(['"])\\/live\\/\\d+\\/play\\1[^>]*>([\\s\\S]*?)<\\/a>/i.exec(row.html);
+    const tm = /(\d{1,2}:\d{2})/.exec(timeText);
+    const link = /<a\b[^>]*href\s*=\s*(['"])\/live\/\d+\/play\1[^>]*>([\s\S]*?)<\/a>/i.exec(row.html);
     const label = link ? textOf(link[2]) : '';
     let status = 'upcoming';
-    if (/已结束|完场|完赛|比赛结束|回看|赛后|\\bFT\\b/i.test(label)) status = 'finished';
+    if (/已结束|完场|完赛|比赛结束|回看|赛后|\bFT\b/i.test(label)) status = 'finished';
     else if (/取消/.test(label)) status = 'cancelled';
     else if (/腰斩/.test(label)) status = 'abandoned';
     else if (/延期|推迟/.test(label)) status = 'postponed';
@@ -126,7 +126,7 @@ function matchItem(m) {
 }
 function decodeBase64Utf8(value) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  let input = String(value || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\\s/g, '');
+  let input = String(value || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '');
   input += '='.repeat((4 - input.length % 4) % 4);
   let bytes = '';
   for (let i = 0; i < input.length; i += 4) {
@@ -160,30 +160,30 @@ function parseSourceList(raw) {
   });
 }
 function hostOf(url) {
-  const m = /^https:\\/\\/([^/:?#]+)/i.exec(String(url || ''));
+  const m = /^https:\/\/([^/:?#]+)/i.exec(String(url || ''));
   return m ? m[1].toLowerCase() : '';
 }
 function hlsFromLink(rawUrl) {
   const url = clean(rawUrl);
-  if (!/^https:\\/\\//i.test(url)) return null;
+  if (!/^https:\/\//i.test(url)) return null;
   const sourceHost = hostOf(url);
-  if (/\\.m3u8(?:[?#]|$)/i.test(url) && /(?:^|\\.)ooo0ooo\\.top$/.test(sourceHost)) {
+  if (/\.m3u8(?:[?#]|$)/i.test(url) && /(?:^|\.)ooo0ooo\.top$/.test(sourceHost)) {
     return { url: url, referer: ORIGIN + '/' };
   }
   if (sourceHost !== '88player.top' && !sourceHost.endsWith('.88player.top')) return null;
-  const page = /^https:\\/\\/[^/]+(\\/[^?#]*)(?:\\?([^#]*))?/i.exec(url);
-  if (!page || !/\\/m3u8\\.html$/i.test(page[1])) return null;
+  const page = /^https:\/\/[^/]+(\/[^?#]*)(?:\?([^#]*))?/i.exec(url);
+  if (!page || !/\/m3u8\.html$/i.test(page[1])) return null;
   const match = /(?:^|&)url=([^&]*)/i.exec(page[2] || '');
   if (!match) return null;
   let media;
   try { media = decodeURIComponent(match[1]); } catch (_) { return null; }
-  if (!/^https:\\/\\//i.test(media) || !/\\.m3u8(?:[?#]|$)/i.test(media)) return null;
-  if (!/(?:^|\\.)ooo0ooo\\.top$/.test(hostOf(media))) return null;
+  if (!/^https:\/\//i.test(media) || !/\.m3u8(?:[?#]|$)/i.test(media)) return null;
+  if (!/(?:^|\.)ooo0ooo\.top$/.test(hostOf(media))) return null;
   return { url: media, referer: url };
 }
 function validMatchId(id) {
   const value = clean(id);
-  if (!/^\\d{1,12}$/.test(value)) fail('E_PARSE', '比赛编号无效');
+  if (!/^\d{1,12}$/.test(value)) fail('E_PARSE', '比赛编号无效');
   return value;
 }
 async function sourceLinks(matchId) {
@@ -236,14 +236,14 @@ export default {
         episodes: [{ id: matchId + '::' + i, name: '立即播放' }] });
     }
     return { title: meta.title,
-      desc: [meta.desc, '公开线路：' + lines.length, '播放地址将在选择线路后实时解析'].filter(Boolean).join('\\n'),
+      desc: [meta.desc, '公开线路：' + lines.length, '播放地址将在选择线路后实时解析'].filter(Boolean).join('\n'),
       lines: lines };
   },
   async play({ episodeId } = {}) {
     const value = clean(episodeId), split = value.indexOf('::');
     if (split <= 0) fail('E_PARSE', '比赛线路编号无效');
     const matchId = validMatchId(value.slice(0, split)), indexText = value.slice(split + 2);
-    if (!/^\\d{1,4}$/.test(indexText)) fail('E_PARSE', '线路序号无效');
+    if (!/^\d{1,4}$/.test(indexText)) fail('E_PARSE', '线路序号无效');
     const index = Number(indexText), links = await sourceLinks(matchId);
     if (index >= links.length) fail('E_NOT_FOUND', '该线路已失效，请返回详情刷新线路');
     const link = links[index], resolved = hlsFromLink(link.url);
