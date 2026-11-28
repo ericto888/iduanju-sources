@@ -670,10 +670,10 @@ async function scoreLeagues() {
 function normalizeTeamName(value) {
   const raw = clean(value).toLowerCase();
   const normalized = raw.normalize ? raw.normalize('NFD')
-    .replace(/[\\u0300-\\u036f]/g, '').replace(/&/g, 'and')
-    .replace(/\\b(fc|cf|afc|sc|club|football|soccer|the)\\b/g, '')
-    .replace(/[^a-z0-9\\u4e00-\\u9fff]/g, '') :
-    raw.replace(/[^a-z0-9\\u4e00-\\u9fff]/g, '');
+    .replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'and')
+    .replace(/\b(fc|cf|afc|sc|club|football|soccer|the)\b/g, '')
+    .replace(/[^a-z0-9\u4e00-\u9fff]/g, '') :
+    raw.replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
   // 88看球使用中文队名，比分 API 使用英文队名；统一映射到稳定的英文队伍标识。
   const aliases = {
     '曼联':'manchesterunited', '曼彻斯特联':'manchesterunited', 'manutd':'manchesterunited',
