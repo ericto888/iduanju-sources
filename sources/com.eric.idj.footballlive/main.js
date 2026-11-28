@@ -27,12 +27,16 @@ function textOf(html) {
     .replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
 }
 function classTexts(html, className) {
-  const out = [], re = /<([a-z0-9]+)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi;
+  const source = String(html || ''), out = [], open = /<([a-z0-9]+)\b([^>]*)>/gi;
   let m;
-  while ((m = re.exec(String(html || ''))) !== null) {
+  while ((m = open.exec(source)) !== null) {
     const attr = /\bclass\s*=\s*(['"])(.*?)\1/i.exec(m[2]);
     if (!attr || attr[2].split(/\s+/).indexOf(className) < 0) continue;
-    const value = textOf(m[3]);
+    const close = new RegExp('</' + m[1] + '\\s*>', 'ig');
+    close.lastIndex = open.lastIndex;
+    const end = close.exec(source);
+    if (!end) continue;
+    const value = textOf(source.slice(open.lastIndex, end.index));
     if (value) out.push(value);
   }
   return out;
