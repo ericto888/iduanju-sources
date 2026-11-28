@@ -27,11 +27,11 @@ function textOf(html) {
     .replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
 }
 function classTexts(html, className) {
-  const out = [], re = /<([a-z0-9]+)\\b([^>]*)>([\\s\\S]*?)<\\/\\1\\s*>/gi;
+  const out = [], re = /<([a-z0-9]+)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi;
   let m;
   while ((m = re.exec(String(html || ''))) !== null) {
-    const attr = /\\bclass\\s*=\\s*(['"])(.*?)\\1/i.exec(m[2]);
-    if (!attr || attr[2].split(/\\s+/).indexOf(className) < 0) continue;
+    const attr = /\bclass\s*=\s*(['"])(.*?)\1/i.exec(m[2]);
+    if (!attr || attr[2].split(/\s+/).indexOf(className) < 0) continue;
     const value = textOf(m[3]);
     if (value) out.push(value);
   }
