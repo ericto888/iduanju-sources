@@ -2,31 +2,28 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "每日足球赛事列表与逐场直播线路。需要连接已部署并提供授权赛事信号的足球直播 API 服务。",
+  "description": "88看球足球赛事列表与公开 HLS 线路解析，支持英超、西甲、意甲、德甲、欧冠、中超等赛事。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
   "entry": "main.js",
   "permissions": {
-    "http": ["sports-api.example.com"],
-    "media": ["sports-api.example.com"],
+    "http": [
+      "88kanqiu.cx",
+      "www.88kanqiu.cx"
+    ],
+    "media": [
+      "*.ooo0ooo.top"
+    ],
     "storage": false,
     "login": false
   },
   "capabilities": ["home", "category", "search", "detail", "play"],
-  "settings": [
-    {
-      "key": "apiToken",
-      "name": "赛事 API 访问令牌（可选）",
-      "type": "secret",
-      "default": ""
-    }
-  ],
   "update": {
     "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
     "channel": "stable"
