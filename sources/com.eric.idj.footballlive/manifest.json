@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "88看球赛事与联赛分类；新增 JRKAN sportsteam mgxl、pao、wen 播放页 XXTEA 解密解析。",
+  "description": "88看球赛事与联赛分类；支持 sportsteam mgxl、pao、wen 播放页 XXTEA 解密，并兼容 sportsteam368 HTTP 配置页。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
