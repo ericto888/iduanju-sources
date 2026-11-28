@@ -244,7 +244,10 @@ function matchItem(m) {
       round: m.round || undefined,
       statusText: m.status === 'live' ? 'LIVE' : m.status === 'finished' ? '完场' :
         m.status === 'postponed' ? '延期' : m.status === 'cancelled' ? '已取消' : '未开赛',
-      elapsedTime: m.elapsedTime || undefined
+      elapsedTime: m.elapsedTime || undefined,
+      apiLeague: m.apiLeague || undefined,
+      apiEventId: m.apiEventId || undefined,
+      apiStatusText: m.apiStatusText || undefined
     }
   };
 }
@@ -561,6 +564,175 @@ async function resolveSportsTeam(rawUrl) {
   return null;
 }
 
+
+// worldcup26.ir 免费比分 API。只用于赛事数据；88看球 ID 仍是唯一播放线路 ID。
+const SCORE_API = 'https://worldcup26.ir/get/soccer';
+let scoreLeagueCache = { at: 0, items: [] };
+const scoreBoardCache = Object.create(null);
+const SCORE_CACHE_MS = 15000;
+function scoreDate(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean(value));
+  if (m) return m[1] + m[2] + m[3];
+  const d = new Date();
+  return String(d.getUTCFullYear()) + ('0' + (d.getUTCMonth() + 1)).slice(-2) + ('0' + d.getUTCDate()).slice(-2);
+}
+async function scoreJson(url) {
+  const res = await host.http.request({ url: url,
+    headers: { 'Accept': 'application/json', 'User-Agent': UA },
+    timeout: 12000 });
+  if (!res || res.status < 200 || res.status >= 300) throw new Error('比分 API HTTP ' + (res ? res.status : 0));
+  if (res.body && typeof res.body === 'object') return res.body;
+  return JSON.parse(String(res.body || '{}'));
+}
+async function scoreLeagues() {
+  if (scoreLeagueCache.items.length && Date.now() - scoreLeagueCache.at < 600000) return scoreLeagueCache.items;
+  const data = await scoreJson(SCORE_API + '/leagues?kind=club&available=true');
+  const items = Array.isArray(data) ? data : (data.items || data.leagues || data.data || []);
+  scoreLeagueCache = { at: Date.now(), items: items.filter(function (x) { return x && (x.slug || x.id); }) };
+  return scoreLeagueCache.items;
+}
+function normalizeTeamName(value) {
+  return clean(value).toLowerCase().normalize ? clean(value).toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'and')
+    .replace(/\b(fc|cf|afc|sc|club|football|soccer|the)\b/g, '')
+    .replace(/[^a-z0-9\u4e00-\u9fff]/g, '') :
+    clean(value).toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
+}
+function sameTeamName(a, b) {
+  const x = normalizeTeamName(a), y = normalizeTeamName(b);
+  return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 6 && (x.indexOf(y) >= 0 || y.indexOf(x) >= 0)));
+}
+function leagueForMatch(name, leagues) {
+  const value = clean(name).toLowerCase();
+  const aliases = {
+    '英超': ['premier league', 'english premier league', 'eng.1'],
+    '西甲': ['la liga', 'laliga', 'spanish la liga', 'esp.1'],
+    '英冠': ['championship', 'efl championship', 'eng.2'],
+    '英甲': ['league one', 'eng.3'],
+    '英乙': ['league two', 'eng.4'],
+    '足总杯': ['fa cup', 'english fa cup'],
+    '联赛杯': ['efl cup', 'carabao cup'],
+    '西乙': ['laliga 2', 'la liga 2', 'esp.2']
+  };
+  const wanted = aliases[name] || [value];
+  for (let i = 0; i < leagues.length; i++) {
+    const l = leagues[i], label = (clean(l.name) + ' ' + clean(l.abbreviation) + ' ' + clean(l.slug)).toLowerCase();
+    for (let j = 0; j < wanted.length; j++) if (label.indexOf(wanted[j]) >= 0) return l.slug || l.id;
+  }
+  return '';
+}
+function scoreboardEvents(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (payload && Array.isArray(payload.events)) return payload.events;
+  if (payload && Array.isArray(payload.items)) return payload.items;
+  if (payload && Array.isArray(payload.data)) return payload.data;
+  if (payload && Array.isArray(payload.leagues)) {
+    const out = [];
+    payload.leagues.forEach(function (l) { if (l && Array.isArray(l.events)) out.push.apply(out, l.events); });
+    return out;
+  }
+  return [];
+}
+function apiEventTeams(event) {
+  const comp = event && event.competitions && event.competitions[0];
+  const competitors = comp && Array.isArray(comp.competitors) ? comp.competitors : [];
+  let home = null, away = null;
+  competitors.forEach(function (c) {
+    if (c.homeAway === 'home') home = c;
+    if (c.homeAway === 'away') away = c;
+  });
+  if (!home && competitors.length > 0) home = competitors[0];
+  if (!away && competitors.length > 1) away = competitors[1];
+  function team(c) {
+    const t = c && c.team || {};
+    const logos = t.logos || c && c.logos || [];
+    return {
+      name: clean(t.displayName || t.name || t.shortDisplayName || c && c.name),
+      score: c && c.score != null && /^\d+$/.test(String(c.score)) ? Number(c.score) : null,
+      logo: clean(t.logo || (logos[0] && (logos[0].href || logos[0].url)) || '')
+    };
+  }
+  return { home: team(home), away: team(away) };
+}
+function apiEventStatus(event) {
+  const status = event && event.status || {};
+  const type = status.type || {};
+  const state = clean(type.state).toLowerCase();
+  const detail = clean(type.detail || type.shortDetail || type.description || status.displayClock);
+  let elapsed = clean(status.displayClock);
+  if (!elapsed && Number(status.clock) > 0) elapsed = Math.floor(Number(status.clock) / 60) + "'";
+  if (!elapsed) {
+    const minute = /(\d{1,3})\s*['′’]?/.exec(detail);
+    if (minute && (detail.indexOf("'") >= 0 || detail.indexOf('′') >= 0 || detail.indexOf('’') >= 0)) elapsed = minute[1] + "'";
+  }
+  return {
+    status: state === 'in' ? 'live' : state === 'post' || type.completed ? 'finished' : state === 'pre' ? 'upcoming' : '',
+    elapsedTime: elapsed,
+    statusText: detail || (state === 'in' ? '进行中' : state === 'post' ? '已结束' : '')
+  };
+}
+function findApiEvent(match, events) {
+  for (let i = 0; i < events.length; i++) {
+    const e = events[i], teams = apiEventTeams(e);
+    if (!teams.home.name || !teams.away.name) continue;
+    const direct = sameTeamName(match.home, teams.home.name) && sameTeamName(match.away, teams.away.name);
+    const reverse = sameTeamName(match.home, teams.away.name) && sameTeamName(match.away, teams.home.name);
+    if (!direct && !reverse) continue;
+    const apiDate = clean(e.date).slice(0, 10), matchDate = clean(match.date);
+    if (apiDate && matchDate && apiDate !== matchDate) continue;
+    return { event: e, teams: reverse ? { home: teams.away, away: teams.home } : teams };
+  }
+  return null;
+}
+async function enrichWithScoreApi(matches) {
+  if (!matches || !matches.length) return matches || [];
+  try {
+    const leagues = await scoreLeagues(), requests = Object.create(null), leagueByMatch = Object.create(null);
+    matches.forEach(function (m) {
+      const slug = leagueForMatch(m.league, leagues);
+      if (!slug) return;
+      const date = scoreDate(m.date), key = slug + '|' + date;
+      leagueByMatch[m.id] = { slug: slug, date: date };
+      if (!requests[key]) requests[key] = { slug: slug, date: date };
+    });
+    const keys = Object.keys(requests);
+    const fetched = await Promise.all(keys.map(async function (key) {
+      const q = requests[key], cacheKey = q.slug + '|' + q.date, cached = scoreBoardCache[cacheKey];
+      if (cached && Date.now() - cached.at < SCORE_CACHE_MS) return { key: key, events: cached.events };
+      try {
+        const data = await scoreJson(SCORE_API + '/' + encodeURIComponent(q.slug) + '/scoreboard?dates=' + q.date);
+        const events = scoreboardEvents(data);
+        scoreBoardCache[cacheKey] = { at: Date.now(), events: events };
+        return { key: key, events: events };
+      } catch (e) {
+        host.log('足球直播比分 API 暂不可用：' + q.slug + ' ' + clean(e && e.message ? e.message : e));
+        return { key: key, events: [] };
+      }
+    }));
+    const eventMap = Object.create(null);
+    fetched.forEach(function (x) { eventMap[x.key] = x.events; });
+    matches.forEach(function (m) {
+      const ref = leagueByMatch[m.id];
+      if (!ref) return;
+      const found = findApiEvent(m, eventMap[ref.slug + '|' + ref.date] || []);
+      if (!found) return;
+      const e = found.event, teams = found.teams, state = apiEventStatus(e);
+      m.apiLeague = ref.slug;
+      m.apiEventId = clean(e.id || e.uid || '');
+      if (teams.home.score != null) m.homeScore = teams.home.score;
+      if (teams.away.score != null) m.awayScore = teams.away.score;
+      if (teams.home.logo) m.homeLogo = teams.home.logo;
+      if (teams.away.logo) m.awayLogo = teams.away.logo;
+      if (state.status) m.status = state.status;
+      if (state.elapsedTime) m.elapsedTime = state.elapsedTime;
+      if (state.statusText) m.apiStatusText = state.statusText;
+    });
+  } catch (e) {
+    host.log('足球直播比分 API 回退至 88 看球数据：' + clean(e && e.message ? e.message : e));
+  }
+  return matches;
+}
+
 function validMatchId(id) {
   const value = clean(id);
   if (!/^\d{1,12}$/.test(value)) fail('E_PARSE', '比赛编号无效');
@@ -584,7 +756,7 @@ function findMatch(id, items) {
 export default {
   async init() { host.log('足球直播：88看球公开赛事接入已加载'); },
   async home() {
-    const matches = await loadMatches();
+    const matches = await enrichWithScoreApi(await loadMatches());
     return { categories: LEAGUES, items: matches.slice(0, 30).map(matchItem) };
   },
   async category({ id = 'all', page = 1 } = {}) {
@@ -607,6 +779,7 @@ export default {
         host.log('足球直播：未在首页导航找到 ' + leagueId + ' 联赛入口，回退筛选首页，匹配 ' + matches.length + ' 场');
       }
     }
+    await enrichWithScoreApi(matches);
     const size = 30, start = (p - 1) * size;
     return { items: matches.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < matches.length };
   },
@@ -614,6 +787,7 @@ export default {
     const q = clean(keyword).toLowerCase(), p = Math.max(1, Math.floor(Number(page) || 1));
     if (!q) return { items: [], page: p, hasMore: false };
     const matches = await loadMatches();
+    await enrichWithScoreApi(matches);
     const filtered = matches.filter(function (m) { return [m.league, m.home, m.away].join(' ').toLowerCase().indexOf(q) >= 0; });
     const size = 30, start = (p - 1) * size;
     return { items: filtered.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < filtered.length };
@@ -622,7 +796,8 @@ export default {
     // Lightweight metadata-only refresh contract. Future sources may populate
     // elapsedTime, score, status or team details from any permitted live data endpoint.
     const matchId = validMatchId(id);
-    const match = findMatch(matchId, await loadMatches());
+    const refreshed = await enrichWithScoreApi(await loadMatches());
+    const match = findMatch(matchId, refreshed);
     if (!match) return null;
     return matchItem(match).liveMatch;
   },
