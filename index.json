@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.5.9",
-      "description": "足球直播：优化首页加载，赛程与88看球索引并行请求、提高受控并发并缓存实时比分请求。",
+      "version": "0.6.0",
+      "description": "足球直播：88看球播放源延迟到赛事详情页加载；原生直播详情展示主客队与中文联赛，整理线路入口并移除多余播放文案。",
       "category": "live",
       "author": "Eric"
     }
