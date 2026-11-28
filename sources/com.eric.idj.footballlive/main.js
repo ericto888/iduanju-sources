@@ -105,8 +105,9 @@ function scoreFromRow(rowHtml) {
   }
   return null;
 }
-function parseMatches(html) {
+function parseMatches(html, fallbackLeague) {
   const rows = targetListRows(html), matches = [];
+  const trustedLeague = clean(fallbackLeague);
   let currentDate = '';
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
@@ -116,7 +117,14 @@ function parseMatches(html) {
       continue;
     }
     if (row.classes.indexOf('group-game-item') < 0) continue;
-    const league = (classTexts(row.html, 'game-type')[0] || classTexts(row.html, 'd-none')[0] || '').replace(/联赛/g, '').trim();
+    const rowLeague = (classTexts(row.html, 'game-type')[0] || classTexts(row.html, 'd-none')[0] || '').replace(/联赛/g, '').trim();
+    // On a league-specific page the route itself is authoritative. Some 88 card
+    // templates expose the first hidden team label through .d-none, not league.
+    const rowTeams = classTexts(row.html, 'team-name');
+    const rowHome = rowTeams[0] || classTexts(row.html, 'home-team')[0] || '';
+    const rowAway = rowTeams[1] || classTexts(row.html, 'away-team')[0] || '';
+    const rowLeagueIsTeam = rowLeague && (rowLeague === rowHome || rowLeague === rowAway);
+    const league = trustedLeague && (!rowLeague || rowLeagueIsTeam) ? trustedLeague : rowLeague;
     if (!league || NON_FOOTBALL.test(league)) continue;
     const idMatch = /\bdata-id\s*=\s*(['"])(\d+)\1/i.exec(row.html) ||
       /href\s*=\s*(['"])\/live\/(\d+)\/play\1/i.exec(row.html);
@@ -910,11 +918,14 @@ export default {
       const leaguePath = leaguePathFromHtml(homeHtml, leagueId);
       if (leaguePath) {
         const leagueHtml = await requestText(ORIGIN + leaguePath, ORIGIN + '/');
-        matches = parseMatches(leagueHtml);
+        matches = parseMatches(leagueHtml, leagueId);
         host.log('足球直播：联赛 ' + leagueId + ' 页面 ' + leaguePath + ' 识别到 ' + matches.length + ' 场赛事');
       } else {
         const homeMatches = parseMatches(homeHtml);
-        matches = homeMatches.filter(function (m) { return m.league.indexOf(leagueId) >= 0; });
+        matches = homeMatches.filter(function (m) {
+          return m.league.indexOf(leagueId) >= 0 ||
+            (m.league === m.home || m.league === m.away) && leagueId === 'all';
+        });
         host.log('足球直播：未在首页导航找到 ' + leagueId + ' 联赛入口，回退筛选首页，匹配 ' + matches.length + ' 场');
       }
     }
