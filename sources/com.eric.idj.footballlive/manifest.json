@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "足球直播：统一按中国时区处理 API 开球时间，修正跨日未开赛误显示；新增球队及联赛中文展示映射，保留原始英文数据用于赛事关联。",
+  "description": "足球直播：固定 UTC+8 解析比赛时间；统一球队中文展示与赛事匹配字典；分类按需加载单联赛并优化首页并发请求。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
