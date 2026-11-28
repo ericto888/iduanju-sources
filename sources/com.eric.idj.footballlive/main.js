@@ -15,7 +15,7 @@ const LEAGUES = [
 ];
 
 function clean(v) {
-  return String(v == null ? '' : v).replace(/\\s+/g, ' ').trim();
+  return String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
 }
 function enc(v) { return encodeURIComponent(String(v == null ? '' : v)); }
 function apiToken() {
@@ -139,7 +139,7 @@ export default {
     }));
     return {
       title: clean(m.home) + ' vs ' + clean(m.away),
-      desc: matchDescription(m) + (lines.length ? '\\n可用线路：' + lines.length : '\\n当前没有可用的授权直播线路'),
+      desc: matchDescription(m) + (lines.length ? '\n可用线路：' + lines.length : '\n当前没有可用的授权直播线路'),
       lines
     };
   },
