@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "修复跨时区日期边界漏赛；按设备本地日期展示当天赛事，并稳定映射英超、西甲等中文联赛分类。",
+  "description": "修复开赛时间时区解析；显示设备本地当天全部赛事，并保留前一天仍未完赛的比赛。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
