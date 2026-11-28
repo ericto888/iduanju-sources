@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.5.5",
-      "description": "足球直播：修复开赛时间时区解析；当天赛事完整展示，保留前一天未完赛比赛。",
+      "version": "0.5.6",
+      "description": "足球直播：诊断原始赛事日期与本地时区解析，保留当天赛事及前一天未完赛比赛。",
       "category": "live",
       "author": "Eric"
     }
