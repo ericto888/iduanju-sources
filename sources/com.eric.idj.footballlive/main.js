@@ -807,37 +807,32 @@ export default {
     if (!match) return null;
     return matchItem(match).liveMatch;
   },
-  async detail({ id } = {}) {
+  async detail({ id, liveMatch } = {}) {
     const matchId = validMatchId(id);
-    const results = await Promise.all([
-      requestText(ORIGIN + '/live/' + matchId + '/play', ORIGIN + '/'),
-      sourceLinks(matchId)
-    ]);
-    const meta = matchMetaFromPage(results[0]), links = results[1], lines = [];
+    // 赛事卡片已携带比分、联赛和球队信息；详情只需请求 88 看球线路，
+    // 不再重新抓取整页赛事和所有联赛比分，避免进入详情时长时间等待。
+    const links = await sourceLinks(matchId);
+    const lines = [];
     for (let i = 0; i < links.length; i++) {
       lines.push({ name: clean(links[i].name) || ('线路 ' + (i + 1)),
-        episodes: [{ id: matchId + '::' + i, name: '立即播放' }] });
+        episodes: [{ id: matchId + '::' + i, name: '' }] });
     }
-    // 通过 88 看球赛事 ID 找回原赛事，再按联赛、日期和主客队关联比分 API。
-    // 播放仍使用 88 看球 matchId，绝不把第三方 eventId 当作播放线路 ID。
-    let liveMatch = null, scoreLine = '';
-    try {
-      const current = await enrichWithScoreApi(await loadMatches());
-      const matched = findMatch(matchId, current);
-      if (matched) {
-        liveMatch = matchItem(matched).liveMatch;
-        const hasScore = Number.isInteger(matched.homeScore) && Number.isInteger(matched.awayScore);
-        scoreLine = [matched.league,
-          hasScore ? (matched.home + '  ' + matched.homeScore + ' - ' + matched.awayScore + '  ' + matched.away) : '',
-          matched.status === 'live' ? ('进行中 ' + (matched.elapsedTime || '')) :
-            matched.status === 'finished' ? '已结束' :
-            (matched.date && matched.kickoff ? matched.date + ' ' + matched.kickoff : '')]
-          .filter(Boolean).join(' · ');
-      }
-    } catch (e) { host.log('足球直播详情比分刷新失败，保留原赛事线路：' + clean(e && e.message ? e.message : e)); }
-    return { title: meta.title,
-      desc: [meta.desc, scoreLine, '公开线路：' + lines.length, '播放地址将在选择线路后实时解析'].filter(Boolean).join('\\n'),
-      lines: lines };
+    const match = liveMatch && typeof liveMatch === 'object' ? liveMatch : {};
+    const home = match.home && typeof match.home === 'object' ? clean(match.home.name) : '';
+    const away = match.away && typeof match.away === 'object' ? clean(match.away.name) : '';
+    const hasScore = Number.isInteger(match.homeScore) && Number.isInteger(match.awayScore);
+    const scoreLine = [
+      clean(match.league),
+      hasScore ? (home + '  ' + match.homeScore + ' - ' + match.awayScore + '  ' + away) : '',
+      clean(match.statusText) || (match.status === 'live' ? ('进行中 ' + clean(match.elapsedTime)) :
+        match.status === 'finished' ? '已结束' :
+        [clean(match.matchDate), clean(match.kickoff)].filter(Boolean).join(' '))
+    ].filter(Boolean).join(' · ');
+    return {
+      title: [home, away].filter(Boolean).join(' vs ') || '足球赛事',
+      desc: [scoreLine, '公开线路：' + lines.length, '播放地址将在选择线路后实时解析'].filter(Boolean).join('\\n'),
+      lines: lines
+    };
   },
   async play({ episodeId } = {}) {
     const value = clean(episodeId), split = value.indexOf('::');
