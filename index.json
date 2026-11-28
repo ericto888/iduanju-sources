@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.2.0",
-      "description": "88看球足球赛事与公开 HLS 线路：支持五大联赛、欧冠、中超等赛事，选择线路后交由 iDuanJu 原生播放器播放。",
+      "version": "0.2.1",
+      "description": "88看球足球赛事兼容解析与页面结构诊断；支持公开 HLS 线路，选择线路后交由 iDuanJu 原生播放器播放。",
       "category": "live",
       "author": "Eric"
     }
