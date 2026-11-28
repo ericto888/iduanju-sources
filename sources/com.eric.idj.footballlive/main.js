@@ -1,179 +1,254 @@
-// 足球直播 · iDuanJu idj1 插件
-// 数据与播放地址由自有赛事 API 提供；API 只能返回用户有权使用的直播信号。
-// 当前 sports-api.example.com 是待替换占位域名，完成服务部署后再发布到目录索引。
-const API = 'https://sports-api.example.com';
-const UA = 'iDuanJu-FootballLive/0.1.0';
+// 足球直播 · 88看球公开赛事页接入
+// 只解析公开赛事信息与线路清单；不执行第三方脚本、不代理媒体、不绕过访问控制。
+const ORIGIN = 'https://www.88kanqiu.cx';
+const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1';
 const LEAGUES = [
-  { id: 'all', name: '全部赛事' },
-  { id: 'premier-league', name: '英超' },
-  { id: 'la-liga', name: '西甲' },
-  { id: 'bundesliga', name: '德甲' },
-  { id: 'serie-a', name: '意甲' },
-  { id: 'ligue-1', name: '法甲' },
-  { id: 'champions-league', name: '欧冠' },
-  { id: 'chinese-super-league', name: '中超' }
+  { id: 'all', name: '全部足球' }, { id: '英超', name: '英超' },
+  { id: '西甲', name: '西甲' }, { id: '意甲', name: '意甲' },
+  { id: '德甲', name: '德甲' }, { id: '法甲', name: '法甲' },
+  { id: '欧冠', name: '欧冠' }, { id: '欧联', name: '欧联' },
+  { id: '中超', name: '中超' }, { id: '亚冠', name: '亚冠' },
+  { id: '足总杯', name: '足总杯' }, { id: '美职联', name: '美职联' }
 ];
+const NON_FOOTBALL = /篮球|男篮|女篮|NBA|CBA|WNBA|NBL|排球|羽毛球|乒乓球|网球|棒球|冰球|橄榄球|手球|拳击|搏击|斯诺克|台球|高尔夫|赛车|电竞/i;
 
-function clean(v) {
-  return String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+function clean(v) { return String(v == null ? '' : v).replace(/\\s+/g, ' ').trim(); }
+function fail(code, message) { throw host.error(code, message); }
+function decodeHTML(v) {
+  return String(v || '').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\\d+);/g, function (_, n) { return String.fromCharCode(Number(n)); })
+    .replace(/&#x([0-9a-f]+);/gi, function (_, n) { return String.fromCharCode(parseInt(n, 16)); });
 }
-function enc(v) { return encodeURIComponent(String(v == null ? '' : v)); }
-function apiToken() {
-  const v = clean(host.settings && host.settings.apiToken);
-  return v;
+function textOf(html) {
+  return decodeHTML(String(html || '').replace(/<!--[\\s\\S]*?-->/g, ' ')
+    .replace(/<(script|style)\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')).replace(/\\s+/g, ' ').trim();
 }
-async function request(path) {
-  const headers = { Accept: 'application/json', 'User-Agent': UA };
-  const token = apiToken();
-  if (token) headers.Authorization = 'Bearer ' + token;
+function classTexts(html, className) {
+  const out = [];
+  const re = new RegExp('<([a-z0-9]+)\\b[^>]*class\\s*=\\s*([\\\\"\\\\'])([^>]*\\\\b' +
+    className + '\\\\b[^>]*?)\\\\2[^>]*>([\\s\\S]*?)<\\\\/\\\\1\\\\s*>', 'gi');
+  let m;
+  while ((m = re.exec(String(html || ''))) !== null) {
+    const value = textOf(m[4]);
+    if (value) out.push(value);
+  }
+  return out;
+}
+function targetListRows(html) {
+  const source = String(html || ''), tags = /<\\/?li\\b[^>]*>/gi, rows = [];
+  let active = null, m;
+  while ((m = tags.exec(source)) !== null) {
+    const tag = m[0], closing = /^<\\//.test(tag);
+    if (!active && !closing) {
+      const cls = /\\bclass\\s*=\\s*(['"])(.*?)\\1/i.exec(tag);
+      const classes = cls ? cls[2].split(/\\s+/) : [];
+      if (classes.indexOf('group-game-item') >= 0 || classes.indexOf('live-list-group-time') >= 0) {
+        active = { start: m.index, depth: 1, classes: classes };
+      }
+    } else if (active) {
+      if (closing) active.depth--;
+      else active.depth++;
+      if (active.depth === 0) {
+        rows.push({ classes: active.classes, html: source.slice(active.start, tags.lastIndex) });
+        active = null;
+      }
+    }
+  }
+  if (active) rows.push({ classes: active.classes, html: source.slice(active.start) });
+  return rows;
+}
+function parseMatches(html) {
+  const rows = targetListRows(html), matches = [];
+  let currentDate = '';
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (row.classes.indexOf('live-list-group-time') >= 0) {
+      const dm = /(\\d{4})-(\\d{2})-(\\d{2})/.exec(textOf(row.html));
+      currentDate = dm ? dm[1] + '-' + dm[2] + '-' + dm[3] : '';
+      continue;
+    }
+    if (row.classes.indexOf('group-game-item') < 0) continue;
+    const league = (classTexts(row.html, 'game-type')[0] || '').replace(/联赛/g, '').trim();
+    if (!league || NON_FOOTBALL.test(league)) continue;
+    const idMatch = /\\bdata-id\\s*=\\s*(['"])(\\d+)\\1/i.exec(row.html) ||
+      /href\\s*=\\s*(['"])\\/live\\/(\\d+)\\/play\\1/i.exec(row.html);
+    const matchId = idMatch ? idMatch[2] : '';
+    const teams = classTexts(row.html, 'team-name').filter(function (v, n, a) { return v && a.indexOf(v) === n; });
+    if (!/^\\d+$/.test(matchId) || teams.length < 2) continue;
+    const timeText = classTexts(row.html, 'category-game-time')[0] || '';
+    const tm = /(\\d{1,2}:\\d{2})/.exec(timeText);
+    const link = /<a\\b[^>]*href\\s*=\\s*(['"])\\/live\\/\\d+\\/play\\1[^>]*>([\\s\\S]*?)<\\/a>/i.exec(row.html);
+    const label = link ? textOf(link[2]) : '';
+    let status = 'upcoming';
+    if (/已结束|完场|完赛|比赛结束|回看|赛后|\\bFT\\b/i.test(label)) status = 'finished';
+    else if (/取消/.test(label)) status = 'cancelled';
+    else if (/腰斩/.test(label)) status = 'abandoned';
+    else if (/延期|推迟/.test(label)) status = 'postponed';
+    else if (/直播|进行|半场|加时|点球/.test(label)) status = 'live';
+    matches.push({ id: matchId, league: league, home: teams[0], away: teams[1],
+      kickoff: tm ? tm[1] : '', date: currentDate, status: status });
+  }
+  const seen = Object.create(null);
+  return matches.filter(function (m) {
+    if (seen[m.id]) return false;
+    seen[m.id] = true;
+    return true;
+  });
+}
+async function requestText(url, referer) {
   const res = await host.http.request({
-    url: API + path,
-    headers,
-    responseType: 'json',
-    timeout: 20000
+    url: url,
+    headers: { 'User-Agent': UA, 'Referer': referer || ORIGIN + '/',
+      'Accept': 'text/html,application/json, text/plain, */*', 'Accept-Language': 'zh-CN,zh;q=0.9' },
+    timeout: 25000
   });
   if (!res || res.status < 200 || res.status >= 300) {
-    throw host.error('E_HTTP', '足球赛事服务请求失败：HTTP ' + (res ? res.status : 0));
+    fail(res && res.status === 404 ? 'E_NOT_FOUND' : 'E_HTTP',
+      '88看球请求失败：HTTP ' + (res ? res.status : 0));
   }
-  const body = res.body;
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw host.error('E_PARSE', '足球赛事服务返回的数据格式不正确');
-  }
-  if (body.error) throw host.error('E_PARSE', clean(body.error).slice(0, 160));
-  return body;
+  return String(res.body == null ? '' : res.body);
+}
+async function loadMatches() {
+  const html = await requestText(ORIGIN + '/', ORIGIN + '/');
+  const items = parseMatches(html);
+  if (!items.length) fail('E_PARSE', '88看球首页没有识别到足球赛事；站点页面结构可能已更新');
+  return items;
 }
 function matchItem(m) {
-  const id = clean(m && m.id);
-  const home = clean(m && m.home);
-  const away = clean(m && m.away);
-  if (!id || !home || !away) return null;
-  const score = m.score && typeof m.score === 'object'
-    ? clean(m.score.home) + ' - ' + clean(m.score.away)
-    : clean(m.score);
-  const status = clean(m.status);
-  const minute = clean(m.minute);
-  const time = clean(m.kickoff || m.time);
-  let remarks = status === 'live' ? ('直播中' + (minute ? ' · ' + minute + "'" : '')) :
-    status === 'finished' ? '已结束' : (time || '赛程待定');
-  if (score) remarks += ' · ' + score;
-  return {
-    id,
-    title: home + ' vs ' + away,
-    remarks,
-    desc: [clean(m.league), time, status, score].filter(Boolean).join(' · ')
-  };
+  const time = [m.date, m.kickoff].filter(Boolean).join(' ');
+  const status = m.status === 'live' ? '直播中' : m.status === 'finished' ? '已结束' :
+    m.status === 'postponed' ? '延期' : m.status === 'cancelled' ? '已取消' : (time || '即将开始');
+  return { id: m.id, title: m.home + ' vs ' + m.away, remarks: status,
+    desc: [m.league, time].filter(Boolean).join(' · ') };
 }
-function matchList(data) {
-  const rows = Array.isArray(data.matches) ? data.matches :
-    Array.isArray(data.items) ? data.items : [];
-  return rows.map(matchItem).filter(Boolean);
+function decodeBase64Utf8(value) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let input = String(value || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\\s/g, '');
+  input += '='.repeat((4 - input.length % 4) % 4);
+  let bytes = '';
+  for (let i = 0; i < input.length; i += 4) {
+    const a = alphabet.indexOf(input[i]), b = alphabet.indexOf(input[i + 1]);
+    const c = input[i + 2] === '=' ? 0 : alphabet.indexOf(input[i + 2]);
+    const d = input[i + 3] === '=' ? 0 : alphabet.indexOf(input[i + 3]);
+    if (a < 0 || b < 0 || c < 0 || d < 0) fail('E_PARSE', '88看球线路清单 Base64 格式错误');
+    const n = (a << 18) | (b << 12) | (c << 6) | d;
+    bytes += String.fromCharCode((n >> 16) & 255);
+    if (input[i + 2] !== '=') bytes += String.fromCharCode((n >> 8) & 255);
+    if (input[i + 3] !== '=') bytes += String.fromCharCode(n & 255);
+  }
+  let encoded = '';
+  for (let j = 0; j < bytes.length; j++) encoded += '%' + ('0' + bytes.charCodeAt(j).toString(16)).slice(-2);
+  try { return decodeURIComponent(encoded); }
+  catch (_) { fail('E_PARSE', '88看球线路清单 UTF-8 解码失败'); }
 }
-function matchDescription(m) {
-  return [
-    clean(m.league),
-    clean(m.kickoff || m.time),
-    clean(m.status),
-    clean(m.minute) ? clean(m.minute) + "'" : '',
-    m.score && typeof m.score === 'object'
-      ? clean(m.score.home) + ' - ' + clean(m.score.away)
-      : clean(m.score)
-  ].filter(Boolean).join(' · ');
+function parseSourceList(raw) {
+  let envelope;
+  try { envelope = JSON.parse(raw); } catch (_) { fail('E_PARSE', '88看球线路接口没有返回有效 JSON'); }
+  let payload = envelope && envelope.data;
+  if (typeof payload === 'string') {
+    const wrapped = payload.length > 8 ? payload.slice(6, -2) : '';
+    if (!wrapped) fail('E_PARSE', '88看球线路数据为空');
+    payload = JSON.parse(decodeBase64Utf8(wrapped));
+  }
+  const links = payload && Array.isArray(payload.links) ? payload.links : [];
+  if (!links.length) fail('E_NOT_FOUND', '这场比赛暂时没有公开线路');
+  return links.filter(function (item) {
+    return item && typeof item === 'object' && clean(item.name) && clean(item.url);
+  });
 }
-function safeStream(s) {
-  return s && clean(s.id) && clean(s.name) && s.available !== false && s.status !== 'offline';
+function hostOf(url) {
+  const m = /^https:\\/\\/([^/:?#]+)/i.exec(String(url || ''));
+  return m ? m[1].toLowerCase() : '';
 }
-
+function hlsFromLink(rawUrl) {
+  const url = clean(rawUrl);
+  if (!/^https:\\/\\//i.test(url)) return null;
+  const sourceHost = hostOf(url);
+  if (/\\.m3u8(?:[?#]|$)/i.test(url) && /(?:^|\\.)ooo0ooo\\.top$/.test(sourceHost)) {
+    return { url: url, referer: ORIGIN + '/' };
+  }
+  if (sourceHost !== '88player.top' && !sourceHost.endsWith('.88player.top')) return null;
+  const page = /^https:\\/\\/[^/]+(\\/[^?#]*)(?:\\?([^#]*))?/i.exec(url);
+  if (!page || !/\\/m3u8\\.html$/i.test(page[1])) return null;
+  const match = /(?:^|&)url=([^&]*)/i.exec(page[2] || '');
+  if (!match) return null;
+  let media;
+  try { media = decodeURIComponent(match[1]); } catch (_) { return null; }
+  if (!/^https:\\/\\//i.test(media) || !/\\.m3u8(?:[?#]|$)/i.test(media)) return null;
+  if (!/(?:^|\\.)ooo0ooo\\.top$/.test(hostOf(media))) return null;
+  return { url: media, referer: url };
+}
+function validMatchId(id) {
+  const value = clean(id);
+  if (!/^\\d{1,12}$/.test(value)) fail('E_PARSE', '比赛编号无效');
+  return value;
+}
+async function sourceLinks(matchId) {
+  const id = validMatchId(matchId);
+  const raw = await requestText(ORIGIN + '/live/' + id + '/source', ORIGIN + '/live/' + id + '/play');
+  return parseSourceList(raw);
+}
+function matchMetaFromPage(html, fallback) {
+  const titleMeta = /<meta[^>]+property=['"]og:title['"][^>]+content=['"]([^'"]+)/i.exec(html);
+  const teams = classTexts(html, 'team-name');
+  return { title: titleMeta ? textOf(titleMeta[1]) : (fallback ? fallback.home + ' vs ' + fallback.away : '足球赛事'),
+    desc: fallback ? [fallback.league, fallback.date, fallback.kickoff, fallback.status].filter(Boolean).join(' · ') : '',
+    teams: teams };
+}
+function findMatch(id, items) {
+  for (let i = 0; i < items.length; i++) if (items[i].id === id) return items[i];
+  return null;
+}
 export default {
-  async init() {
-    host.log('足球直播插件已加载；API=' + API);
-  },
-
+  async init() { host.log('足球直播：88看球公开赛事接入已加载'); },
   async home() {
-    const data = await request('/api/matches/today');
-    return {
-      categories: LEAGUES,
-      items: matchList(data).slice(0, 20)
-    };
+    const matches = await loadMatches();
+    return { categories: LEAGUES, items: matches.slice(0, 30).map(matchItem) };
   },
-
-  async category({ id, page = 1 }) {
-    const league = clean(id) || 'all';
-    const query = '?page=' + Math.max(1, Number(page) || 1) +
-      (league !== 'all' ? '&league=' + enc(league) : '');
-    const data = await request('/api/matches/today' + query);
-    const items = matchList(data);
-    return {
-      items,
-      page: Math.max(1, Number(page) || 1),
-      hasMore: data.hasMore === true
-    };
+  async category({ id = 'all', page = 1 } = {}) {
+    const p = Math.max(1, Math.floor(Number(page) || 1)), matches = await loadMatches();
+    const filtered = id && id !== 'all' ? matches.filter(function (m) { return m.league.indexOf(clean(id)) >= 0; }) : matches;
+    const size = 30, start = (p - 1) * size;
+    return { items: filtered.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < filtered.length };
   },
-
-  async search({ keyword, page = 1 }) {
-    const q = clean(keyword);
-    if (!q) return { items: [], page: 1, hasMore: false };
-    const data = await request('/api/matches/search?q=' + enc(q) +
-      '&page=' + Math.max(1, Number(page) || 1));
-    return {
-      items: matchList(data),
-      page: Math.max(1, Number(page) || 1),
-      hasMore: data.hasMore === true
-    };
+  async search({ keyword = '', page = 1 } = {}) {
+    const q = clean(keyword).toLowerCase(), p = Math.max(1, Math.floor(Number(page) || 1));
+    if (!q) return { items: [], page: p, hasMore: false };
+    const matches = await loadMatches();
+    const filtered = matches.filter(function (m) { return [m.league, m.home, m.away].join(' ').toLowerCase().indexOf(q) >= 0; });
+    const size = 30, start = (p - 1) * size;
+    return { items: filtered.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < filtered.length };
   },
-
-  async detail({ id }) {
-    const matchId = clean(id);
-    if (!matchId) throw host.error('E_NOT_FOUND', '比赛编号为空');
+  async detail({ id } = {}) {
+    const matchId = validMatchId(id);
     const results = await Promise.all([
-      request('/api/matches/' + enc(matchId)),
-      request('/api/matches/' + enc(matchId) + '/streams')
+      requestText(ORIGIN + '/live/' + matchId + '/play', ORIGIN + '/'),
+      sourceLinks(matchId)
     ]);
-    const m = results[0].match || results[0];
-    const streams = Array.isArray(results[1].streams) ? results[1].streams : [];
-    const lines = streams.filter(safeStream).map(s => ({
-      name: clean(s.name),
-      episodes: [{
-        id: matchId + '::' + clean(s.id),
-        name: clean(s.quality || s.name || '直播')
-      }]
-    }));
-    return {
-      title: clean(m.home) + ' vs ' + clean(m.away),
-      desc: matchDescription(m) + (lines.length ? '\n可用线路：' + lines.length : '\n当前没有可用的授权直播线路'),
-      lines
-    };
+    let fallback = null;
+    try { fallback = findMatch(matchId, await loadMatches()); } catch (_) {}
+    const meta = matchMetaFromPage(results[0], fallback), links = results[1], lines = [];
+    for (let i = 0; i < links.length; i++) {
+      lines.push({ name: clean(links[i].name) || ('线路 ' + (i + 1)),
+        episodes: [{ id: matchId + '::' + i, name: '立即播放' }] });
+    }
+    return { title: meta.title,
+      desc: [meta.desc, '公开线路：' + lines.length, '播放地址将在选择线路后实时解析'].filter(Boolean).join('\\n'),
+      lines: lines };
   },
-
-  async play({ episodeId }) {
-    const value = clean(episodeId);
-    const split = value.indexOf('::');
-    if (split <= 0 || split >= value.length - 2) {
-      throw host.error('E_PARSE', '比赛线路编号无效');
-    }
-    const matchId = value.slice(0, split);
-    const streamId = value.slice(split + 2);
-    const data = await request('/api/matches/' + enc(matchId) +
-      '/play?stream=' + enc(streamId));
-    const url = clean(data.url);
-    if (!/^https:\/\//i.test(url)) {
-      throw host.error('E_PARSE', '赛事服务没有返回 HTTPS 播放地址');
-    }
-    const format = clean(data.format).toLowerCase() || 'hls';
-    if (format !== 'hls' && format !== 'mp4') {
-      throw host.error('E_UNSUPPORTED', '暂不支持该直播格式：' + format);
-    }
-    const headers = {};
-    const allowed = ['Referer', 'User-Agent', 'Origin', 'Accept', 'Accept-Language'];
-    for (const key of allowed) {
-      if (data.headers && data.headers[key]) headers[key] = clean(data.headers[key]);
-    }
-    return {
-      streams: [{
-        name: clean(data.name || '直播线路'),
-        url,
-        format,
-        headers
-      }]
-    };
+  async play({ episodeId } = {}) {
+    const value = clean(episodeId), split = value.indexOf('::');
+    if (split <= 0) fail('E_PARSE', '比赛线路编号无效');
+    const matchId = validMatchId(value.slice(0, split)), indexText = value.slice(split + 2);
+    if (!/^\\d{1,4}$/.test(indexText)) fail('E_PARSE', '线路序号无效');
+    const index = Number(indexText), links = await sourceLinks(matchId);
+    if (index >= links.length) fail('E_NOT_FOUND', '该线路已失效，请返回详情刷新线路');
+    const link = links[index], resolved = hlsFromLink(link.url);
+    if (!resolved) fail('E_UNSUPPORTED', '该线路不是当前已接入的公开 HLS 格式：' + clean(link.name));
+    return { streams: [{ name: clean(link.name) || '足球直播', url: resolved.url,
+      format: 'hls', headers: { Referer: resolved.referer, 'User-Agent': UA } }] };
   }
 };
