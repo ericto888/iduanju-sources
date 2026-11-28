@@ -56,7 +56,7 @@ function targetListRows(html) {
       else if (!/\/>$/.test(t[0])) depth++;
       if (depth === 0) { finish = token.lastIndex; break; }
     }
-    if (finish > m.index) rows.push({ classes: cls[2].split(/\s+/), html: source.slice(m.index, finish) });
+    if (finish > m.index) rows.push({ classes: cls[2].split(/\s+/), html: source.slice(m.index, finish), start: m.index, end: finish });
   }
   return rows;
 }
@@ -184,7 +184,46 @@ async function requestText(url, referer) {
 }
 async function loadMatches() {
   const html = await requestText(ORIGIN + '/', ORIGIN + '/');
+  const rawRows = targetListRows(html);
   const items = parseMatches(html);
+  // Diagnostic only: capture the actual homepage card fields and nearby group context.
+  // This is intentionally bounded so device logs remain readable.
+  const samples = rawRows.filter(function (row) {
+    return row.classes.indexOf('group-game-item') >= 0;
+  }).slice(0, 8).map(function (row) {
+    const opening = /^<[^>]+>/.exec(row.html);
+    const attrs = opening ? opening[0] : '';
+    const dataAttrs = {};
+    const attrRe = /\b(data-[a-z0-9_-]+)\s*=\s*(['"])(.*?)\2/gi;
+    let am;
+    while ((am = attrRe.exec(attrs)) !== null) dataAttrs[am[1]] = am[3].slice(0, 120);
+    const start = Math.max(0, row.start - 1800);
+    const context = html.slice(start, row.start);
+    const contextClasses = [];
+    const classRe = /\bclass\s*=\s*(['"])(.*?)\1/gi;
+    let cm;
+    while ((cm = classRe.exec(context)) !== null) {
+      const value = cm[2].split(/\s+/).filter(Boolean);
+      if (value.length && contextClasses.indexOf(value.slice(0, 5).join('.')) < 0) {
+        contextClasses.push(value.slice(0, 5).join('.'));
+      }
+    }
+    return {
+      classes: row.classes,
+      data: dataAttrs,
+      gameType: classTexts(row.html, 'game-type').slice(0, 2),
+      hidden: classTexts(row.html, 'd-none').slice(0, 3),
+      teamNames: classTexts(row.html, 'team-name').slice(0, 2),
+      homeTeam: classTexts(row.html, 'home-team').slice(0, 1),
+      awayTeam: classTexts(row.html, 'away-team').slice(0, 1),
+      logos: teamLogos(row.html),
+      contextClasses: contextClasses.slice(-8),
+      precedingText: textOf(context).slice(-180)
+    };
+  });
+  host.log('足球直播首页赛事结构诊断：' + JSON.stringify({
+    rawRowCount: rawRows.length, parsedCount: items.length, samples: samples
+  }));
   if (!items.length) {
     const classes = ['group-game-item','game-type','team-name','d-none','btn'];
     const counts = {};
@@ -661,8 +700,8 @@ async function scoreLeagues() {
     topType: Array.isArray(data) ? 'array' : typeof data,
     topKeys: topKeys,
     parsedCount: items.length,
-    sample: items.slice(0, 8).map(function (x) {
-      return { slug: x.slug, name: x.name, abbreviation: x.abbreviation, country: x.country };
+    sample: items.map(function (x) {
+      return { slug: x.slug, name: x.name, abbreviation: x.abbreviation, country: x.country, kind: x.kind };
     })
   }));
   return items;
