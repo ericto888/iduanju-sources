@@ -1219,9 +1219,41 @@ export default {
   async category({ id = 'all', page = 1 } = {}) {
     const p = Math.max(1, Math.floor(Number(page) || 1));
     const leagueId = clean(id || 'all');
-    const matches = await attach88PlaybackSources(await loadApiMatches(leagueId));
+    if (leagueId === 'all') {
+      const all = await attach88PlaybackSources(await loadApiMatches('all'));
+      const size = 30, start = (p - 1) * size;
+      return { items: all.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < all.length };
+    }
+    // Resolve both the stable API slug (eng.1) and category labels/aliases
+    // in case the host passes a displayed label instead of the category id.
+    const leagues = await scoreLeagues();
+    let selected = leagues.find(function (league) { return league.slug === leagueId; }) || null;
+    if (!selected) {
+      const resolvedSlug = leagueForMatch(leagueId, leagues);
+      selected = leagues.find(function (league) { return league.slug === resolvedSlug; }) || null;
+    }
+    if (!selected) {
+      host.log('足球直播分类无法识别：' + JSON.stringify({
+        categoryId: leagueId,
+        catalogSample: leagues.slice(0, 12).map(function (league) {
+          return { slug: league.slug, name: league.name, abbreviation: league.abbreviation };
+        })
+      }));
+      return { items: [], page: p, hasMore: false };
+    }
+    // Use the same all-league fixture snapshot as Home, then filter by the
+    // resolved league slug. This prevents category pages from diverging from
+    // the Home list because of separate per-league request/response handling.
+    const all = await loadApiMatches('all');
+    const matches = all.filter(function (match) { return match.apiLeague === selected.slug; });
+    host.log('足球直播分类筛选：' + JSON.stringify({
+      categoryId: leagueId, resolvedSlug: selected.slug, leagueName: selected.name,
+      allCount: all.length, categoryCount: matches.length
+    }));
+    const enriched = await attach88PlaybackSources(matches);
     const size = 30, start = (p - 1) * size;
-    return { items: matches.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < matches.length };
+    return { items: enriched.slice(start, start + size).map(matchItem), page: p,
+      hasMore: start + size < enriched.length };
   },
   async search({ keyword = '', page = 1 } = {}) {
     const q = clean(keyword).toLowerCase(), p = Math.max(1, Math.floor(Number(page) || 1));
