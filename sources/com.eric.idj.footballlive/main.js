@@ -621,7 +621,9 @@ async function resolveSportsTeam(rawUrl) {
 // worldcup26.ir 免费比分 API。只用于赛事数据；88看球 ID 仍是唯一播放线路 ID。
 const SCORE_API = 'https://worldcup26.ir/get/soccer';
 let scoreLeagueCache = { at: 0, items: [] };
+let scoreLeagueInflight = null;
 const scoreBoardCache = Object.create(null);
+const scoreBoardInflight = Object.create(null);
 const SCORE_CACHE_MS = 15000;
 function scoreDate(value) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean(value));
@@ -709,26 +711,38 @@ function collectScoreLeagues(value, output, depth) {
 }
 async function scoreLeagues() {
   if (Date.now() - scoreLeagueCache.at < 600000) return scoreLeagueCache.items;
-  const data = await scoreJson(SCORE_API + '/leagues?kind=all&available=true');
-  const rows = [];
-  collectScoreLeagues(data, rows, 0);
-  const seen = Object.create(null), items = [];
-  rows.forEach(function (row) {
-    if (seen[row.slug]) return;
-    seen[row.slug] = true;
-    items.push(row);
-  });
-  scoreLeagueCache = { at: Date.now(), items: items };
-  const topKeys = data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data).slice(0, 12) : [];
-  host.log('足球直播比分联赛目录诊断：' + JSON.stringify({
-    topType: Array.isArray(data) ? 'array' : typeof data,
-    topKeys: topKeys,
-    parsedCount: items.length,
-    sample: items.map(function (x) {
-      return { slug: x.slug, name: x.name, abbreviation: x.abbreviation, country: x.country, kind: x.kind };
-    })
-  }));
-  return items;
+  if (scoreLeagueInflight) return scoreLeagueInflight;
+  scoreLeagueInflight = (async function () {
+    const data = await scoreJson(SCORE_API + '/leagues?kind=all&available=true');
+    const rows = [];
+    collectScoreLeagues(data, rows, 0);
+    const seen = Object.create(null), items = [];
+    rows.forEach(function (row) {
+      if (seen[row.slug]) return;
+      seen[row.slug] = true;
+      items.push(row);
+    });
+    scoreLeagueCache = { at: Date.now(), items: items };
+    host.log('足球直播比分联赛目录：' + JSON.stringify({ parsedCount: items.length }));
+    return items;
+  })();
+  try { return await scoreLeagueInflight; }
+  finally { scoreLeagueInflight = null; }
+}
+async function loadScoreboardEvents(slug, date) {
+  const key = slug + '|' + date;
+  const cached = scoreBoardCache[key];
+  if (cached && Date.now() - cached.at < SCORE_CACHE_MS) return cached.events;
+  if (scoreBoardInflight[key]) return scoreBoardInflight[key];
+  const task = (async function () {
+    const data = await scoreJson(SCORE_API + '/' + encodeURIComponent(slug) + '/scoreboard?dates=' + date);
+    const events = scoreboardEvents(data);
+    scoreBoardCache[key] = { at: Date.now(), events: events };
+    return events;
+  })();
+  scoreBoardInflight[key] = task;
+  try { return await task; }
+  finally { delete scoreBoardInflight[key]; }
 }
 function normalizeTeamName(value) {
   const raw = clean(value).toLowerCase();
@@ -933,7 +947,7 @@ let apiAllMatchesInflight = null;
 let sourceIndexCache = { at: 0, items: [] };
 let sourceIndexInflight = null;
 const API_ALL_MATCHES_CACHE_MS = 30000;
-const SOURCE_INDEX_CACHE_MS = 60000;
+const SOURCE_INDEX_CACHE_MS = 180000;
 const apiMatchCache = Object.create(null);
 function apiMatchFromEvent(event, league) {
   const teams = apiEventTeams(event);
@@ -1035,9 +1049,10 @@ async function loadApiMatches(leagueSlug) {
     ? leagues.filter(function (league) { return league.slug === leagueSlug; }) : leagues;
   if (leagueSlug && leagueSlug !== 'all' && !selected.length) return [];
   const results = [];
-  // Bound concurrency to avoid hitting the public API with a burst of 30+ requests.
-  for (let i = 0; i < selected.length; i += 5) {
-    const batch = selected.slice(i, i + 5);
+  // Fetch more leagues concurrently to avoid serial batches dominating cold-start time.
+  // Keep a conservative cap so the public API is not flooded by dozens of requests.
+  for (let i = 0; i < selected.length; i += 10) {
+    const batch = selected.slice(i, i + 10);
     const loaded = await Promise.all(batch.map(async function (league) {
       try { return await apiFixturesForLeague(league); }
       catch (e) {
@@ -1060,13 +1075,12 @@ async function loadApiMatches(leagueSlug) {
     }
   });
   const liveKeys = Object.keys(liveQueries);
-  for (let i = 0; i < liveKeys.length; i += 4) {
-    const batch = liveKeys.slice(i, i + 4);
+  for (let i = 0; i < liveKeys.length; i += 8) {
+    const batch = liveKeys.slice(i, i + 8);
     await Promise.all(batch.map(async function (key) {
       const query = liveQueries[key], slug = query.slug, date = query.date;
       try {
-        const data = await scoreJson(SCORE_API + '/' + encodeURIComponent(slug) + '/scoreboard?dates=' + date);
-        const events = scoreboardEvents(data);
+        const events = await loadScoreboardEvents(slug, date);
         const league = selected.find(function (item) { return item.slug === slug; }) ||
           leagues.find(function (item) { return item.slug === slug; });
         const fresh = events.map(function (event) { return apiMatchFromEvent(event, league); })
@@ -1145,14 +1159,16 @@ function find88SourceMatch(apiMatch, sourceMatches) {
   });
   return best;
 }
-async function attach88PlaybackSources(matches) {
+async function attach88PlaybackSources(matches, prefetchedSourceMatches) {
   if (!matches || !matches.length) return matches || [];
-  let sourceMatches = [];
-  try {
-    sourceMatches = await get88SourceIndex();
-  } catch (e) {
-    host.log('足球直播：88 看球播放源索引暂不可用：' + clean(e && e.message ? e.message : e));
-    return matches;
+  let sourceMatches = Array.isArray(prefetchedSourceMatches) ? prefetchedSourceMatches : [];
+  if (!Array.isArray(prefetchedSourceMatches)) {
+    try {
+      sourceMatches = await get88SourceIndex();
+    } catch (e) {
+      host.log('足球直播：88 看球播放源索引暂不可用：' + clean(e && e.message ? e.message : e));
+      return matches;
+    }
   }
   let attached = 0;
   matches.forEach(function (match) {
@@ -1307,14 +1323,29 @@ export default {
   async init() { host.log('足球直播：API 赛事列表 + 88 看球播放源架构已加载'); },
   async home() {
     const leagues = await scoreLeagues();
-    const matches = await attach88PlaybackSources(await loadApiMatches('all'));
+    // 88 看球索引与比分赛程并行加载，避免两个独立网络请求串行等待。
+    const loaded = await Promise.all([
+      loadApiMatches('all'),
+      get88SourceIndex().catch(function (e) {
+        host.log('足球直播：88 看球播放源索引暂不可用：' + clean(e && e.message ? e.message : e));
+        return [];
+      })
+    ]);
+    const matches = await attach88PlaybackSources(loaded[0], loaded[1]);
     return { categories: apiLeagueCategories(leagues), items: matches.slice(0, 30).map(matchItem) };
   },
   async category({ id = 'all', page = 1 } = {}) {
     const p = Math.max(1, Math.floor(Number(page) || 1));
     const leagueId = clean(id || 'all');
     if (leagueId === 'all') {
-      const all = await attach88PlaybackSources(await loadApiMatches('all'));
+      const loaded = await Promise.all([
+        loadApiMatches('all'),
+        get88SourceIndex().catch(function (e) {
+          host.log('足球直播：88 看球播放源索引暂不可用：' + clean(e && e.message ? e.message : e));
+          return [];
+        })
+      ]);
+      const all = await attach88PlaybackSources(loaded[0], loaded[1]);
       const size = 30, start = (p - 1) * size;
       return { items: all.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < all.length };
     }
@@ -1344,7 +1375,11 @@ export default {
       categoryId: leagueId, resolvedSlug: selected.slug, leagueName: selected.name,
       allCount: all.length, categoryCount: matches.length
     }));
-    const enriched = await attach88PlaybackSources(matches);
+    const sourceMatches = await get88SourceIndex().catch(function (e) {
+      host.log('足球直播：88 看球播放源索引暂不可用：' + clean(e && e.message ? e.message : e));
+      return [];
+    });
+    const enriched = await attach88PlaybackSources(matches, sourceMatches);
     const size = 30, start = (p - 1) * size;
     return { items: enriched.slice(start, start + size).map(matchItem), page: p,
       hasMore: start + size < enriched.length };
@@ -1352,7 +1387,14 @@ export default {
   async search({ keyword = '', page = 1 } = {}) {
     const q = clean(keyword).toLowerCase(), p = Math.max(1, Math.floor(Number(page) || 1));
     if (!q) return { items: [], page: p, hasMore: false };
-    const matches = await attach88PlaybackSources(await loadApiMatches('all'));
+    const loaded = await Promise.all([
+      loadApiMatches('all'),
+      get88SourceIndex().catch(function (e) {
+        host.log('足球直播：88 看球播放源索引暂不可用：' + clean(e && e.message ? e.message : e));
+        return [];
+      })
+    ]);
+    const matches = await attach88PlaybackSources(loaded[0], loaded[1]);
     const filtered = matches.filter(function (m) {
       return [m.league, m.home, m.away].join(' ').toLowerCase().indexOf(q) >= 0;
     });
