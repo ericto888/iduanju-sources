@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "88看球赛事与直播线路；接入 worldcup26.ir 实时比分 API，兼容中英文球队名称匹配，展示比分、比赛状态和比赛分钟；保留原有 88 看球播放线路。",
+  "description": "88看球赛事与直播线路；修复中文球队名 Unicode 规范化，接入 worldcup26.ir 实时比分 API，展示比分、比赛状态和比赛分钟；保留原有 88 看球播放线路。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
