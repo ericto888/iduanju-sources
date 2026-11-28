@@ -129,10 +129,10 @@ function parseMatches(html) {
     const score = scoreFromRow(row.html);
     const timeText = classTexts(row.html, 'category-game-time')[0] || '';
     const tm = /(\d{1,2}:\d{2})/.exec(timeText);
-    const link = /<a\\b[^>]*href\\s*=\\s*(['"])\\/live\\/\\d+\\/play\\1[^>]*>([\\s\\S]*?)<\\/a>/i.exec(row.html);
+    const link = /<a\b[^>]*href\s*=\s*(['"])\/live\/\d+\/play\1[^>]*>([\s\S]*?)<\/a>/i.exec(row.html);
     const label = link ? textOf(link[2]) : '';
     let status = 'upcoming';
-    if (/已结束|完场|完赛|比赛结束|回看|赛后|\\bFT\\b/i.test(label)) status = 'finished';
+    if (/已结束|完场|完赛|比赛结束|回看|赛后|\bFT\b/i.test(label)) status = 'finished';
     else if (/取消/.test(label)) status = 'cancelled';
     else if (/腰斩/.test(label)) status = 'abandoned';
     else if (/延期|推迟/.test(label)) status = 'postponed';
@@ -146,7 +146,7 @@ function parseMatches(html) {
     }
     if (!clockText && status === 'live') clockText = label;
     const clockMatch = status === 'live'
-      ? /(?:^|[^0-9])(\\d{1,3}(?:\\+\\d{1,2})?)(?:\\s*['′’]|\\s*分钟|\\s*分)?(?:$|\\s)/.exec(clockText)
+      ? /(?:^|[^0-9])(\d{1,3}(?:\+\d{1,2})?)(?:\s*['′’]|\s*分钟|\s*分)?(?:$|\s)/.exec(clockText)
       : null;
     const elapsedTime = clockMatch && Number(clockMatch[1].split('+')[0]) <= 130 ? clockMatch[1] : '';
     matches.push({ id: matchId, league: league, home: teams[0], away: teams[1],
