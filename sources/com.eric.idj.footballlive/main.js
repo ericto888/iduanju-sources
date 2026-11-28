@@ -1133,31 +1133,50 @@ async function get88SourceIndex() {
   finally { sourceIndexInflight = null; }
 }
 function find88SourceMatch(apiMatch, sourceMatches) {
-  let best = null, bestScore = -1;
+  if (!apiMatch || !apiMatch.home || !apiMatch.away) return null;
+  const candidates = [], seenIds = Object.create(null);
   (sourceMatches || []).forEach(function (source) {
+    if (!source || !/^\\d+$/.test(clean(source.id))) return;
     const direct = sameTeamName(apiMatch.home, source.home) && sameTeamName(apiMatch.away, source.away);
     const reverse = sameTeamName(apiMatch.home, source.away) && sameTeamName(apiMatch.away, source.home);
     if (!direct && !reverse) return;
-    let score = 10;
+
+    let score = 20;
+    let hasTimeEvidence = false;
     if (source.date && apiMatch.date) {
-      const sourceDay = Date.parse(source.date.slice(0, 10) + 'T00:00:00');
-      const apiDay = Date.parse(apiMatch.date.slice(0, 10) + 'T00:00:00');
+      const sourceDay = Date.parse(source.date.slice(0, 10) + 'T00:00:00Z');
+      const apiDay = Date.parse(apiMatch.date.slice(0, 10) + 'T00:00:00Z');
       const dayDiff = isFinite(sourceDay) && isFinite(apiDay)
         ? Math.round(Math.abs(sourceDay - apiDay) / 86400000) : 99;
-      // Allow a one-day timezone boundary, but never bind the same clubs from another round.
+      // Allow a one-day timezone boundary, but reject same-team fixtures on other dates.
       if (dayDiff > 1) return;
-      score += dayDiff === 0 ? 5 : 1;
+      score += dayDiff === 0 ? 12 : 4;
+      hasTimeEvidence = true;
     }
     if (source.kickoff && apiMatch.kickoff) {
-      const a = source.kickoff.split(':'), b = apiMatch.kickoff.split(':');
-      const am = Number(a[0]) * 60 + Number(a[1]), bm = Number(b[0]) * 60 + Number(b[1]);
-      const rawDiff = Math.abs(am - bm), diff = Math.min(rawDiff, 1440 - rawDiff);
-      if (diff <= 15) score += 4;
-      else if (diff > 180) return;
+      const a = /^(\\d{1,2}):(\\d{2})$/.exec(source.kickoff);
+      const b = /^(\\d{1,2}):(\\d{2})$/.exec(apiMatch.kickoff);
+      if (a && b) {
+        const am = Number(a[1]) * 60 + Number(a[2]), bm = Number(b[1]) * 60 + Number(b[2]);
+        const rawDiff = Math.abs(am - bm), diff = Math.min(rawDiff, 1440 - rawDiff);
+        if (diff > 180) return;
+        if (diff <= 15) score += 10;
+        else if (diff <= 45) score += 6;
+        else if (diff <= 90) score += 2;
+        hasTimeEvidence = true;
+      }
     }
-    if (score > bestScore) { best = source; bestScore = score; }
+    candidates.push({ source: source, score: score, hasTimeEvidence: hasTimeEvidence });
   });
-  return best;
+
+  if (!candidates.length) return null;
+  candidates.sort(function (a, b) { return b.score - a.score; });
+  const best = candidates[0], second = candidates[1];
+  // Without date/kickoff evidence, only accept a single unique team-pair candidate.
+  if (!best.hasTimeEvidence && candidates.length > 1) return null;
+  // Never choose arbitrarily between two equally plausible 88 matches.
+  if (second && second.score === best.score && second.source.id !== best.source.id) return null;
+  return best.source;
 }
 async function attach88PlaybackSources(matches, prefetchedSourceMatches) {
   if (!matches || !matches.length) return matches || [];
