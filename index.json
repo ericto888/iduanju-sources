@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.6.3",
-      "description": "足球直播：增强比分 API 与 88 看球赛事匹配，使用完整规范队名并结合比赛日期、开球时间校验；歧义场次不强行匹配，成功映射会缓存。",
+      "version": "0.6.4",
+      "description": "足球直播：统一按中国时区处理 API 开球时间，修正跨日未开赛误显示；新增球队及联赛中文展示映射，保留原始英文数据用于赛事关联。",
       "category": "live",
       "author": "Eric"
     }
