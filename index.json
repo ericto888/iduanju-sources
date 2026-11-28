@@ -60,7 +60,7 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.yeguodj/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "0.4.12",
+      "version": "0.4.13",
       "description": "野果短剧：支持竖版海报、AES 封面解密及封面 CDN 诊断日志。",
       "category": "shortdrama",
       "author": "Eric"
