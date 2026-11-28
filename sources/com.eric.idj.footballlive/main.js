@@ -48,7 +48,7 @@ function targetListRows(html) {
   while ((m = re.exec(source)) !== null) {
     const cls = /\bclass\s*=\s*(['"])(.*?)\1/i.exec(m[2]);
     if (!cls || cls[2].split(/\s+/).indexOf('group-game-item') < 0) continue;
-    const tag = m[1], token = new RegExp('<\/?' + tag + '\b[^>]*>', 'ig');
+    const tag = m[1], token = new RegExp('</?' + tag + '[^>]*>', 'ig');
     token.lastIndex = m.index;
     let depth = 0, t, finish = -1;
     while ((t = token.exec(source)) !== null) {
@@ -117,9 +117,13 @@ async function loadMatches() {
   if (!items.length) {
     const classes = ['group-game-item','game-type','team-name','d-none','btn'];
     const counts = {};
+    const attrs = html.match(/\bclass\s*=\s*(['"])(.*?)\1/gi) || [];
     for (let i = 0; i < classes.length; i++) {
-      const re = new RegExp('class\s*=\s*([\x22\x27])[^\x22\x27]*\b' + classes[i] + '\b[^\x22\x27]*\1','gi');
-      counts[classes[i]] = (html.match(re) || []).length;
+      counts[classes[i]] = 0;
+      for (let j = 0; j < attrs.length; j++) {
+        const value = attrs[j].replace(/^class\s*=\s*(['"])/i, '').replace(/(['"])$/,'');
+        if (value.split(/\s+/).indexOf(classes[i]) >= 0) counts[classes[i]]++;
+      }
     }
     const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
     const scripts = [], sr = /<script\b[^>]*\bsrc\s*=\s*(['"])(.*?)\1/gi;
