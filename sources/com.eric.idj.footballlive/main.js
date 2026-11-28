@@ -983,12 +983,37 @@ async function apiFixturesForLeague(league) {
           (match.date === todayIso || (match.date === yesterdayIso && match.status !== 'finished'));
       });
     apiFixtureCache[cacheKey] = { at: Date.now(), matches: matches };
+    const dateSamples = events.slice(0, 12).map(function (event) {
+      const candidates = {
+        date: clean(event.date),
+        dateUtc: clean(event.dateUtc),
+        startDate: clean(event.startDate)
+      };
+      const parsed = {};
+      Object.keys(candidates).forEach(function (key) {
+        if (candidates[key]) parsed[key] = apiDateParts(candidates[key]);
+      });
+      const selected = apiMatchFromEvent(event, league);
+      const teams = apiEventTeams(event);
+      return {
+        home: teams.home.name, away: teams.away.name,
+        raw: candidates, parsed: parsed,
+        selectedDate: selected && selected.date,
+        selectedKickoff: selected && selected.kickoff,
+        status: selected && selected.status
+      };
+    });
     host.log('足球直播赛程窗口：' + JSON.stringify({
       league: league.slug, returned: events.length, inWindow: matches.length,
       from: fromIso, to: toIso, localToday: todayIso, localYesterday: yesterdayIso,
       retainedUnfinishedPreviousDay: matches.filter(function (match) {
         return match.date === yesterdayIso && match.status !== 'finished';
-      }).length
+      }).length,
+      deviceTimeZone: (function () {
+        try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; }
+        catch (_) { return ''; }
+      })(),
+      dateSamples: dateSamples
     }));
     return matches;
   })();
