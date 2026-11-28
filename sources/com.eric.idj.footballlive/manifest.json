@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "88看球赛事与联赛分类；增加线路接口结构、线路地址类型及解析失败诊断日志。",
+  "description": "88看球赛事与联赛分类；增加公开线路响应结构及播放地址解析诊断。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
