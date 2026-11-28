@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.5.3",
-      "description": "足球直播：仅显示当天赛事；修复英超、西甲等联赛分类筛选。",
+      "version": "0.5.4",
+      "description": "足球直播：修复跨时区日期边界漏赛；稳定映射英超、西甲等中文联赛分类。",
       "category": "live",
       "author": "Eric"
     }
