@@ -1429,7 +1429,23 @@ export default {
       try {
         const sourceMatches = await get88SourceIndex();
         const found = find88SourceMatch(match, sourceMatches);
-        if (found) sourceMatchId = found.id;
+        if (found) {
+          sourceMatchId = found.id;
+          // 将已确认的映射写回赛事缓存，避免同一场比赛重复匹配。
+          match.sourceMatchId = sourceMatchId;
+          apiMatchCache[value] = match;
+          host.log('足球直播 API→88赛事匹配成功：' + JSON.stringify({
+            apiEventId: eventId, sourceMatchId: sourceMatchId,
+            apiTeams: [match.home, match.away], sourceTeams: [found.home, found.away],
+            apiDate: match.date, sourceDate: found.date,
+            apiKickoff: match.kickoff, sourceKickoff: found.kickoff
+          }));
+        } else {
+          host.log('足球直播 API→88赛事未找到唯一匹配：' + JSON.stringify({
+            apiEventId: eventId, league: match.league,
+            teams: [match.home, match.away], date: match.date, kickoff: match.kickoff
+          }));
+        }
       } catch (e) { host.log('足球直播：匹配88播放源失败：' + clean(e && e.message ? e.message : e)); }
     }
     const lines = [];
