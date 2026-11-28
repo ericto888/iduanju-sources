@@ -761,7 +761,7 @@ const TEAM_CHINESE_NAMES = {
   newcastleunited:'纽卡斯尔联',nottinghamforest:'诺丁汉森林',sunderland:'桑德兰',
   tottenhamhotspur:'托特纳姆热刺',westhamunited:'西汉姆联',wolves:'狼队',
   wolverhamptonwanderers:'狼队',ipswichtown:'伊普斯维奇',leicestercity:'莱斯特城',
-  barcelona:'巴塞罗那',realmadrid:'皇家马德里',atletikomadrid:'马德里竞技',
+  barcelona:'巴塞罗那',realmadrid:'皇家马德里',atleticomadrid:'马德里竞技',
   girona:'赫罗纳',sevilla:'塞维利亚',valencia:'瓦伦西亚',villarreal:'比利亚雷亚尔',
   realbetis:'皇家贝蒂斯',athleticclub:'毕尔巴鄂竞技',realsociedad:'皇家社会',
   osasuna:'奥萨苏纳',celtavigo:'塞尔塔',getafe:'赫塔费',mallorca:'马略卡',
@@ -810,7 +810,7 @@ const TEAM_MATCH_ALIASES = {
   '诺丁汉森林':'nottinghamforest','nottmforest':'nottinghamforest',
   '巴黎':'parissaintgermain','国米':'inter','国际米兰':'inter','intermilan':'inter',
   'ac米兰':'milan','acmilan':'milan','皇马':'realmadrid','巴萨':'barcelona',
-  '马竞':'atletikomadrid','毕尔巴鄂':'athleticclub','狼队':'wolves',
+  '马竞':'atleticomadrid','atleticodemadrid':'atleticomadrid','毕尔巴鄂':'athleticclub','狼队':'wolves',
   'wolverhamptonwanderers':'wolves','拜仁':'bayernmunich','多特':'borussiadortmund',
   '莱比锡红牛':'rbleipzig','葡萄牙体育':'sportingcp','迈阿密国际':'intermiami'
 };
