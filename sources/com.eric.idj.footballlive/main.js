@@ -1414,17 +1414,13 @@ export default {
       } catch (e) { host.log('足球直播：匹配88播放源失败：' + clean(e && e.message ? e.message : e)); }
     }
     const lines = [];
-    let metaTitle = match.home + ' vs ' + match.away;
     if (sourceMatchId) {
       try {
-        const results = await Promise.all([
-          requestText(ORIGIN + '/live/' + validMatchId(sourceMatchId) + '/play', ORIGIN + '/'),
-          sourceLinks(sourceMatchId)
-        ]);
-        const meta = matchMetaFromPage(results[0]);
-        metaTitle = meta.title || metaTitle;
+        // 赛事详情只需要线路清单；球队、比分和联赛已由比分 API 提供，
+        // 不再额外请求 88 看球 /play 页面解析重复赛事标题。
+        const sourceList = await sourceLinks(sourceMatchId);
         const supported = [];
-        results[1].forEach(function (link, originalIndex) {
+        sourceList.forEach(function (link, originalIndex) {
           if (!isPotentiallyPlayableLink(link.url)) return;
           supported.push({ link: link, index: originalIndex });
         });
@@ -1434,8 +1430,8 @@ export default {
             episodes: [{ id: sourceMatchId + '::' + entry.index, name: '' }] });
         });
         host.log('足球直播可播放线路筛选：' + JSON.stringify({
-          matchId: sourceMatchId, total: results[1].length, supported: supported.length,
-          skipped: results[1].length - supported.length
+          matchId: sourceMatchId, total: sourceList.length, supported: supported.length,
+          skipped: sourceList.length - supported.length
         }));
       } catch (e) { host.log('足球直播：88播放线路暂不可用：' + clean(e && e.message ? e.message : e)); }
     }
