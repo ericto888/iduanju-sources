@@ -1520,13 +1520,12 @@ export default {
       return { items: [], page: p, hasMore: false };
     }
     // 分类页只加载当前联赛，复用该联赛赛程缓存并独立刷新本联赛实时比分。
-    const size = 30, start = (p - 1) * 30;
-    const matches = await loadApiMatches(selected.slug, { offset: start, limit: 30 });
+    const size = 30, start = (p - 1) * size;
+    const matches = await loadApiMatches(selected.slug, { offset: start, limit: size });
     host.log('足球直播分类按需加载：' + JSON.stringify({
       categoryId: leagueId, resolvedSlug: selected.slug, leagueName: selected.name,
       categoryCount: matches.length
     }));
-    const size = 30, start = (p - 1) * size;
     return { items: matches.slice(start, start + size).map(matchItem), page: p,
       hasMore: start + size < matches.length };
   },
