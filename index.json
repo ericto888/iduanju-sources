@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.6.5",
-      "description": "足球直播：固定 UTC+8 解析比赛时间；统一球队中文展示与赛事匹配字典；分类按需加载单联赛并优化首页并发请求。",
+      "version": "0.6.6",
+      "description": "足球直播：补齐联赛中文名称映射，修复首页、分类、赛事卡片及搜索中的联赛名称解析异常。",
       "category": "live",
       "author": "Eric"
     }
