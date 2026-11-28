@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "足球直播：88看球播放源延迟到赛事详情页加载；原生直播详情展示主客队与中文联赛，整理线路入口并移除多余播放文案。",
+  "description": "足球直播：88看球线路延迟到赛事详情页加载；详情复用比分 API 的球队、比分与中文联赛信息，移除重复赛事页面请求，缩短进入详情的等待。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
