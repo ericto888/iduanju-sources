@@ -379,12 +379,13 @@ function xxteaDecryptBase64(encoded) {
 }
 function playerPageInfo(rawUrl) {
   const raw = clean(rawUrl);
-  const m = /^https?:\/\/([^/?#]+)(\/play\/(wen|pao|mgxl)\/?)(?:\?([^#]*))?/i.exec(raw);
+  const m = /^https?:\/\/([^/?#]+)(\/play\/(?:steam([A-Za-z0-9_-]+)\.html|(wen|pao|mgxl)\/?))(?:\?([^#]*))?/i.exec(raw);
   if (!m) return null;
   const host = m[1].toLowerCase();
   const allowed = ['play.sportsteam356.com','play.sportsteam368.com','m.sportsteam53.com','m.jw1104.com'];
   if (allowed.indexOf(host) < 0) return null;
-  const query = m[4] || '', params = query.split('&');
+  if (m[3]) return { host: host, path: m[2], type: 'steam', id: m[3] };
+  const query = m[5] || '', params = query.split('&');
   let id = '';
   for (let i = 0; i < params.length; i++) {
     const eq = params[i].indexOf('=');
@@ -394,7 +395,7 @@ function playerPageInfo(rawUrl) {
     break;
   }
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) return null;
-  return { host: host, path: m[2] + '?id=' + encodeURIComponent(id) + '&id2=', type: m[3].toLowerCase(), id: id };
+  return { host: host, path: m[2] + '?id=' + encodeURIComponent(id) + '&id2=', type: m[4].toLowerCase(), id: id };
 }
 async function resolveSportsTeam(rawUrl) {
   const info = playerPageInfo(rawUrl);
@@ -415,6 +416,24 @@ async function resolveSportsTeam(rawUrl) {
       continue;
     }
     if (!html) continue;
+    // steam<ID>.html 是赛事线路详情页：读取 data-play，再按 wen/pao/mgxl 优先级解析。
+    if (info.type === 'steam') {
+      const channels = [], re = /data-play\s*=\s*(['"])(\/play\/[^'"]+)\1[^>]*>[\\s\\S]*?<strong[^>]*>([^<]*)<\\/strong>/gi;
+      let cm;
+      while ((cm = re.exec(html)) !== null) {
+        const path = cm[2].replace(/&amp;/g, '&');
+        const typeMatch = /^\/play\/(wen|pao|mgxl)\/?\?id=([A-Za-z0-9_-]{1,128})/i.exec(path);
+        if (typeMatch) channels.push({ type: typeMatch[1].toLowerCase(), id: typeMatch[2], path: path, name: clean(cm[3]) });
+      }
+      const order = { wen: 0, pao: 1, mgxl: 2 };
+      channels.sort(function (a, b) { return order[a.type] - order[b.type]; });
+      host.log('足球直播赛事线路页：' + JSON.stringify({ host: h, steamId: info.id, pageLength: html.length, channels: channels.length, types: channels.map(function (c) { return c.type; }) }));
+      for (let ci = 0; ci < channels.length; ci++) {
+        const resolvedChannel = await resolveSportsTeam('https://' + h + channels[ci].path);
+        if (resolvedChannel) return resolvedChannel;
+      }
+      continue;
+    }
     const match = /encodedStr\s*=\s*(['"])([A-Za-z0-9+/_=-]{24,})\1/i.exec(html);
     if (!match) {
       host.log('足球直播播放器诊断：' + JSON.stringify({
