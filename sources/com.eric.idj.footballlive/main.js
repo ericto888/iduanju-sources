@@ -228,8 +228,11 @@ function matchItem(m) {
       status: m.status === 'live' ? 'live' : m.status === 'finished' ? 'finished' : 'scheduled',
       date: m.date || undefined,
       kickoff: m.kickoff || undefined,
+      league: m.league || undefined,
+      round: m.round || undefined,
       statusText: m.status === 'live' ? 'LIVE' : m.status === 'finished' ? '完场' :
-        m.status === 'postponed' ? '延期' : m.status === 'cancelled' ? '已取消' : '未开赛'
+        m.status === 'postponed' ? '延期' : m.status === 'cancelled' ? '已取消' : '未开赛',
+      elapsedTime: m.elapsedTime || undefined
     }
   };
 }
@@ -556,12 +559,11 @@ async function sourceLinks(matchId) {
   const raw = await requestText(ORIGIN + '/live/' + id + '/source', ORIGIN + '/live/' + id + '/play');
   return parseSourceList(raw);
 }
-function matchMetaFromPage(html, fallback) {
+function matchMetaFromPage(html) {
   const titleMeta = /<meta[^>]+property=['"]og:title['"][^>]+content=['"]([^'"]+)/i.exec(html);
   const teams = classTexts(html, 'team-name');
-  return { title: titleMeta ? textOf(titleMeta[1]) : (fallback ? fallback.home + ' vs ' + fallback.away : '足球赛事'),
-    desc: fallback ? [fallback.league, fallback.date, fallback.kickoff, fallback.status].filter(Boolean).join(' · ') : '',
-    teams: teams };
+  const teamTitle = teams.length >= 2 ? teams[0] + ' vs ' + teams[1] : '';
+  return { title: titleMeta ? textOf(titleMeta[1]) : (teamTitle || '足球赛事'), teams: teams };
 }
 function findMatch(id, items) {
   for (let i = 0; i < items.length; i++) if (items[i].id === id) return items[i];
@@ -604,15 +606,23 @@ export default {
     const size = 30, start = (p - 1) * size;
     return { items: filtered.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < filtered.length };
   },
+  async liveMatch({ id } = {}) {
+    // Lightweight metadata-only refresh contract. Future sources may populate
+    // elapsedTime, score, status or team details from any permitted live data endpoint.
+    const matchId = validMatchId(id);
+    const match = findMatch(matchId, await loadMatches());
+    if (!match) return null;
+    return matchItem(match).liveMatch;
+  },
   async detail({ id } = {}) {
     const matchId = validMatchId(id);
     const results = await Promise.all([
       requestText(ORIGIN + '/live/' + matchId + '/play', ORIGIN + '/'),
       sourceLinks(matchId)
     ]);
-    let fallback = null;
-    try { fallback = findMatch(matchId, await loadMatches()); } catch (_) {}
-    const meta = matchMetaFromPage(results[0], fallback), links = results[1], lines = [];
+    // The event list already supplied league/team metadata. Avoid a third homepage
+    // request here; detail loading should wait only for the match page and channel list.
+    const meta = matchMetaFromPage(results[0]), links = results[1], lines = [];
     for (let i = 0; i < links.length; i++) {
       lines.push({ name: clean(links[i].name) || ('线路 ' + (i + 1)),
         episodes: [{ id: matchId + '::' + i, name: '立即播放' }] });
