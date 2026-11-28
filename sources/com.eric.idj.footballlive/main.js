@@ -150,7 +150,7 @@ function leaguePathFromHtml(html, leagueId) {
     '美职联': ['美职联','美职业','美国职业足球大联盟']
   };
   const names = aliases[leagueId] || [leagueId];
-  const re = /<a\\b([^>]*?)href\\s*=\\s*(['"])(\\/match\\/\\d+\\/live(?:\\?[^'"]*)?)\\2([^>]*)>([\\s\\S]*?)<\\/a>/gi;
+  const re = /<a\b([^>]*?)href\s*=\s*(['"])(\/match\/\d+\/live(?:\?[^'"]*)?)\2([^>]*)>([\s\S]*?)<\/a>/gi;
   let m;
   while ((m = re.exec(String(html || ''))) !== null) {
     const label = textOf(m[5]).replace(/直播|赛事|联赛/g, '').trim();
