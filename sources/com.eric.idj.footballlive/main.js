@@ -226,7 +226,8 @@ function matchItem(m) {
       homeScore: Number.isInteger(m.homeScore) ? m.homeScore : undefined,
       awayScore: Number.isInteger(m.awayScore) ? m.awayScore : undefined,
       status: m.status === 'live' ? 'live' : m.status === 'finished' ? 'finished' : 'scheduled',
-      kickoff: time || undefined,
+      date: m.date || undefined,
+      kickoff: m.kickoff || undefined,
       statusText: m.status === 'live' ? 'LIVE' : m.status === 'finished' ? '完场' :
         m.status === 'postponed' ? '延期' : m.status === 'cancelled' ? '已取消' : '未开赛'
     }
