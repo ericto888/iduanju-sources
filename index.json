@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.5.0",
-      "description": "足球直播：以 worldcup26.ir API 作为赛事列表主源，提供赛程、实时比分、比赛状态、分钟和队徽；88看球只负责匹配直播线路及播放解析。",
+      "version": "0.5.1",
+      "description": "足球直播：API 赛事主源，优化赛程时间窗口和缓存，过滤无效联赛及不可播放线路；88看球仅匹配直播源。",
       "category": "live",
       "author": "Eric"
     }
