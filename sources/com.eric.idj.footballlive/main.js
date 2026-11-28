@@ -60,6 +60,45 @@ function targetListRows(html) {
   }
   return rows;
 }
+function classBlocks(html, className) {
+  const source = String(html || ''), out = [], open = /<([a-z][a-z0-9:-]*)\\b([^>]*)>/gi;
+  let m;
+  while ((m = open.exec(source)) !== null) {
+    const attr = /\\bclass\\s*=\\s*(['"])(.*?)\\1/i.exec(m[2]);
+    if (!attr || attr[2].split(/\\s+/).indexOf(className) < 0) continue;
+    const tag = m[1], token = new RegExp('</?' + tag + '[^>]*>', 'ig');
+    token.lastIndex = m.index;
+    let depth = 0, t, finish = -1;
+    while ((t = token.exec(source)) !== null) {
+      if (/^<\\//.test(t[0])) depth--;
+      else if (!/\\/>$/.test(t[0])) depth++;
+      if (depth === 0) { finish = token.lastIndex; break; }
+    }
+    if (finish > m.index) out.push(source.slice(m.index, finish));
+  }
+  return out;
+}
+function imageFromBlock(block) {
+  const m = /<img\\b[^>]*?\\bsrc\\s*=\\s*(['"])(.*?)\\1/i.exec(String(block || ''));
+  return m ? m[2].replace(/&amp;/g, '&').trim() : '';
+}
+function teamLogos(rowHtml) {
+  const named = classBlocks(rowHtml, 'team-name');
+  const home = classBlocks(rowHtml, 'home-team');
+  const away = classBlocks(rowHtml, 'away-team');
+  const blocks = named.length >= 2 ? named.slice(0, 2) : (home.length && away.length ? [home[0], away[0]] : []);
+  return blocks.map(imageFromBlock);
+}
+function scoreFromRow(rowHtml) {
+  const names = ['game-score', 'category-game-score', 'score'];
+  for (let i = 0; i < names.length; i++) {
+    const values = classTexts(rowHtml, names[i]);
+    if (!values.length) continue;
+    const m = /(?:^|\\s)(\\d{1,2})\\s*[-:：]\\s*(\\d{1,2})(?:\\s|$)/.exec(' ' + values[0] + ' ');
+    if (m) return { home: Number(m[1]), away: Number(m[2]) };
+  }
+  return null;
+}
 function parseMatches(html) {
   const rows = targetListRows(html), matches = [];
   let currentDate = '';
@@ -76,8 +115,12 @@ function parseMatches(html) {
     const idMatch = /\bdata-id\s*=\s*(['"])(\d+)\1/i.exec(row.html) ||
       /href\s*=\s*(['"])\/live\/(\d+)\/play\1/i.exec(row.html);
     const matchId = idMatch ? idMatch[2] : '';
-    const teams = classTexts(row.html, 'team-name').concat(classTexts(row.html, 'home-team')).concat(classTexts(row.html, 'away-team')).filter(function (v, n, a) { return v && a.indexOf(v) === n; });
-    if (!/^\d+$/.test(matchId) || teams.length < 2) continue;
+    const teamNames = classTexts(row.html, 'team-name');
+    const teams = teamNames.length >= 2 ? teamNames.slice(0, 2) :
+      classTexts(row.html, 'home-team').concat(classTexts(row.html, 'away-team'));
+    if (!/^\\d+$/.test(matchId) || teams.length < 2) continue;
+    const logos = teamLogos(row.html);
+    const score = scoreFromRow(row.html);
     const timeText = classTexts(row.html, 'category-game-time')[0] || '';
     const tm = /(\d{1,2}:\d{2})/.exec(timeText);
     const link = /<a\b[^>]*href\s*=\s*(['"])\/live\/\d+\/play\1[^>]*>([\s\S]*?)<\/a>/i.exec(row.html);
@@ -89,6 +132,8 @@ function parseMatches(html) {
     else if (/延期|推迟/.test(label)) status = 'postponed';
     else if (/直播|进行|半场|加时|点球/.test(label)) status = 'live';
     matches.push({ id: matchId, league: league, home: teams[0], away: teams[1],
+      homeLogo: logos[0] || '', awayLogo: logos[1] || '',
+      homeScore: score ? score.home : null, awayScore: score ? score.away : null,
       kickoff: tm ? tm[1] : '', date: currentDate, status: status });
   }
   const seen = Object.create(null);
@@ -168,7 +213,18 @@ function matchItem(m) {
   const status = m.status === 'live' ? '直播中' : m.status === 'finished' ? '已结束' :
     m.status === 'postponed' ? '延期' : m.status === 'cancelled' ? '已取消' : (time || '即将开始');
   return { id: m.id, title: m.home + ' vs ' + m.away, remarks: status,
-    desc: [m.league, time].filter(Boolean).join(' · ') };
+    desc: [m.league, time].filter(Boolean).join(' · '),
+    liveMatch: {
+      home: { name: m.home, logo: m.homeLogo || undefined },
+      away: { name: m.away, logo: m.awayLogo || undefined },
+      homeScore: Number.isInteger(m.homeScore) ? m.homeScore : undefined,
+      awayScore: Number.isInteger(m.awayScore) ? m.awayScore : undefined,
+      status: m.status === 'live' ? 'live' : m.status === 'finished' ? 'finished' : 'scheduled',
+      kickoff: time || undefined,
+      statusText: m.status === 'live' ? 'LIVE' : m.status === 'finished' ? '完场' :
+        m.status === 'postponed' ? '延期' : m.status === 'cancelled' ? '已取消' : '未开赛'
+    }
+  };
 }
 function decodeBase64Utf8(value) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
