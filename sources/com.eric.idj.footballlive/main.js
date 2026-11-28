@@ -182,22 +182,43 @@ function hostOf(url) {
   return m ? m[1].toLowerCase() : '';
 }
 function hlsFromLink(rawUrl) {
-  const url = clean(rawUrl);
+  let url = clean(rawUrl);
+  if (!url) return null;
+  // 88看球线路可能返回 //host/path 或 http 地址，统一为 HTTPS。
+  if (url.indexOf('//') === 0) url = 'https:' + url;
+  if (/^http:\/\//i.test(url)) url = url.replace(/^http:/i, 'https:');
   if (!/^https:\/\//i.test(url)) return null;
-  const sourceHost = hostOf(url);
-  if (/\.m3u8(?:[?#]|$)/i.test(url) && /(?:^|\.)ooo0ooo\.top$/.test(sourceHost)) {
-    return { url: url, referer: ORIGIN + '/' };
+
+  function acceptedMedia(media, referer) {
+    const value = clean(media).split('#')[0];
+    if (!/^https:\/\//i.test(value) || !/\.m3u8(?:[?#]|$)/i.test(value)) return null;
+    const h = hostOf(value);
+    if (!/(?:^|\.)ooo0ooo\.top$/.test(h)) return null;
+    return { url: value, referer: referer || ORIGIN + '/' };
   }
-  if (sourceHost !== '88player.top' && !sourceHost.endsWith('.88player.top')) return null;
-  const page = /^https:\/\/[^/]+(\/[^?#]*)(?:\?([^#]*))?/i.exec(url);
-  if (!page || !/\/m3u8\.html$/i.test(page[1])) return null;
-  const match = /(?:^|&)url=([^&]*)/i.exec(page[2] || '');
-  if (!match) return null;
-  let media;
-  try { media = decodeURIComponent(match[1]); } catch (_) { return null; }
-  if (!/^https:\/\//i.test(media) || !/\.m3u8(?:[?#]|$)/i.test(media)) return null;
-  if (!/(?:^|\.)ooo0ooo\.top$/.test(hostOf(media))) return null;
-  return { url: media, referer: url };
+
+  const direct = acceptedMedia(url, ORIGIN + '/');
+  if (direct) return direct;
+
+  const host = hostOf(url);
+  // 仅解析 88 看球公开播放器页，不执行页面脚本。
+  if (host !== '88player.top' && !host.endsWith('.88player.top')) return null;
+  const query = /\?([^#]*)/.exec(url);
+  const params = query ? query[1].split('&') : [];
+  for (let i = 0; i < params.length; i++) {
+    const eq = params[i].indexOf('=');
+    if (eq < 0) continue;
+    const key = params[i].slice(0, eq).toLowerCase();
+    let value = params[i].slice(eq + 1);
+    if (key !== 'url' && key !== 'embed') continue;
+    try { value = decodeURIComponent(value.replace(/\+/g, '%20')); } catch (_) {}
+    if (key === 'embed') {
+      try { value = decodeBase64Utf8(value); } catch (_) { continue; }
+    }
+    const resolved = acceptedMedia(value, url);
+    if (resolved) return resolved;
+  }
+  return null;
 }
 function validMatchId(id) {
   const value = clean(id);
@@ -265,7 +286,12 @@ export default {
     const index = Number(indexText), links = await sourceLinks(matchId);
     if (index >= links.length) fail('E_NOT_FOUND', '该线路已失效，请返回详情刷新线路');
     const link = links[index], resolved = hlsFromLink(link.url);
-    if (!resolved) fail('E_UNSUPPORTED', '该线路不是当前已接入的公开 HLS 格式：' + clean(link.name));
+    if (!resolved) {
+      const raw = clean(link.url);
+      const host = hostOf(raw) || (raw.indexOf('//') === 0 ? hostOf('https:' + raw) : '');
+      const shape = /embed=/i.test(raw) ? 'embed参数' : /[?&]url=/i.test(raw) ? 'url参数' : /m3u8/i.test(raw) ? 'm3u8地址' : '其他地址';
+      fail('E_UNSUPPORTED', '线路暂不支持：' + clean(link.name) + '（' + (host || '未知域名') + '，' + shape + '）');
+    }
     return { streams: [{ name: clean(link.name) || '足球直播', url: resolved.url,
       format: 'hls', headers: { Referer: resolved.referer, 'User-Agent': UA } }] };
   }
