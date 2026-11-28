@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.4.1",
-      "description": "88看球赛事卡片：联赛、主客队队徽、真实比分与状态；提供赛事信息刷新接口，保留原有线路播放。",
+      "version": "0.4.2",
+      "description": "足球直播：首页实时刷新比分、比赛状态与可识别的比赛分钟；支持赛事详情和直播线路。",
       "category": "live",
       "author": "Eric"
     }
