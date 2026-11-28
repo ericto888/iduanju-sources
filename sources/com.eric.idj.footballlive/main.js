@@ -39,7 +39,7 @@ async function request(path) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw host.error('E_PARSE', '足球赛事服务返回的数据格式不正确');
   }
-  if (body.error) throw host.error('E_UPSTREAM', clean(body.error).slice(0, 160));
+  if (body.error) throw host.error('E_PARSE', clean(body.error).slice(0, 160));
   return body;
 }
 function matchItem(m) {
@@ -67,10 +67,6 @@ function matchList(data) {
   const rows = Array.isArray(data.matches) ? data.matches :
     Array.isArray(data.items) ? data.items : [];
   return rows.map(matchItem).filter(Boolean);
-}
-function leagueName(id, fallback) {
-  const found = LEAGUES.find(x => x.id === id);
-  return found ? found.name : clean(fallback || id);
 }
 function matchDescription(m) {
   return [
