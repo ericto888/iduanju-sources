@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.3.0",
+  "version": "0.4.2",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "88看球赛事与联赛分类；支持 sportsteam mgxl、pao、wen 播放页 XXTEA 解密、HTTP 配置页读取及已验证 HLS CDN。",
+  "description": "88看球赛事与直播线路；接入 worldcup26.ir 免费实时比分 API，按联赛、日期及主客队匹配比赛，展示比分、比赛状态和比赛分钟；详情页同步赛事信息，保留原有 88 看球播放线路。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
@@ -19,7 +19,8 @@
       "play.sportsteam356.com",
       "play.sportsteam368.com",
       "m.sportsteam53.com",
-      "m.jw1104.com"
+      "m.jw1104.com",
+      "worldcup26.ir"
     ],
     "media": [
       "*.ooo0ooo.top",
