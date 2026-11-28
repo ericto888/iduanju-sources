@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "足球赛事列表以 worldcup26.ir API 为主数据源，展示联赛赛程、比分、状态、比赛分钟和球队队徽；88看球仅用于匹配直播线路与播放解析。",
+  "description": "足球赛事列表以 worldcup26.ir API 为主数据源，优化赛程时间窗口与缓存，过滤无效联赛及不可播放线路；88看球仅负责匹配直播线路。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
