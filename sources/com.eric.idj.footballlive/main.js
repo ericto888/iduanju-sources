@@ -1471,20 +1471,20 @@ const SOURCE_LINK_CACHE_MS = 60000;
 const sourceLinksCache = Object.create(null);
 const sourceLinksInflight = Object.create(null);
 function parsePlayPageLinks(html) {
-  const source = String(html || '').replace(/\\\\\//g, '/').replace(/\\u0026/gi, '&');
+  const source = String(html || '').replace(/\\\//g, '/').replace(/\\u0026/gi, '&');
   const found = [];
   function add(raw, name) {
     let url = decodeHTML(String(raw || '')).trim();
-    url = url.replace(/^['"\s]+|['"\s]+$/g, '').replace(/\\\\\//g, '/');
+    url = url.replace(/^['"\s]+|['"\s]+$/g, '').replace(/\\\//g, '/');
     if (!url || !isPotentiallyPlayableLink(url)) return;
     found.push({ name: clean(name), url: url });
   }
   // 优先读取页面元素上明确标注的播放地址及线路名称。
-  const tags = /<([a-z][a-z0-9:-]*)\\b([^>]*)>/gi;
+  const tags = /<([a-z][a-z0-9:-]*)\b([^>]*)>/gi;
   let tag;
   while ((tag = tags.exec(source)) !== null) {
     const attrs = tag[2], values = Object.create(null);
-    const attrRe = /\\b([a-z0-9_:-]+)\\s*=\\s*(['"])([\\s\\S]*?)\\2/gi;
+    const attrRe = /\b([a-z0-9_:-]+)\s*=\s*(['"])([\s\S]*?)\2/gi;
     let attr;
     while ((attr = attrRe.exec(attrs)) !== null) values[attr[1].toLowerCase()] = attr[3];
     const name = values['data-name'] || values['data-title'] || values.title ||
@@ -1493,8 +1493,8 @@ function parsePlayPageLinks(html) {
       if (values[key]) add(values[key], name);
     });
   }
-  // 部分版本把线路 URL 放在内联配置中，而不是 DOM 属性；只提取明确受支持的播放入口。
-  const urlRe = /https?:\\?\\?\\?\/\\?\\?[^"'<>\\s]+/gi;
+  // 部分版本把线路 URL 放在内联配置中；只提取明确受支持的播放入口。
+  const urlRe = /https?:\/\/[^"'<>\s]+/gi;
   let match;
   while ((match = urlRe.exec(source)) !== null) add(match[0], '');
   const deduped = [], seen = Object.create(null);
