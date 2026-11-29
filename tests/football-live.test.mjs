@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, explicit88SourceId, jrsChannelLines },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, explicit88SourceId, jrsChannelLines },"
 );
 
 function loadPlugin() {
@@ -276,4 +276,40 @@ test("uses a narrowly validated direct 88 mapping for the confirmed J1 fixture",
   assert.equal(api.explicit88SourceId({ ...match, date: "2026-11-30" }), "");
   assert.equal(api.explicit88SourceId({ ...match, away: "Kawasaki Frontale" }), "");
   assert.equal(api.explicit88SourceId({ ...match, apiLeague: "eng.1" }), "");
+});
+
+test("maps senior men's national teams between ESPN English names and 88 Chinese names", () => {
+  const api = loadPlugin();
+  const pairs = [
+    ["Argentina", "阿根廷"], ["Brazil", "巴西"], ["England", "英格兰"],
+    ["France", "法国"], ["Germany", "德国"], ["Spain", "西班牙"],
+    ["Portugal", "葡萄牙"], ["Netherlands", "荷兰"], ["Japan", "日本"],
+    ["Korea Republic", "韩国"], ["South Korea", "韩国"], ["China PR", "中国"],
+    ["United States", "美国"], ["USA", "美国"], ["Côte d'Ivoire", "科特迪瓦"],
+    ["DR Congo", "刚果民主共和国"], ["Türkiye", "土耳其"],
+    ["Bosnia and Herzegovina", "波黑"], ["Czechia", "捷克"], ["Cape Verde", "佛得角"]
+  ];
+  for (const [espn, source] of pairs) {
+    assert.equal(api.sameTeamName(espn, source), true, espn + " should map to " + source);
+  }
+  assert.equal(api.teamChineseName("Argentina"), "阿根廷");
+  assert.equal(api.sameTeamName("Argentina Women", "阿根廷"), false);
+  assert.equal(api.sameTeamName("Argentina U20", "阿根廷"), false);
+});
+
+test("maps common 2026 Chinese Super League club names without conflating national teams", () => {
+  const api = loadPlugin();
+  const pairs = [
+    ["Shanghai Port", "上海海港"], ["Shanghai Shenhua", "上海申花"],
+    ["Shandong Taishan", "山东泰山"], ["Chengdu Rongcheng", "成都蓉城"],
+    ["Beijing Guoan", "北京国安"], ["Tianjin Jinmen Tiger", "天津津门虎"],
+    ["Zhejiang FC", "浙江队"], ["Henan FC", "河南队"],
+    ["Qingdao Hainiu", "青岛海牛"], ["Qingdao West Coast", "青岛西海岸"],
+    ["Yunnan Yukun", "云南玉昆"], ["Dalian Yingbo", "大连英博"],
+    ["Chongqing Tonglianglong", "重庆铜梁龙"]
+  ];
+  for (const [espn, source] of pairs) {
+    assert.equal(api.sameTeamName(espn, source), true, espn + " should map to " + source);
+  }
+  assert.equal(api.sameTeamName("Shanghai Port", "中国"), false);
 });
