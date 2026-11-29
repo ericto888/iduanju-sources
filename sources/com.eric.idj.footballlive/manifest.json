@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.5",
+  "version": "0.7.6",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "修复88player多种包装URL解析，保留全部线路并将真实线路名称传入播放器。",
+  "description": "完善 ESPN 与 88 球队别名匹配、比赛消歧和稳定线路身份，避免线路顺序变化导致播放错位。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
