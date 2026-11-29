@@ -1487,9 +1487,8 @@ function apiEventStatus(event) {
   const competition = event && event.competitions && event.competitions[0] || {};
   // ESPN summary 的 header 有时把状态放在 competition.status，而不是 event.status。
   const rootStatus = event && event.status || {};
-  const status = rootStatus.type || rootStatus.state
-    ? rootStatus
-    : (competition.status || rootStatus);
+  const rootState = clean(rootStatus.type && rootStatus.type.state || rootStatus.state);
+  const status = rootState ? rootStatus : (competition.status || rootStatus);
   const type = status.type || {};
   const state = clean(type.state || status.state).toLowerCase();
   const detail = clean(type.detail || type.shortDetail || type.description || status.displayClock);
@@ -1738,8 +1737,9 @@ function mergeApiMatchSnapshot(target, fresh) {
   // 详情 summary 偶尔缺少状态字段，解析结果会退回 upcoming；不能把已开赛/完场状态倒退。
   const oldStatus = clean(target.status).toLowerCase();
   const newStatus = clean(fresh.status).toLowerCase();
-  const preserveStatus = (oldStatus === 'live' || oldStatus === 'finished') &&
-    (!newStatus || newStatus === 'upcoming');
+  const preserveStatus = oldStatus === 'finished'
+    ? newStatus !== 'finished'
+    : oldStatus === 'live' && (!newStatus || newStatus === 'upcoming');
   Object.keys(fresh).forEach(function (key) {
     if (key === 'sourceMatchId' && sourceMatchId) return;
     if (key === 'date' || key === 'kickoff') return;
