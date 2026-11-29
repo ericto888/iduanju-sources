@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.14",
+  "version": "0.7.15",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "支持 jrs 赛程直连（steamId → sportsteam 直播线路），新增 njscwh/hztx2020 CDN；保留 88 看球匹配作为回退。",
+  "description": "扩充五大联赛/中超俱乐部与全球成年男子国家队 ESPN—88 球队名称映射；女足及青年队保持独立匹配。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
