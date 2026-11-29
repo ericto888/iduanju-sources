@@ -106,7 +106,11 @@ function targetListRows(html) {
   let m;
   while ((m = re.exec(source)) !== null) {
     const cls = /\bclass\s*=\s*(['"])(.*?)\1/i.exec(m[2]);
-    if (!cls || cls[2].split(/\s+/).indexOf('group-game-item') < 0) continue;
+    if (!cls) continue;
+    const classes = cls[2].split(/\s+/);
+    // Keep date-group headers in document order. Previously only game rows were
+    // returned, so parseMatches could never read live-list-group-time dates.
+    if (classes.indexOf('group-game-item') < 0 && classes.indexOf('live-list-group-time') < 0) continue;
     const tag = m[1], token = new RegExp('</?' + tag + '[^>]*>', 'ig');
     token.lastIndex = m.index;
     let depth = 0, t, finish = -1;
@@ -115,7 +119,7 @@ function targetListRows(html) {
       else if (!/\/>$/.test(t[0])) depth++;
       if (depth === 0) { finish = token.lastIndex; break; }
     }
-    if (finish > m.index) rows.push({ classes: cls[2].split(/\s+/), html: source.slice(m.index, finish), start: m.index, end: finish });
+    if (finish > m.index) rows.push({ classes: classes, html: source.slice(m.index, finish), start: m.index, end: finish });
   }
   return rows;
 }
@@ -871,6 +875,7 @@ const TEAM_CHINESE_NAMES = {
   prestonnorthend:'普雷斯顿',oxfordunited:'牛津联',lutontown:'卢顿',
   coventrycity:'考文垂',hullcity:'赫尔城',
   intermiami:'迈阿密国际',losangelesfc:'洛杉矶FC',losangelesgalaxy:'洛杉矶银河',
+  stlouiscity:'圣路易斯城',
   seattlesounders:'西雅图海湾人',atlantaunited:'亚特兰大联',
   newyorkcityfc:'纽约城',newyorkredbulls:'纽约红牛'
 };
@@ -886,6 +891,8 @@ const TEAM_MATCH_ALIASES = {
   'spurs':'tottenhamhotspur','赫尔':'hullcity','赫尔城':'hullcity','hull':'hullcity',
   '诺丁汉森林':'nottinghamforest','nottmforest':'nottinghamforest',
   '巴黎':'parissaintgermain','国米':'inter','国际米兰':'inter','intermilan':'inter',
+  'lafc':'losangelesfc','losangelesfootballclub':'losangelesfc',
+  'stlcity':'stlouiscity','saintlouiscity':'stlouiscity','圣路易斯城':'stlouiscity',
   'ac米兰':'milan','acmilan':'milan','皇马':'realmadrid','巴萨':'barcelona',
   '马竞':'atleticomadrid','atleticodemadrid':'atleticomadrid','毕尔巴鄂':'athleticclub','狼队':'wolves',
   'wolverhamptonwanderers':'wolves','拜仁':'bayernmunich','多特':'borussiadortmund',
