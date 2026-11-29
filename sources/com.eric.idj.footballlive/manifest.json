@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.15",
+  "version": "0.7.16",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "扩充五大联赛/中超俱乐部与全球成年男子国家队 ESPN—88 球队名称映射；女足及青年队保持独立匹配。",
+  "description": "新增 jgdhds 播放域（mgxl/wlive/wen/pao）与 jrs steamId 直连线路；保留 88 看球作为回退。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
@@ -20,6 +20,7 @@
       "play.sportsteam368.com",
       "m.sportsteam53.com",
       "m.jw1104.com",
+      "play.jgdhds.com",
       "worldcup26.ir"
     ],
     "media": [

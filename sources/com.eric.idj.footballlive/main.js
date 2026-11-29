@@ -612,7 +612,7 @@ function playerPageInfo(rawUrl) {
   const m = /^https?:\/\/([^/?#]+)(\/play\/(?:steam([A-Za-z0-9_-]+)\.html|(wen|pao|mgxl|wlive)\/?))(?:\?([^#]*))?/i.exec(raw);
   if (!m) return null;
   const host = m[1].toLowerCase();
-  const allowed = ['play.sportsteam356.com','play.sportsteam368.com','m.sportsteam53.com','m.jw1104.com'];
+  const allowed = ['play.sportsteam356.com','play.sportsteam368.com','m.sportsteam53.com','m.jw1104.com','play.jgdhds.com'];
   if (allowed.indexOf(host) < 0) return null;
   if (m[3]) return { host: host, path: m[2], type: 'steam', id: m[3] };
   const query = m[5] || '', params = query.split('&');
@@ -645,10 +645,9 @@ async function resolveSportsTeam(rawUrl) {
     } catch (e) {
       lastStatus = clean(e && e.message ? e.message : e).slice(0, 100);
     }
-    // sportsteam368 的播放器页面在设备侧 HTTPS 握手失败，但 HTTP 页面可公开访问。
-    // HTTP 仅用于读取播放器配置；解出的媒体地址仍必须是 HTTPS 且命中 CDN 白名单。
-    if (!html && (h === 'play.sportsteam368.com' || h === 'm.sportsteam53.com' ||
-        h === 'm.jw1104.com' || h === 'play.sportsteam356.com')) {
+    // 部分播放器域（sportsteam368 / m.sportsteam53 / jgdhds 等）的设备侧 HTTPS 握手失败，
+    // 但 HTTP 页面可公开访问。HTTP 仅用于读取播放器配置；解出的媒体地址仍必须是 HTTPS 且命中 CDN 白名单。
+    if (!html) {
       pageOrigin = 'http://' + h;
       try { html = await requestText(pageOrigin + info.path, pageOrigin + '/'); }
       catch (e) { lastStatus = clean(e && e.message ? e.message : e).slice(0, 100); }
@@ -660,10 +659,10 @@ async function resolveSportsTeam(rawUrl) {
       let cm;
       while ((cm = re.exec(html)) !== null) {
         const path = cm[2].replace(/&amp;/g, '&');
-        const typeMatch = /^\/play\/(wen|pao|mgxl)\/?\?id=([A-Za-z0-9_-]{1,128})/i.exec(path);
+        const typeMatch = /^\/play\/(wen|pao|mgxl|wlive)\/?\?id=([A-Za-z0-9_-]{1,128})/i.exec(path);
         if (typeMatch) channels.push({ type: typeMatch[1].toLowerCase(), id: typeMatch[2], path: path, name: clean(cm[3]) });
       }
-      const order = { wen: 0, pao: 1, mgxl: 2 };
+      const order = { wen: 0, pao: 1, mgxl: 2, wlive: 3 };
       channels.sort(function (a, b) { return order[a.type] - order[b.type]; });
       host.log('足球直播赛事线路页：' + JSON.stringify({ host: h, steamId: info.id, pageLength: html.length, channels: channels.length, types: channels.map(function (c) { return c.type; }) }));
       for (let ci = 0; ci < channels.length; ci++) {

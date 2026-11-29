@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, explicit88SourceId, jrsChannelLines },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, explicit88SourceId, jrsChannelLines, playerPageInfo },"
 );
 
 function loadPlugin() {
@@ -87,6 +87,14 @@ test("parses jrs sportsteam channel lines and whitelists their CDNs", () => {
   assert.equal(api.isAllowedMediaHost("bf.njscwh.com"), true);
   assert.equal(api.isAllowedMediaHost("live2.hztx2020.com"), true);
   assert.equal(api.isAllowedMediaHost("evil.njscwh.com.example"), false);
+});
+
+test("recognizes jgdhds player pages used by jrs streams", () => {
+  const api = loadPlugin();
+  assert.equal(api.playerPageInfo("http://play.jgdhds.com/play/mgxl/?id=00584169&id2=").type, "mgxl");
+  assert.equal(api.playerPageInfo("http://play.jgdhds.com/play/wlive/?id=9b5363c89e2f7984c76cbbbfaf389772&id2=").type, "wlive");
+  assert.equal(api.playerPageInfo("http://play.jgdhds.com/play/wen/?id=0b9d728a30710044160b334c284c4f3e&id2=").type, "wen");
+  assert.equal(api.playerPageInfo("http://evil.example/play/mgxl/?id=1&id2="), null);
 });
 
 test("recognizes 88player wrappers with varying paths and nested encoded HLS URLs", () => {

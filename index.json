@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.7.15",
-      "description": "扩充五大联赛/中超俱乐部与全球成年男子国家队 ESPN—88 球队名称映射；女足及青年队保持独立匹配。",
+      "version": "0.7.16",
+      "description": "足球赛事中心：jrs steamId 直播线路直连 + 88 看球回退；新增 jgdhds 播放域与 njscwh/hztx2020 CDN。",
       "category": "live",
       "author": "Eric"
     }
