@@ -1470,21 +1470,91 @@ function isPotentiallyPlayableLink(rawUrl) {
 const SOURCE_LINK_CACHE_MS = 60000;
 const sourceLinksCache = Object.create(null);
 const sourceLinksInflight = Object.create(null);
+function parsePlayPageLinks(html) {
+  const source = String(html || '').replace(/\\\\\//g, '/').replace(/\\u0026/gi, '&');
+  const found = [];
+  function add(raw, name) {
+    let url = decodeHTML(String(raw || '')).trim();
+    url = url.replace(/^['"\s]+|['"\s]+$/g, '').replace(/\\\\\//g, '/');
+    if (!url || !isPotentiallyPlayableLink(url)) return;
+    found.push({ name: clean(name), url: url });
+  }
+  // 优先读取页面元素上明确标注的播放地址及线路名称。
+  const tags = /<([a-z][a-z0-9:-]*)\\b([^>]*)>/gi;
+  let tag;
+  while ((tag = tags.exec(source)) !== null) {
+    const attrs = tag[2], values = Object.create(null);
+    const attrRe = /\\b([a-z0-9_:-]+)\\s*=\\s*(['"])([\\s\\S]*?)\\2/gi;
+    let attr;
+    while ((attr = attrRe.exec(attrs)) !== null) values[attr[1].toLowerCase()] = attr[3];
+    const name = values['data-name'] || values['data-title'] || values.title ||
+      values['aria-label'] || '';
+    ['href','src','data-url','data-src','data-href','data-play','url','playurl'].forEach(function (key) {
+      if (values[key]) add(values[key], name);
+    });
+  }
+  // 部分版本把线路 URL 放在内联配置中，而不是 DOM 属性；只提取明确受支持的播放入口。
+  const urlRe = /https?:\\?\\?\\?\/\\?\\?[^"'<>\\s]+/gi;
+  let match;
+  while ((match = urlRe.exec(source)) !== null) add(match[0], '');
+  const deduped = [], seen = Object.create(null);
+  found.forEach(function (item) {
+    const key = item.url.replace(/&amp;/gi, '&').trim();
+    if (seen[key]) return;
+    seen[key] = true;
+    item.name = item.name || ('网页线路 ' + (deduped.length + 1));
+    deduped.push(item);
+  });
+  return deduped;
+}
 async function sourceLinks(matchId) {
   const id = validMatchId(matchId), now = Date.now();
   const cached = sourceLinksCache[id];
   if (cached && now - cached.at < SOURCE_LINK_CACHE_MS) return cached.items;
   if (sourceLinksInflight[id]) return sourceLinksInflight[id];
   const task = (async function () {
-    const raw = await requestText(ORIGIN + '/live/' + id + '/source', ORIGIN + '/live/' + id + '/play');
-    const items = parseSourceList(raw);
-    sourceLinksCache[id] = { at: Date.now(), items: items };
+    const playUrl = ORIGIN + '/live/' + id + '/play';
+    // 两个公开入口独立请求：任一接口异常都不能阻断另一入口返回的线路。
+    const results = await Promise.all([
+      requestText(ORIGIN + '/live/' + id + '/source', playUrl).then(function (raw) {
+        try { return { kind: 'source-api', items: parseSourceList(raw) }; }
+        catch (e) { return { kind: 'source-api', items: [], error: clean(e && e.message ? e.message : e) }; }
+      }).catch(function (e) {
+        return { kind: 'source-api', items: [], error: clean(e && e.message ? e.message : e) };
+      }),
+      requestText(playUrl, ORIGIN + '/').then(function (html) {
+        return { kind: 'play-page', items: parsePlayPageLinks(html) };
+      }).catch(function (e) {
+        return { kind: 'play-page', items: [], error: clean(e && e.message ? e.message : e) };
+      })
+    ]);
+    const merged = [], seen = Object.create(null);
+    results.forEach(function (result) {
+      result.items.forEach(function (item) {
+        const url = clean(item && item.url);
+        if (!url) return;
+        const key = url.replace(/&amp;/gi, '&').trim();
+        if (seen[key]) return;
+        seen[key] = true;
+        merged.push({ name: clean(item.name) || ('线路 ' + (merged.length + 1)), url: url });
+      });
+    });
+    host.log('足球直播双通道线路发现：' + JSON.stringify({
+      matchId: id,
+      sourceApiCount: results[0].items.length,
+      playPageCount: results[1].items.length,
+      mergedCount: merged.length,
+      sourceApiError: results[0].error || '',
+      playPageError: results[1].error || ''
+    }));
+    if (!merged.length) fail('E_NOT_FOUND', '这场比赛暂时没有发现可识别的公开直播线路');
+    sourceLinksCache[id] = { at: Date.now(), items: merged };
     const keys = Object.keys(sourceLinksCache);
     if (keys.length > 80) {
       keys.sort(function (a, b) { return sourceLinksCache[a].at - sourceLinksCache[b].at; });
       for (let i = 0; i < keys.length - 80; i++) delete sourceLinksCache[keys[i]];
     }
-    return items;
+    return merged;
   })();
   sourceLinksInflight[id] = task;
   try { return await task; }
@@ -1613,8 +1683,8 @@ export default {
     const lines = [];
     if (sourceMatchId) {
       try {
-        // 赛事详情只需要线路清单；球队、比分和联赛已由比分 API 提供，
-        // 不再额外请求 88 看球 /play 页面解析重复赛事标题。
+        // 同时采集 /source JSON 与 /play 公开页面中的线路入口；
+        // 两路独立失败隔离，合并去重后再按播放器支持情况筛选。
         const sourceList = await sourceLinks(sourceMatchId);
         const supported = [];
         sourceList.forEach(function (link, originalIndex) {
