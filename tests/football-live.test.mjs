@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, isAllowedMediaHost },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia },"
 );
 
 function loadPlugin() {
@@ -66,4 +66,25 @@ test("allows only the two observed HTTPS HLS hosts decoded from 88 sources", () 
   assert.equal(api.isAllowedMediaHost("pul-tenm.gkykp.com"), true);
   assert.equal(api.isAllowedMediaHost("evil.play.aarray.cn"), false);
   assert.equal(api.isAllowedMediaHost("unrelated.example"), false);
+});
+
+test("recognizes 88player wrappers with varying paths and nested encoded HLS URLs", () => {
+  const api = loadPlugin();
+  const media = "https://hello.ooo0ooo.top/live/4672508.m3u8";
+  const wrapped = "https://play.88player.top/watch?url=" + encodeURIComponent(encodeURIComponent(media)) + "&token=abc&device=ios&platform=web";
+  assert.equal(api.extract88PlayerMedia(wrapped), media);
+  assert.equal(api.isPotentiallyPlayableLink(wrapped), true);
+});
+
+test("does not mark unknown 88player media hosts as playable", () => {
+  const api = loadPlugin();
+  const wrapped = "https://play.88player.top/watch?url=" +
+    encodeURIComponent("https://untrusted.example/live/test.m3u8");
+  assert.equal(api.isPotentiallyPlayableLink(wrapped), false);
+});
+
+test("episode channel names are populated from the source line title", () => {
+  const source = readFileSync(pluginPath, "utf8");
+  assert.match(source, /episodes:\s*\[\{\s*id:\s*sourceMatchId\s*\+\s*'::'\s*\+\s*originalIndex,\s*name:\s*lineName\s*\}\]/);
+  assert.doesNotMatch(source, /episodes:\s*\[\{[^}]*name:\s*''/);
 });
