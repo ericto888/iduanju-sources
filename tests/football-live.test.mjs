@@ -357,12 +357,13 @@ test("orders home fixtures as live, upcoming, postponed, then finished", () => {
     { id: "upcoming-late", status: "upcoming", date: "2026-11-30", kickoff: "20:00" },
     { id: "cancelled", status: "cancelled", date: "2026-11-29", kickoff: "11:00" },
     { id: "live-late", status: "live", date: "2026-11-29", kickoff: "19:00" },
-    { id: "upcoming-early", status: "upcoming", date: "2026-11-29", kickoff: "18:00" },
+    { id: "upcoming-early", status: "upcoming", date: "2026-11-29", kickoff: "17:00" },
+    { id: "upcoming-middle", status: "scheduled", date: "2026-11-29", kickoff: "18:00" },
     { id: "live-early", status: "live", date: "2026-11-29", kickoff: "15:00" }
   ];
   assert.deepEqual(
     api.sortMatchesByStatus(input).map(match => match.id),
-    ["live-early", "live-late", "upcoming-early", "upcoming-late", "cancelled", "finished"]
+    ["live-early", "live-late", "upcoming-early", "upcoming-middle", "upcoming-late", "cancelled", "finished"]
   );
   assert.deepEqual(input.map(match => match.id), [
     "finished", "upcoming-late", "cancelled", "live-late", "upcoming-early", "live-early"
