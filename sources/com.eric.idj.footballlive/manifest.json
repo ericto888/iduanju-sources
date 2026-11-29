@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.23",
+  "version": "0.7.24",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "修复「RB莱比锡」等 jrs 拉丁前缀中文队名匹配（RB Leipzig / SC Freiburg 等）；直接复用 0.7.22 的 ESPN↔jrs 匹配。",
+  "description": "优化足球赛事匹配：ESPN 与 JRS、88 均支持任一球队跨主客队命中，双队匹配优先，并结合联赛、日期和开赛时间消歧。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
