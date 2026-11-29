@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, isAllowedMediaHost },"
 );
 
 function loadPlugin() {
@@ -58,4 +58,12 @@ test("selects the correct same-team source fixture using the recovered date", ()
   const selected = api.find88SourceMatch(match, sources, diagnostics);
   assert.equal(selected && selected.id, "222");
   assert.equal(diagnostics.reason, "matched");
+});
+
+test("allows only the two observed HTTPS HLS hosts decoded from 88 sources", () => {
+  const api = loadPlugin();
+  assert.equal(api.isAllowedMediaHost("play.aarray.cn"), true);
+  assert.equal(api.isAllowedMediaHost("pul-tenm.gkykp.com"), true);
+  assert.equal(api.isAllowedMediaHost("evil.play.aarray.cn"), false);
+  assert.equal(api.isAllowedMediaHost("unrelated.example"), false);
 });
