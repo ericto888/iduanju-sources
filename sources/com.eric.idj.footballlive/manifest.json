@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.24",
+  "version": "0.7.25",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "优化足球赛事匹配：ESPN 与 JRS、88 均支持任一球队跨主客队命中，双队匹配优先，并结合联赛、日期和开赛时间消歧。",
+  "description": "修复详情快照缺失日期/开赛时间时清空赛程缓存的问题，并防止状态信息缺失导致比赛状态倒退。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
