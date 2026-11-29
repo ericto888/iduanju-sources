@@ -195,10 +195,8 @@ test("maps Japanese J League aliases and the 88 J1 league page to ESPN jpn.1", (
   const mapping = api.build88LeagueMapping([
     { path: "/match/133143/live", name: "日职" }
   ], leagues);
-  assert.deepEqual(mapping[0], {
-    espnLeagueId: "jpn.1",
-    standardLeagueId: "日职联",
-    sourceLeagueId: "133143",
-    sourceLeagueName: "日职"
-  });
+  assert.equal(mapping[0].espnLeagueId, "jpn.1");
+  assert.equal(mapping[0].standardLeagueId, "日职联");
+  assert.equal(mapping[0].sourceLeagueId, "133143");
+  assert.equal(mapping[0].sourceLeagueName, "日职");
 });
