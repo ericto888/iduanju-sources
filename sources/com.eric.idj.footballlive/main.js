@@ -7,7 +7,7 @@ const LEAGUES = [
   { id: '西甲', name: '西甲' }, { id: '意甲', name: '意甲' },
   { id: '德甲', name: '德甲' }, { id: '法甲', name: '法甲' },
   { id: '欧冠', name: '欧冠' }, { id: '欧联', name: '欧联' },
-  { id: '中超', name: '中超' }, { id: '亚冠', name: '亚冠' },
+  { id: '中超', name: '中超' }, { id: '日职联', name: '日职联' }, { id: '亚冠', name: '亚冠' },
   { id: '足总杯', name: '足总杯' }, { id: '美职联', name: '美职联' }
 ];
 const NON_FOOTBALL = /篮球|男篮|女篮|NBA|CBA|WNBA|NBL|排球|羽毛球|乒乓球|网球|棒球|冰球|橄榄球|手球|拳击|搏击|斯诺克|台球|高尔夫|赛车|电竞/i;
@@ -20,6 +20,9 @@ const LEAGUE_CHINESE_NAMES = {
   'ned.1':'荷甲','por.1':'葡超','sco.1':'苏超','bel.1':'比甲',
   'aut.1':'奥甲','tur.1':'土超','ksa.1':'沙特联','usa.1':'美职联',
   'chn.1':'中超','jpn.1':'日职联','kor.1':'韩K联',
+  'j1 league':'日职联','j.league':'日职联','j league':'日职联',
+  'japan j league':'日职联','japanese j league':'日职联',
+  'japan j1 league':'日职联','j1 league japan':'日职联',
   'uefa.champions':'欧冠','uefa.europa':'欧联','uefa.europa.conf':'欧协联',
   'uefa.nations':'欧国联','fifa.world':'世界杯',
   'english premier league':'英超','premier league':'英超',
@@ -65,7 +68,10 @@ function leagueForMatch(value, leagues) {
     '法国甲级联赛':'法甲','荷兰甲级联赛':'荷甲','葡萄牙超级联赛':'葡超',
     '比利时甲级联赛':'比甲','苏格兰超级联赛':'苏超','沙特职业联赛':'沙特联',
     '美国职业足球大联盟':'美职联','欧洲冠军联赛':'欧冠','欧洲联赛':'欧联',
-    '欧洲协会联赛':'欧协联'
+    '欧洲协会联赛':'欧协联',
+    '日职联':'日职联','日职':'日职联','日本职业足球甲级联赛':'日职联',
+    '日本J联赛':'日职联','J联赛':'日职联','J1联赛':'日职联',
+    '日本J1联赛':'日职联','日本职业联赛':'日职联'
   };
   const aliasKey = key(aliases[raw] || aliases[canonical] || canonical);
   const byAlias = leagues.find(function (league) {
@@ -343,7 +349,8 @@ function leaguePathFromHtml(html, leagueId) {
     '中超': ['中超','中国足球超级联赛'],
     '亚冠': ['亚冠','亚冠精英','亚冠联赛'],
     '足总杯': ['足总杯','英格兰足总杯'],
-    '美职联': ['美职联','美职业','美国职业足球大联盟']
+    '美职联': ['美职联','美职业','美国职业足球大联盟'],
+    '日职联': ['日职联','日职','日本职业足球甲级联赛','日本J联赛','J联赛','J1联赛','J1 League','Japanese J League']
   };
   const names = aliases[leagueId] || [leagueId];
   const re = /<a\b([^>]*?)href\s*=\s*(['"])(\/match\/\d+\/live(?:\?[^'"]*)?)\2([^>]*)>([\s\S]*?)<\/a>/gi;
