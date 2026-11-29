@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.7.16",
-      "description": "足球赛事中心：jrs steamId 直播线路直连 + 88 看球回退；新增 jgdhds 播放域与 njscwh/hztx2020 CDN。",
+      "version": "0.7.17",
+      "description": "足球赛事中心：详情页打开时强制刷新比分与比赛状态，保持首页和详情数据同步。",
       "category": "live",
       "author": "Eric"
     }
