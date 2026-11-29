@@ -202,6 +202,32 @@ test("maps Japanese J League aliases and the 88 J1 league page to ESPN jpn.1", (
 });
 
 
+test("matches Japanese J1 ESPN team names to common 88 Chinese names", () => {
+  const api = loadPlugin();
+  const pairs = [
+    ["Nagoya Grampus", "名古屋鲸八"],
+    ["Nagoya Grampus", "名古屋鲸鱼"],
+    ["Nagoya Grampus Eight", "名古屋鲸八"],
+    ["Avispa Fukuoka", "福冈黄蜂"],
+    ["Avispa Fukuoka", "福岡黃蜂"]
+  ];
+  for (const [espn, source] of pairs) {
+    assert.equal(api.sameTeamName(espn, source), true, espn + " should match " + source);
+  }
+  const diagnostics = {};
+  const selected = api.find88SourceMatch({
+    home: "Nagoya Grampus", away: "Avispa Fukuoka",
+    apiLeague: "jpn.1", league: "Japanese J.League",
+    date: "2026-11-29", kickoff: "14:00"
+  }, [{
+    id: "133143", home: "名古屋鲸八", away: "福冈黄蜂",
+    sourceLeagueSlug: "jpn.1", league: "日职联",
+    date: "2026-11-29", kickoff: "14:00"
+  }], diagnostics);
+  assert.equal(selected && selected.id, "133143");
+  assert.equal(diagnostics.reason, "matched");
+});
+
 test("retains numeric 88 match IDs when building the source index", () => {
   const api = loadPlugin();
   for (const id of ["7", "133143", "4672508"]) assert.equal(api.validSourceMatchId(id), true, id);
