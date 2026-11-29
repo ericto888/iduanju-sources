@@ -287,7 +287,8 @@ test("maps senior men's national teams between ESPN English names and 88 Chinese
     ["Korea Republic", "韩国"], ["South Korea", "韩国"], ["China PR", "中国"],
     ["United States", "美国"], ["USA", "美国"], ["Côte d'Ivoire", "科特迪瓦"],
     ["DR Congo", "刚果民主共和国"], ["Türkiye", "土耳其"],
-    ["Bosnia and Herzegovina", "波黑"], ["Czechia", "捷克"], ["Cape Verde", "佛得角"]
+    ["Bosnia and Herzegovina", "波黑"], ["Czechia", "捷克"], ["Cape Verde", "佛得角"],
+    ["American Samoa", "美属萨摩亚"], ["Korea DPR", "朝鲜"], ["Congo DR", "刚果民主共和国"], ["IR Iran", "伊朗"]
   ];
   for (const [espn, source] of pairs) {
     assert.equal(api.sameTeamName(espn, source), true, espn + " should map to " + source);
