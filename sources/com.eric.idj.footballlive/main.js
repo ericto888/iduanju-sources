@@ -1698,7 +1698,17 @@ export default {
         });
         host.log('足球直播可播放线路筛选：' + JSON.stringify({
           matchId: sourceMatchId, total: sourceList.length, supported: supported.length,
-          skipped: sourceList.length - supported.length
+          skipped: sourceList.length - supported.length,
+          candidates: sourceList.map(function (link, index) {
+            const info = playerPageInfo(link.url);
+            return {
+              index: index,
+              name: clean(link.name),
+              accepted: isPotentiallyPlayableLink(link.url),
+              playerType: info ? info.type : '',
+              urlShape: safeUrlShape(link.url)
+            };
+          })
         }));
       } catch (e) { host.log('足球直播：88播放线路暂不可用：' + clean(e && e.message ? e.message : e)); }
     }
