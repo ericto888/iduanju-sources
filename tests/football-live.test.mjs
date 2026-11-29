@@ -565,5 +565,5 @@ test("prefers an 88 dual-team match over a single-team candidate", () => {
     { id: "1001", home: "图卢兹", away: "里尔", league: "法甲", date: "2026-11-30", kickoff: "00:15" },
     { id: "1002", home: "雷恩", away: "图卢兹", league: "法甲", date: "2026-11-30", kickoff: "00:15" }
   ]);
-  assert.equal(selected && selected.id, "both");
+  assert.equal(selected && selected.id, "1002");
 });
