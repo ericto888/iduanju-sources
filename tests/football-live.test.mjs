@@ -317,6 +317,8 @@ test("maps common 2026 Chinese Super League club names without conflating nation
     assert.equal(api.sameTeamName(espn, source), true, espn + " should map to " + source);
   }
   assert.equal(api.sameTeamName("Shanghai Port", "中国"), false);
+  assert.equal(api.sameTeamName("Paris FC", "巴黎圣日耳曼"), false);
+  assert.equal(api.sameTeamName("Paris FC", "巴黎FC"), true);
   assert.equal(api.teamChineseName("Shanghai Port"), "上海海港");
   assert.equal(api.teamChineseName("Shanghai Shenhua"), "上海申花");
 });
@@ -332,7 +334,7 @@ test("covers promoted and newly registered 2026/27 top-flight clubs", () => {
     ["SC Paderborn 07", "帕德博恩"], ["Angers SCO", "昂热"],
     ["AJ Auxerre", "欧塞尔"], ["Le Havre AC", "勒阿弗尔"],
     ["Le Mans FC", "勒芒"], ["Paris FC", "巴黎FC"],
-    ["ESTAC Troyes", "特鲁瓦"], ["Liaoning Tieren", "辽宁铁人"]
+    ["ESTAC Troyes", "特鲁瓦"], ["Liaoning Tieren", "辽宁铁人"], ["Paris FC", "巴黎FC"]
   ];
   for (const [espn, source] of pairs) {
     assert.equal(api.sameTeamName(espn, source), true, espn + " should map to " + source);
