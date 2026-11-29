@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.6",
+  "version": "0.7.7",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "完善 ESPN 与 88 球队别名匹配、比赛消歧和稳定线路身份，避免线路顺序变化导致播放错位。",
+  "description": "建立 ESPN 联赛 slug、标准联赛与 88 联赛页面 ID 映射，结合球队、日期和开球时间精准匹配赛事。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
