@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.13",
+  "version": "0.7.14",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "新增 71edge CDN 线路支持；日职联已确认赛事直连映射，保留严格球队/联赛/日期校验。",
+  "description": "支持 jrs 赛程直连（steamId → sportsteam 直播线路），新增 njscwh/hztx2020 CDN；保留 88 看球匹配作为回退。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
@@ -31,7 +31,9 @@
       "hlsz.yjjcfw.com",
       "play.aarray.cn",
       "pul-tenm.gkykp.com",
-      "*.71edge.com"
+      "*.71edge.com",
+      "*.njscwh.com",
+      "*.hztx2020.com"
     ],
     "storage": false,
     "login": false

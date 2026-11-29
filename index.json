@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.7.13",
-      "description": "足球赛事中心：ESPN 动态联赛分类与赛程比分 + 88 看球直播源；新增 71edge CDN 线路支持。",
+      "version": "0.7.14",
+      "description": "足球赛事中心：jrs 赛程/比分 + 直播线路直连（steamId → sportsteam），88 看球作为回退；新增 njscwh/hztx2020 CDN。",
       "category": "live",
       "author": "Eric"
     }

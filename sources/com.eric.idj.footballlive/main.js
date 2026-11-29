@@ -490,9 +490,11 @@ function safeUrlShape(rawUrl) {
 }
 function isAllowedMediaHost(host) {
   const h = clean(host).toLowerCase();
-  // Exact hosts and the observed CDN subdomains (ooo0ooo.top / 71edge.com).
+  // Exact hosts and the observed CDN subdomains (ooo0ooo.top / 71edge.com / jrs 直播 CDN).
   return /(?:^|\.)ooo0ooo\.top$/.test(h) ||
     /(?:^|\.)71edge\.com$/.test(h) ||
+    /(?:^|\.)njscwh\.com$/.test(h) ||
+    /(?:^|\.)hztx2020\.com$/.test(h) ||
     h === 'rtmpcdn.com' || h === 'www.rtmpcdn.com' ||
     h === 'spl.tiyucdn.com' || h === 'hls.szsummer.cn' ||
     h === 'hlsz.yjjcfw.com' ||
@@ -607,7 +609,7 @@ function xxteaDecryptBase64(encoded) {
 }
 function playerPageInfo(rawUrl) {
   const raw = clean(rawUrl);
-  const m = /^https?:\/\/([^/?#]+)(\/play\/(?:steam([A-Za-z0-9_-]+)\.html|(wen|pao|mgxl)\/?))(?:\?([^#]*))?/i.exec(raw);
+  const m = /^https?:\/\/([^/?#]+)(\/play\/(?:steam([A-Za-z0-9_-]+)\.html|(wen|pao|mgxl|wlive)\/?))(?:\?([^#]*))?/i.exec(raw);
   if (!m) return null;
   const host = m[1].toLowerCase();
   const allowed = ['play.sportsteam356.com','play.sportsteam368.com','m.sportsteam53.com','m.jw1104.com'];
@@ -709,6 +711,35 @@ async function resolveSportsTeam(rawUrl) {
   }
   if (lastStatus) host.log('足球直播播放器备用域请求诊断：' + lastStatus);
   return null;
+}
+
+
+// jrs 赛程里的 `getPlayUrl("line1", "<steamId>")` 对应 sportsteam 赛事页：
+// `/play/steam<steamId>.html` 返回全部直播线路（含 mgxl/wlive/wen/pao），复用上面的解析器。
+const JRS_PLAYER_BASES = ['https://play.sportsteam356.com', 'https://m.sportsteam53.com',
+  'http://play.sportsteam368.com', 'http://m.jw1104.com'];
+function jrsChannelLines(html, base) {
+  const channels = [];
+  const re = /data-play\s*=\s*(['"])(\/play\/[^'"]+)\1[^>]*>[\s\S]*?<strong[^>]*>([^<]*)<\/strong>/gi;
+  let cm;
+  while ((cm = re.exec(html)) !== null) {
+    const path = cm[2].replace(/&amp;/g, '&');
+    const typeMatch = /^\/play\/(wen|pao|mgxl|wlive)\/?\?id=([A-Za-z0-9_-]{1,128})/i.exec(path);
+    if (!typeMatch) continue;
+    channels.push({ name: clean(cm[3]) || ('线路 ' + (channels.length + 1)), url: base + path });
+  }
+  return channels;
+}
+async function jrsDetailLines(steamId) {
+  for (let i = 0; i < JRS_PLAYER_BASES.length; i++) {
+    const base = JRS_PLAYER_BASES[i];
+    let html = '';
+    try { html = await requestText(base + '/play/steam' + steamId + '.html', base + '/'); } catch (_) {}
+    if (!html) continue;
+    const channels = jrsChannelLines(html, base);
+    if (channels.length) return channels;
+  }
+  return [];
 }
 
 
@@ -1849,6 +1880,18 @@ export default {
   },
   async detail({ id } = {}) {
     const value = clean(id), parts = value.split(':');
+    // jrs 赛程直连：`jrs:<steamId>` 直接解析 sportsteam 赛事页，不依赖 88 的队名匹配。
+    if (parts.length === 2 && parts[0] === 'jrs' && /^\d{4,12}$/.test(parts[1])) {
+      const channels = await jrsDetailLines(parts[1]);
+      if (!channels.length) fail('E_NOT_FOUND', 'jrs 直播线路暂不可用');
+      const jrsLines = channels.map(function (channel, index) {
+        return { id: 'jrs-line-' + (index + 1), name: channel.name,
+          episodes: [{ id: 'jrs:' + channel.url, name: channel.name }] };
+      });
+      host.log('足球直播 jrs 直连线路：' + JSON.stringify({ steamId: parts[1], lines: jrsLines.length }));
+      return { title: '足球赛事', isLive: true,
+        desc: '直播线路：' + jrsLines.length, lines: jrsLines };
+    }
     if (parts.length !== 3 || parts[0] !== 'api' || !/^[a-z0-9.-]+$/i.test(parts[1]) || !/^[A-Za-z0-9._-]{1,128}$/.test(parts[2])) {
       fail('E_PARSE', 'API 比赛编号无效');
     }
@@ -1966,7 +2009,16 @@ export default {
       lines: lines };
   },
   async play({ episodeId } = {}) {
-    const value = clean(episodeId), split = value.indexOf('::');
+    const value = clean(episodeId);
+    // jrs 直连线路：episodeId 直接携带 sportsteam 播放页地址。
+    if (/^jrs:https?:\/\//i.test(value)) {
+      const rawUrl = value.slice(4);
+      const resolvedJrs = await hlsFromLink(rawUrl);
+      if (!resolvedJrs) fail('E_UNSUPPORTED', '该线路暂不支持：' + (hostOf(rawUrl) || '未知域名'));
+      return { streams: [{ name: '足球直播', url: resolvedJrs.url, format: 'hls',
+        headers: { Referer: resolvedJrs.referer, 'User-Agent': UA } }] };
+    }
+    const split = value.indexOf('::');
     if (split <= 0) fail('E_PARSE', '比赛线路编号无效');
     const matchId = validMatchId(value.slice(0, split)), lineKey = value.slice(split + 2);
     if (!/^h[0-9a-f]{16}$/i.test(lineKey)) {

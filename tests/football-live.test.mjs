@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, explicit88SourceId },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, explicit88SourceId, jrsChannelLines },"
 );
 
 function loadPlugin() {
@@ -70,6 +70,23 @@ test("allows only the observed HTTPS HLS hosts decoded from 88 sources", () => {
   assert.equal(api.isAllowedMediaHost("evil.71edge.com.example"), false);
   assert.equal(api.isAllowedMediaHost("evil.play.aarray.cn"), false);
   assert.equal(api.isAllowedMediaHost("unrelated.example"), false);
+});
+
+test("parses jrs sportsteam channel lines and whitelists their CDNs", () => {
+  const api = loadPlugin();
+  const html = [
+    '<a class="item" data-play="/play/sm.html?id=350&id2="><strong>主播解说①</strong></a>',
+    '<a class="item" data-play="/play/mgxl/?id=00584169&amp;id2="><strong>中文高清 M⑤</strong></a>',
+    '<a class="item" data-play="/play/wlive/?id=9b5363c89e2f7984c76cbbbfaf389772&id2="><strong>中文高清⑥</strong></a>'
+  ].join("");
+  const lines = api.jrsChannelLines(html, "https://play.sportsteam356.com");
+  assert.equal(lines.length, 2);
+  assert.equal(lines[0].name, "中文高清 M⑤");
+  assert.equal(lines[0].url, "https://play.sportsteam356.com/play/mgxl/?id=00584169&id2=");
+  assert.equal(lines[1].url, "https://play.sportsteam356.com/play/wlive/?id=9b5363c89e2f7984c76cbbbfaf389772&id2=");
+  assert.equal(api.isAllowedMediaHost("bf.njscwh.com"), true);
+  assert.equal(api.isAllowedMediaHost("live2.hztx2020.com"), true);
+  assert.equal(api.isAllowedMediaHost("evil.njscwh.com.example"), false);
 });
 
 test("recognizes 88player wrappers with varying paths and nested encoded HLS URLs", () => {
