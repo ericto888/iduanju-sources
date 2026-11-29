@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.7.25",
-      "description": "修复详情快照缺失日期/开赛时间时清空赛程缓存的问题，并防止状态信息缺失导致比赛状态倒退。",
+      "version": "0.7.26",
+      "description": "修复88来源仅提供日期时，严格识别跨午夜时区导致的相邻日期赛事；保留双队、联赛、状态及比分校验。",
       "category": "live",
       "author": "Eric"
     }
