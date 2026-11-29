@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.7.6",
-      "description": "完善 ESPN 与 88 球队别名匹配、比赛消歧和稳定线路身份，避免线路顺序变化导致播放错位。",
+      "version": "0.7.7",
+      "description": "建立 ESPN 联赛 slug、标准联赛与 88 联赛页面 ID 映射，结合球队、日期和开球时间精准匹配赛事。",
       "category": "live",
       "author": "Eric"
     }
