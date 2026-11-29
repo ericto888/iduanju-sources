@@ -479,8 +479,8 @@ function safeUrlShape(rawUrl) {
 }
 function isAllowedMediaHost(host) {
   const h = clean(host).toLowerCase();
-  // Exact hosts observed in decoded 88-kanqiu HLS responses.
-  return /(?:^|\\.)ooo0ooo\\.top$/.test(h) ||
+  // Exact hosts and the observed ooo0ooo.top CDN subdomains.
+  return /(?:^|\.)ooo0ooo\.top$/.test(h) ||
     h === 'rtmpcdn.com' || h === 'www.rtmpcdn.com' ||
     h === 'spl.tiyucdn.com' || h === 'hls.szsummer.cn' ||
     h === 'hlsz.yjjcfw.com' ||
