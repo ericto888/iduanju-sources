@@ -1101,7 +1101,9 @@ function teamChineseName(value) {
   const raw = clean(value);
   if (!raw) return '';
   if (/[\u4e00-\u9fff]/.test(raw)) return raw;
-  return TEAM_CHINESE_NAMES[normalizedTeamToken(raw)] || raw;
+  const token = normalizedTeamToken(raw);
+  const key = TEAM_MATCH_ALIASES[token] || token;
+  return TEAM_CHINESE_NAMES[key] || raw;
 }
 function scoreboardEvents(payload, depth) {
   const level = Number(depth) || 0;
