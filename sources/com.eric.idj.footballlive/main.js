@@ -1252,7 +1252,16 @@ function normalizedTeamToken(value) {
 }
 function normalizeTeamName(value) {
   const normalized = normalizedTeamToken(value);
-  return TEAM_MATCH_ALIASES[normalized] || TEAM_CHINESE_TO_KEY[normalized] || normalized;
+  if (TEAM_MATCH_ALIASES[normalized]) return TEAM_MATCH_ALIASES[normalized];
+  if (TEAM_CHINESE_TO_KEY[normalized]) return TEAM_CHINESE_TO_KEY[normalized];
+  // jrs 常用「RB莱比锡」「AC米兰」这类拉丁前缀 + 中文的写法：去掉前后缀后再查一次。
+  let chineseOnly = normalized;
+  if (/^[a-z]+[\u4e00-\u9fff]/.test(chineseOnly)) chineseOnly = chineseOnly.replace(/^[a-z]+/, '');
+  if (/[\u4e00-\u9fff][a-z]+$/.test(chineseOnly)) chineseOnly = chineseOnly.replace(/[a-z]+$/, '');
+  if (chineseOnly && chineseOnly !== normalized) {
+    return TEAM_MATCH_ALIASES[chineseOnly] || TEAM_CHINESE_TO_KEY[chineseOnly] || normalized;
+  }
+  return normalized;
 }
 function sameTeamName(a, b) {
   const x = normalizeTeamName(a), y = normalizeTeamName(b);

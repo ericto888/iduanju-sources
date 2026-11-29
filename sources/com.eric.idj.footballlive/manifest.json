@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.22",
+  "version": "0.7.23",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "插件按队名/联赛/日期把 ESPN 或 jrs 比赛匹配到 jrs sportsteam 赛事页，两个分支都能直接使用 jrs 线路；未命中时仍回退 88。",
+  "description": "修复「RB莱比锡」等 jrs 拉丁前缀中文队名匹配（RB Leipzig / SC Freiburg 等）；直接复用 0.7.22 的 ESPN↔jrs 匹配。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",

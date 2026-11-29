@@ -425,3 +425,10 @@ test("matches ESPN fixtures to jrs steam ids by teams, league and date", () => {
   assert.equal(api.jrsFindMatch(items, { ...liveMatch, matchDate: "2026-11-30" }, "eng.1"), null);
   assert.equal(api.jrsFindMatch(items, { ...liveMatch, home: { name: "Arsenal" } }, "eng.1"), null);
 });
+
+test("matches jrs latin-prefixed Chinese club names", () => {
+  const api = loadPlugin();
+  assert.equal(api.sameTeamName("RB Leipzig", "RB莱比锡"), true);
+  assert.equal(api.sameTeamName("SC Freiburg", "弗赖堡"), true);
+  assert.equal(api.sameTeamName("RB Leipzig", "弗赖堡"), false);
+});

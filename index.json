@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.7.22",
-      "description": "足球赛事中心：插件按队名/联赛/日期把 ESPN 或 jrs 比赛匹配到 jrs 直连线路，两个分支共用；未命中自动回退 88。",
+      "version": "0.7.23",
+      "description": "足球赛事中心：修复 RB莱比锡 等 jrs 拉丁前缀中文队名匹配，ESPN 与 jrs 比赛都能命中 jrs 直连线路。",
       "category": "live",
       "author": "Eric"
     }
