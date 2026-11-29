@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId },"
 );
 
 function loadPlugin() {
@@ -199,4 +199,11 @@ test("maps Japanese J League aliases and the 88 J1 league page to ESPN jpn.1", (
   assert.equal(mapping[0].standardLeagueId, "日职联");
   assert.equal(mapping[0].sourceLeagueId, "133143");
   assert.equal(mapping[0].sourceLeagueName, "日职");
+});
+
+
+test("retains numeric 88 match IDs when building the source index", () => {
+  const api = loadPlugin();
+  for (const id of ["7", "133143", "4672508"]) assert.equal(api.validSourceMatchId(id), true, id);
+  for (const id of ["", "abc", "133143x", "  "]) assert.equal(api.validSourceMatchId(id), false, id);
 });
