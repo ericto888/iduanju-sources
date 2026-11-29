@@ -1332,10 +1332,32 @@ async function get88SourceIndex() {
       fetchedLeaguePages: fetchedPages, failedLeaguePages: failedPages,
       mergedUniqueMatches: items.length,
       mappedMatchCount: items.filter(function (item) { return !!item.sourceLeagueSlug; }).length,
-      j1TeamSample: items.filter(function (item) { return item.sourceLeagueSlug === 'jpn.1'; }).slice(0, 20).map(function (item) {
-        return { id: item.id, home: item.home, away: item.away, date: item.date, kickoff: item.kickoff };
+      // Keep J1-specific samples, but do not rely only on a successful ESPN↔88
+      // league mapping: an unmapped Japanese page must still be visible in diagnostics.
+      j1TeamSample: items.filter(function (item) {
+        return item.sourceLeagueSlug === 'jpn.1' || /日职|日職|日本|j.?1|japan/i.test(clean(item.sourceLeagueName) + ' ' + clean(item.league));
+      }).slice(0, 20).map(function (item) {
+        return { id: item.id, home: item.home, away: item.away, league: item.league,
+          sourceLeagueName: item.sourceLeagueName || '', sourceLeagueId: item.sourceLeagueId || '',
+          sourceLeagueSlug: item.sourceLeagueSlug || '', date: item.date, kickoff: item.kickoff };
       }),
-      leaguePageSample: paths.slice(0, 12).map(function (item) { return item.name; })
+      // Always expose a small raw team sample and explicit team-name hits. This
+      // distinguishes "88 has no J1 fixtures" from "the parser missed team labels".
+      sourceTeamSample: items.slice(0, 24).map(function (item) {
+        return { id: item.id, home: item.home, away: item.away, league: item.league,
+          sourceLeagueName: item.sourceLeagueName || '', date: item.date, kickoff: item.kickoff };
+      }),
+      teamSearchSample: items.filter(function (item) {
+        return /川崎|大阪钢巴|大阪ガンバ|kawasaki|gamba/i.test(clean(item.home) + ' ' + clean(item.away));
+      }).slice(0, 20).map(function (item) {
+        return { id: item.id, home: item.home, away: item.away, league: item.league,
+          sourceLeagueName: item.sourceLeagueName || '', sourceLeagueId: item.sourceLeagueId || '',
+          sourceLeagueSlug: item.sourceLeagueSlug || '', date: item.date, kickoff: item.kickoff };
+      }),
+      j1LeaguePages: paths.filter(function (item) {
+        return /日职|日職|日本|j.?1|japan/i.test(item.name);
+      }).map(function (item) { return { name: item.name, path: item.path }; }),
+      leaguePageSample: paths.slice(0, 20).map(function (item) { return item.name; })
     }));
     sourceIndexCache = { at: Date.now(), items: items };
     return items;
