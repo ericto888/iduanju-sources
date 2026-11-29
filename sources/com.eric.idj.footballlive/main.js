@@ -1077,9 +1077,9 @@ Object.assign(TEAM_MATCH_ALIASES, {
 });
 // 2026/27 五大联赛升降级与新增一线队补全；保留历史常见队名以兼容跨赛季赛程。
 Object.assign(TEAM_CHINESE_NAMES, {
-  coventrycity:'考文垂',levante:'莱万特',malaga:'马拉加',racing santander:'桑坦德竞技',
+  coventrycity:'考文垂',levante:'莱万特',malaga:'马拉加',racingsantander:'桑坦德竞技',
   deportivolacoruna:'拉科鲁尼亚',frosinone:'弗罗西诺内',monza:'蒙扎',venezia:'威尼斯',
-  fc koln:'科隆',koln:'科隆',elversberg:'埃尔弗斯贝格',paderborn:'帕德博恩',
+  fckoln:'科隆',koln:'科隆',elversberg:'埃尔弗斯贝格',paderborn:'帕德博恩',
   angers:'昂热',auxerre:'欧塞尔',lehavre:'勒阿弗尔',lemans:'勒芒',
   parisfc:'巴黎FC',troyes:'特鲁瓦',parisfootballclub:'巴黎FC',
   liaoningtieren:'辽宁铁人'
