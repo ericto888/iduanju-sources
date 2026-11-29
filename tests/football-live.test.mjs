@@ -180,3 +180,25 @@ test("prefers confirmed league ID mapping and rejects a cross-league same-team c
   assert.equal(diagnostics.leagueIdMismatch, 1);
   assert.equal(diagnostics.leagueRelation, "mapped-id");
 });
+
+
+test("maps Japanese J League aliases and the 88 J1 league page to ESPN jpn.1", () => {
+  const api = loadPlugin();
+  const leagues = [
+    { slug: "jpn.1", name: "J1 League" },
+    { slug: "jpn.2", name: "J2 League" }
+  ];
+  assert.equal(api.leagueForMatch("日职联", leagues), "jpn.1");
+  assert.equal(api.leagueForMatch("日职", leagues), "jpn.1");
+  assert.equal(api.leagueForMatch("Japanese J League", leagues), "jpn.1");
+  assert.equal(api.leagueForMatch("J1 League", leagues), "jpn.1");
+  const mapping = api.build88LeagueMapping([
+    { path: "/match/133143/live", name: "日职" }
+  ], leagues);
+  assert.deepEqual(mapping[0], {
+    espnLeagueId: "jpn.1",
+    standardLeagueId: "jpn1",
+    sourceLeagueId: "133143",
+    sourceLeagueName: "日职"
+  });
+});
