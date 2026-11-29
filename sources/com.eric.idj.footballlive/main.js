@@ -1075,6 +1075,35 @@ Object.assign(TEAM_MATCH_ALIASES, {
   '武汉三镇':'wuhantownsthree','wuhantownsthree':'wuhantownsthree',
   '梅州客家':'meizhouhakka','meizhouhakka':'meizhouhakka'
 });
+// 2026/27 五大联赛升降级与新增一线队补全；保留历史常见队名以兼容跨赛季赛程。
+Object.assign(TEAM_CHINESE_NAMES, {
+  coventrycity:'考文垂',levante:'莱万特',malaga:'马拉加',racing santander:'桑坦德竞技',
+  deportivolacoruna:'拉科鲁尼亚',frosinone:'弗罗西诺内',monza:'蒙扎',venezia:'威尼斯',
+  fc koln:'科隆',koln:'科隆',elversberg:'埃尔弗斯贝格',paderborn:'帕德博恩',
+  angers:'昂热',auxerre:'欧塞尔',lehavre:'勒阿弗尔',lemans:'勒芒',
+  parisfc:'巴黎FC',troyes:'特鲁瓦',parisfootballclub:'巴黎FC',
+  liaoningtieren:'辽宁铁人'
+});
+Object.assign(TEAM_MATCH_ALIASES, {
+  '考文垂':'coventrycity','coventry':'coventrycity','coventrycityfc':'coventrycity',
+  '莱万特':'levante','levanteud':'levante',
+  '马拉加':'malaga','malagacf':'malaga',
+  '桑坦德竞技':'racingsantander','racing santander':'racingsantander','racingclub':'racingsantander',
+  '拉科鲁尼亚':'deportivolacoruna','deportivodelacoruna':'deportivolacoruna','deportivo':'deportivolacoruna',
+  '弗罗西诺内':'frosinone','frosinonecalcio':'frosinone',
+  '蒙扎':'monza','acmonza':'monza',
+  '威尼斯':'venezia','veneziafc':'venezia',
+  '科隆':'koln','fc koln':'koln','1fckoln':'koln','cologne':'koln',
+  '埃尔弗斯贝格':'elversberg','svelversberg':'elversberg',
+  '帕德博恩':'paderborn','scpaderborn':'paderborn',
+  '昂热':'angers','angerssco':'angers',
+  '欧塞尔':'auxerre','ajauxerre':'auxerre',
+  '勒阿弗尔':'lehavre','lehavreac':'lehavre',
+  '勒芒':'lemans','lemansfc':'lemans',
+  '巴黎FC':'parisfc','parisfootballclub':'parisfc',
+  '特鲁瓦':'troyes','estactroyes':'troyes',
+  '辽宁铁人':'liaoningtieren','liaoning':'liaoningtieren','liaoningtierenfc':'liaoningtieren'
+});
 const TEAM_CHINESE_TO_KEY = Object.create(null);
 Object.keys(TEAM_CHINESE_NAMES).forEach(function (key) {
   const chinese = TEAM_CHINESE_NAMES[key];
