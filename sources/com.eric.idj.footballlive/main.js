@@ -1045,7 +1045,7 @@ Object.assign(TEAM_MATCH_ALIASES, {
   '中国香港':'hongkong','中国澳门':'macau','美国':'unitedstates','美国队':'unitedstates',
   'usa':'unitedstates','usmnt':'unitedstates','unitedstatesmnt':'unitedstates',
   '韩国队':'southkorea','korearepublic':'southkorea','republicofkorea':'southkorea',
-  'iran':'iran','ir':'iran','iriran':'iran','koreadpr':'northkorea','koreademocraticpeoplesrepublic':'northkorea','congodr':'drcongo','democraticrepublicofcongo':'drcongo','cotedivoire':'ivorycoast','coted'+'ivoire':'ivorycoast',
+  'iran':'iran','ir':'iran','iriran':'iran','koreadpr':'northkorea','koreademocraticpeoplesrepublic':'northkorea','congodr':'drcongo','democraticrepublicofcongo':'drcongo','cotedivoire':'ivorycoast',cotedivoire:'ivorycoast',
   'drcongo':'drcongo','congodemocraticrepublic':'drcongo','congokinshasa':'drcongo',
   'congobrazzaville':'congo','uae':'unitedarabemirates','unitedarabemirates':'unitedarabemirates',
   'turkiye':'turkey','czechrepublic':'czechia','ivorycoast':'ivorycoast',
