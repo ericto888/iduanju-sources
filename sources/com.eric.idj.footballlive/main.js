@@ -1484,9 +1484,14 @@ function apiEventTeams(event) {
   return { home: team(home), away: team(away) };
 }
 function apiEventStatus(event) {
-  const status = event && event.status || {};
+  const competition = event && event.competitions && event.competitions[0] || {};
+  // ESPN summary 的 header 有时把状态放在 competition.status，而不是 event.status。
+  const rootStatus = event && event.status || {};
+  const status = rootStatus.type || rootStatus.state
+    ? rootStatus
+    : (competition.status || rootStatus);
   const type = status.type || {};
-  const state = clean(type.state).toLowerCase();
+  const state = clean(type.state || status.state).toLowerCase();
   const detail = clean(type.detail || type.shortDetail || type.description || status.displayClock);
   let elapsed = clean(status.displayClock);
   if (/^\d{1,3}:\d{2}$/.test(elapsed)) elapsed = String(parseInt(elapsed.split(':')[0], 10)) + "'";
@@ -1727,10 +1732,22 @@ function mergeApiMatchSnapshot(target, fresh) {
   if (!target || !fresh || target.apiEventId !== fresh.apiEventId ||
       target.apiLeague !== fresh.apiLeague) return target;
   const sourceMatchId = target.sourceMatchId || fresh.sourceMatchId || '';
+  // Summary 快照可能没有 date/startDate，不能让空值抹掉赛程缓存中的有效日期和开赛时间。
+  const preservedDate = clean(fresh.date) || clean(target.date);
+  const preservedKickoff = clean(fresh.kickoff) || clean(target.kickoff);
+  // 详情 summary 偶尔缺少状态字段，解析结果会退回 upcoming；不能把已开赛/完场状态倒退。
+  const oldStatus = clean(target.status).toLowerCase();
+  const newStatus = clean(fresh.status).toLowerCase();
+  const preserveStatus = (oldStatus === 'live' || oldStatus === 'finished') &&
+    (!newStatus || newStatus === 'upcoming');
   Object.keys(fresh).forEach(function (key) {
     if (key === 'sourceMatchId' && sourceMatchId) return;
+    if (key === 'date' || key === 'kickoff') return;
+    if (key === 'status' && preserveStatus) return;
     target[key] = fresh[key];
   });
+  target.date = preservedDate;
+  target.kickoff = preservedKickoff;
   target.sourceMatchId = sourceMatchId;
   apiMatchCache[target.id] = target;
   // Keep every in-memory view coherent: fixture cache, all-matches cache and
