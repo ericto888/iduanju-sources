@@ -506,3 +506,64 @@ test("prefers a dual-team JRS match over a one-team candidate", () => {
   ], liveMatch, "fra.1");
   assert.equal(selected && selected.id, "both");
 });
+
+
+test("matches 88 fixtures when either ESPN team appears on either source side", () => {
+  const api = loadPlugin();
+  const match = {
+    home: "Toulouse", away: "Stade Rennais",
+    league: "French Ligue 1", date: "2026-11-30", kickoff: "00:15"
+  };
+  const diagnostics = {};
+  const selected = api.find88SourceMatch(match, [
+    { id: "827864", home: "雷恩", away: "里尔", league: "法甲", date: "2026-11-30", kickoff: "00:15" }
+  ], diagnostics);
+  assert.equal(selected && selected.id, "827864");
+  assert.equal(diagnostics.matchType, "one-team");
+  assert.equal(diagnostics.matchDirection, "away-team-only");
+});
+
+test("matches a single 88 team on the source away side", () => {
+  const api = loadPlugin();
+  const match = {
+    home: "Toulouse", away: "Stade Rennais",
+    league: "French Ligue 1", date: "2026-11-30", kickoff: "00:15"
+  };
+  const diagnostics = {};
+  const selected = api.find88SourceMatch(match, [
+    { id: "827865", home: "里尔", away: "图卢兹", league: "法甲", date: "2026-11-30", kickoff: "00:15" }
+  ], diagnostics);
+  assert.equal(selected && selected.id, "827865");
+  assert.equal(diagnostics.matchDirection, "home-team-only");
+});
+
+test("rejects ambiguous 88 one-team candidates and candidates outside kickoff tolerance", () => {
+  const api = loadPlugin();
+  const match = {
+    home: "Toulouse", away: "Stade Rennais",
+    league: "French Ligue 1", date: "2026-11-30", kickoff: "00:15"
+  };
+  const diagnostics = {};
+  const ambiguous = api.find88SourceMatch(match, [
+    { id: "1", home: "雷恩", away: "里尔", league: "法甲", date: "2026-11-30", kickoff: "00:15" },
+    { id: "2", home: "雷恩", away: "南特", league: "法甲", date: "2026-11-30", kickoff: "00:15" }
+  ], diagnostics);
+  assert.equal(ambiguous, null);
+  assert.equal(diagnostics.reason, "ambiguous-team-candidates");
+  assert.equal(api.find88SourceMatch(match, [
+    { id: "3", home: "雷恩", away: "里尔", league: "法甲", date: "2026-11-30", kickoff: "00:40" }
+  ]), null);
+});
+
+test("prefers an 88 dual-team match over a single-team candidate", () => {
+  const api = loadPlugin();
+  const match = {
+    home: "Toulouse", away: "Stade Rennais",
+    league: "French Ligue 1", date: "2026-11-30", kickoff: "00:15"
+  };
+  const selected = api.find88SourceMatch(match, [
+    { id: "single", home: "图卢兹", away: "里尔", league: "法甲", date: "2026-11-30", kickoff: "00:15" },
+    { id: "both", home: "雷恩", away: "图卢兹", league: "法甲", date: "2026-11-30", kickoff: "00:15" }
+  ]);
+  assert.equal(selected && selected.id, "both");
+});
