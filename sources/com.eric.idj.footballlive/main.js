@@ -101,7 +101,7 @@ function classTexts(html, className) {
   while ((m = open.exec(source)) !== null) {
     const attr = /\bclass\s*=\s*(['"])(.*?)\1/i.exec(m[2]);
     if (!attr || attr[2].split(/\s+/).indexOf(className) < 0) continue;
-    const close = new RegExp('</' + m[1] + '\s*>', 'ig');
+    const close = new RegExp('</' + m[1] + '\\s*>', 'ig');
     close.lastIndex = open.lastIndex;
     const end = close.exec(source);
     if (!end) continue;
@@ -696,7 +696,7 @@ async function resolveSportsTeam(rawUrl) {
     } catch (_) {}
     if (!media) {
       const normalized = decoded.replace(/\\\//g, '/');
-      const urls = normalized.match(/https?:\/\/[^"'\\s<>]+/ig) || [];
+      const urls = normalized.match(/https?:\/\/[^"'\\\s<>]+/ig) || [];
       for (let j = 0; j < urls.length; j++) {
         const candidate = urls[j].replace(/[),;]+$/g, '');
         if (/\.m3u8(?:[?#]|$)/i.test(candidate)) { media = candidate; break; }
