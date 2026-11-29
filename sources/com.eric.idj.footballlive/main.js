@@ -912,7 +912,7 @@ Object.assign(TEAM_MATCH_ALIASES, {
   wolvesfc:'wolves', wolverhampton:'wolves',
   brightonhove:'brighton', brightonandhove:'brighton',
   nottingham:'nottinghamforest', forest:'nottinghamforest',
-  parissg:'parissaintgermain', parisfc:'parissaintgermain',
+  psg:'parissaintgermain', parissg:'parissaintgermain', parisfc:'parissaintgermain',
   intermilano:'inter', internazionale:'inter', fcinter:'inter',
   bayernmuenchen:'bayernmunich', bayernmunchen:'bayernmunich',
   bvb:'borussiadortmund',
