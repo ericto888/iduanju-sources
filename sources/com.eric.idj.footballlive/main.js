@@ -1118,7 +1118,7 @@ Object.keys(TEAM_CHINESE_NAMES).forEach(function (key) {
 function normalizedTeamToken(value) {
   const raw = clean(value).toLowerCase();
   // Paris FC 与巴黎圣日耳曼是两家俱乐部；不要因 FC 后缀清理而合并。
-  if (/^paris\\s+(?:fc|football\\s+club)$/.test(raw)) return 'parisfc';
+  if (/^paris\\s+(?:fc|football\\s+club)$/.test(raw) || /^巴黎\\s*fc$/.test(raw)) return 'parisfc';
   if (raw.normalize) return raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/&/g, 'and')
     .replace(/\b(kvc|ksv|kv|sv|fk|bk|sk|nk|rc|krc|fc|cf|afc|sc|club|football|soccer|the)\b/g, '')
