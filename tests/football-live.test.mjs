@@ -63,6 +63,8 @@ test("selects the correct same-team source fixture using the recovered date", ()
 test("allows only the two observed HTTPS HLS hosts decoded from 88 sources", () => {
   const api = loadPlugin();
   assert.equal(api.isAllowedMediaHost("play.aarray.cn"), true);
+  assert.equal(api.isAllowedMediaHost("hello.ooo0ooo.top"), true);
+  assert.equal(api.isAllowedMediaHost("evil.ooo0ooo.top.example"), false);
   assert.equal(api.isAllowedMediaHost("pul-tenm.gkykp.com"), true);
   assert.equal(api.isAllowedMediaHost("evil.play.aarray.cn"), false);
   assert.equal(api.isAllowedMediaHost("unrelated.example"), false);
