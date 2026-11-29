@@ -901,6 +901,29 @@ const TEAM_MATCH_ALIASES = {
   '皇家安特卫普':'royalantwerp','royalantwerpfc':'royalantwerp',
   '圣吉罗斯联合':'unionsg','unionstgilloise':'unionsg'
 };
+// 常见 ESPN 英文简称、当地语言拼写及中文简称统一到同一球队键。
+Object.assign(TEAM_MATCH_ALIASES, {
+  manunited:'manchesterunited', manchesterutd:'manchesterunited',
+  manchesterunitedfc:'manchesterunited', manchesterunitedfootballclub:'manchesterunited',
+  mancity:'manchestercity', manchestercityfc:'manchestercity',
+  newcastleutd:'newcastleunited', newcastleunitedfc:'newcastleunited',
+  spursfc:'tottenhamhotspur', tottenhamhotspurfc:'tottenhamhotspur',
+  westham:'westhamunited', westhamfc:'westhamunited',
+  wolvesfc:'wolves', wolverhampton:'wolves',
+  brightonhove:'brighton', brightonandhove:'brighton',
+  nottingham:'nottinghamforest', forest:'nottinghamforest',
+  parissg:'parissaintgermain', parisfc:'parissaintgermain',
+  intermilano:'inter', internazionale:'inter', fcinter:'inter',
+  bayernmuenchen:'bayernmunich', bayernmunchen:'bayernmunich',
+  bvb:'borussiadortmund',
+  athleticbilbao:'athleticclub', athleticdebilbao:'athleticclub',
+  atletico:'atleticomadrid',
+  sportinglisbon:'sportingcp', sportingclubeportugal:'sportingcp',
+  ajaxamsterdam:'ajax', afcajax:'ajax',
+  nycfc:'newyorkcityfc', newyorkcity:'newyorkcityfc',
+  nyredbulls:'newyorkredbulls', newyorkredbull:'newyorkredbulls',
+  saintlouiscity:'stlouiscity'
+});
 const TEAM_CHINESE_TO_KEY = Object.create(null);
 Object.keys(TEAM_CHINESE_NAMES).forEach(function (key) {
   const chinese = TEAM_CHINESE_NAMES[key];
@@ -1251,12 +1274,22 @@ async function get88SourceIndex() {
   try { return await sourceIndexInflight; }
   finally { sourceIndexInflight = null; }
 }
+function normalizedLeagueToken(value) {
+  const raw = clean(value);
+  if (!raw) return '';
+  const chinese = leagueChineseName(raw);
+  return clean(chinese || raw).toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
+}
 function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   const diag = diagnostics || {};
   diag.sourceCount = Array.isArray(sourceMatches) ? sourceMatches.length : 0;
   diag.invalidSource = 0; diag.teamMismatch = 0; diag.dateMismatch = 0;
   diag.kickoffMismatch = 0; diag.teamCandidates = 0; diag.ambiguous = false;
-  if (!apiMatch || !apiMatch.home || !apiMatch.away) { diag.reason = 'invalid-api-teams'; return null; }
+  diag.leagueMatched = 0; diag.leagueConflict = 0;
+  if (!apiMatch || !apiMatch.home || !apiMatch.away) {
+    diag.reason = 'invalid-api-teams'; return null;
+  }
+  const apiLeague = normalizedLeagueToken(apiMatch.league || apiMatch.apiLeague);
   const candidates = [];
   (sourceMatches || []).forEach(function (source) {
     if (!source || !/^\d+$/.test(clean(source.id))) { diag.invalidSource++; return; }
@@ -1264,17 +1297,17 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
     const reverse = sameTeamName(apiMatch.home, source.away) && sameTeamName(apiMatch.away, source.home);
     if (!direct && !reverse) { diag.teamMismatch++; return; }
     diag.teamCandidates++;
-
-    let score = 20;
+    let score = direct ? 30 : 22;
     let hasTimeEvidence = false;
+    let dayDiff = null, kickoffDiff = null;
     if (source.date && apiMatch.date) {
       const sourceDay = Date.parse(source.date.slice(0, 10) + 'T00:00:00Z');
       const apiDay = Date.parse(apiMatch.date.slice(0, 10) + 'T00:00:00Z');
-      const dayDiff = isFinite(sourceDay) && isFinite(apiDay)
+      dayDiff = isFinite(sourceDay) && isFinite(apiDay)
         ? Math.round(Math.abs(sourceDay - apiDay) / 86400000) : 99;
-      // Allow a one-day timezone boundary, but reject same-team fixtures on other dates.
+      // 允许跨 UTC/北京时间的相邻自然日，但必须同时有接近的开球时间佐证。
       if (dayDiff > 1) { diag.dateMismatch++; return; }
-      score += dayDiff === 0 ? 12 : 4;
+      score += dayDiff === 0 ? 18 : 3;
       hasTimeEvidence = true;
     }
     if (source.kickoff && apiMatch.kickoff) {
@@ -1282,36 +1315,57 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
       const b = /^(\d{1,2}):(\d{2})$/.exec(apiMatch.kickoff);
       if (a && b) {
         const am = Number(a[1]) * 60 + Number(a[2]), bm = Number(b[1]) * 60 + Number(b[2]);
-        const rawDiff = Math.abs(am - bm), diff = Math.min(rawDiff, 1440 - rawDiff);
-        if (diff > 180) { diag.kickoffMismatch++; return; }
-        if (diff <= 15) score += 10;
-        else if (diff <= 45) score += 6;
-        else if (diff <= 90) score += 2;
+        const rawDiff = Math.abs(am - bm);
+        kickoffDiff = Math.min(rawDiff, 1440 - rawDiff);
+        if (kickoffDiff > 180) { diag.kickoffMismatch++; return; }
+        if (kickoffDiff <= 15) score += 16;
+        else if (kickoffDiff <= 45) score += 11;
+        else if (kickoffDiff <= 90) score += 5;
+        else score += 1;
         hasTimeEvidence = true;
       }
     }
-    candidates.push({ source: source, score: score, hasTimeEvidence: hasTimeEvidence });
+    if (dayDiff === 1 && kickoffDiff == null) {
+      diag.dateMismatch++; return;
+    }
+    const sourceLeague = normalizedLeagueToken(source.league);
+    let leagueRelation = 'unknown';
+    if (apiLeague && sourceLeague && sourceLeague !== normalizedLeagueToken('88直播源')) {
+      if (apiLeague === sourceLeague) {
+        score += 8; leagueRelation = 'same'; diag.leagueMatched++;
+      } else {
+        score -= 5; leagueRelation = 'different'; diag.leagueConflict++;
+      }
+    }
+    candidates.push({ source: source, score: score, hasTimeEvidence: hasTimeEvidence,
+      direct: direct, dayDiff: dayDiff, kickoffDiff: kickoffDiff, leagueRelation: leagueRelation });
   });
-
   if (!candidates.length) {
     diag.reason = diag.teamCandidates === 0 ? 'team-pair-not-found' :
       diag.dateMismatch > 0 && diag.kickoffMismatch === 0 ? 'date-mismatch' :
       diag.kickoffMismatch > 0 ? 'kickoff-mismatch' : 'no-valid-candidate';
     return null;
   }
-  candidates.sort(function (a, b) { return b.score - a.score; });
+  candidates.sort(function (a, b) {
+    return b.score - a.score || (a.direct === b.direct ? 0 : a.direct ? -1 : 1) ||
+      String(a.source.id).localeCompare(String(b.source.id));
+  });
   const best = candidates[0], second = candidates[1];
-  // Without date/kickoff evidence, only accept a single unique team-pair candidate.
   if (!best.hasTimeEvidence && candidates.length > 1) {
     diag.ambiguous = true; diag.reason = 'multiple-team-pair-candidates-without-time';
     return null;
   }
-  // Never choose arbitrarily between two equally plausible 88 matches.
-  if (second && second.score === best.score && second.source.id !== best.source.id) {
-    diag.ambiguous = true; diag.reason = 'equal-score-candidates';
+  if (second && second.source.id !== best.source.id && second.score >= best.score - 3) {
+    diag.ambiguous = true; diag.reason = 'close-score-candidates';
+    diag.candidateScores = candidates.slice(0, 3).map(function (item) {
+      return { id: item.source.id, score: item.score, direct: item.direct,
+        dateDiff: item.dayDiff, kickoffDiff: item.kickoffDiff, league: item.leagueRelation };
+    });
     return null;
   }
   diag.reason = 'matched'; diag.selectedSourceId = best.source.id;
+  diag.matchScore = best.score; diag.matchDirection = best.direct ? 'home-away' : 'reversed';
+  diag.leagueRelation = best.leagueRelation;
   return best.source;
 }
 async function attach88PlaybackSources(matches, prefetchedSourceMatches) {
@@ -1529,6 +1583,24 @@ function parsePlayPageLinks(html) {
   });
   return deduped;
 }
+function stableLineFingerprint(item) {
+  const url = clean(item && item.url).replace(/&amp;/gi, '&');
+  if (!url) return '';
+  function hash(seed) {
+    let h = seed >>> 0;
+    for (let i = 0; i < url.length; i++) {
+      h ^= url.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return ('00000000' + h.toString(16)).slice(-8);
+  }
+  return hash(2166136261) + hash(2246822519);
+}
+function lineEpisodeId(matchId, item) {
+  const fingerprint = stableLineFingerprint(item);
+  if (!fingerprint) fail('E_PARSE', '直播线路缺少有效地址');
+  return validMatchId(matchId) + '::h' + fingerprint;
+}
 async function sourceLinks(matchId) {
   const id = validMatchId(matchId), now = Date.now();
   const cached = sourceLinksCache[id];
@@ -1714,7 +1786,7 @@ export default {
           lines.push({ name: lineName,
             // 原生播放器以 episode.name 作为频道名称；不可留空，否则全部回退成“频道1”。
             // 保留原始索引，play() 按 sourceList 原顺序重新取对应线路。
-            episodes: [{ id: sourceMatchId + '::' + originalIndex, name: lineName }] });
+            episodes: [{ id: lineEpisodeId(sourceMatchId, link), name: lineName }] });
           const info = playerPageInfo(link.url);
           // 每条线路单独输出，避免十条候选被一条长 JSON 日志截断。
           host.log('足球直播线路候选：' + JSON.stringify({
@@ -1759,13 +1831,19 @@ export default {
   async play({ episodeId } = {}) {
     const value = clean(episodeId), split = value.indexOf('::');
     if (split <= 0) fail('E_PARSE', '比赛线路编号无效');
-    const matchId = validMatchId(value.slice(0, split)), indexText = value.slice(split + 2);
-    if (!/^\d{1,4}$/.test(indexText)) fail('E_PARSE', '线路序号无效');
-    const index = Number(indexText), links = await sourceLinks(matchId);
-    if (index >= links.length) fail('E_NOT_FOUND', '该线路已失效，请返回详情刷新线路');
-    const link = links[index];
+    const matchId = validMatchId(value.slice(0, split)), lineKey = value.slice(split + 2);
+    if (!/^h[0-9a-f]{16}$/i.test(lineKey)) {
+      fail('E_NOT_FOUND', '线路信息已更新，请返回赛事详情刷新线路后重试');
+    }
+    const links = await sourceLinks(matchId);
+    const fingerprint = lineKey.slice(1).toLowerCase();
+    const matched = links.filter(function (item) { return stableLineFingerprint(item) === fingerprint; });
+    if (matched.length !== 1) {
+      fail('E_NOT_FOUND', matched.length ? '线路标识冲突，请刷新线路列表' : '该线路已失效，请返回详情刷新线路');
+    }
+    const link = matched[0];
     const shapeInfo = safeUrlShape(link.url);
-    host.log('足球直播播放诊断：' + JSON.stringify({ matchId: matchId, lineIndex: index, lineName: clean(link.name), urlShape: shapeInfo }));
+    host.log('足球直播播放诊断：' + JSON.stringify({ matchId: matchId, lineKey: lineKey, lineName: clean(link.name), urlShape: shapeInfo }));
     const resolved = await hlsFromLink(link.url);
     if (!resolved) {
       const raw = clean(link.url);
