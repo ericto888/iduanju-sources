@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.7.1",
-      "description": "修复88看球国内线路④⑤解密后媒体域名未授权导致无法播放的问题。",
+      "version": "0.7.3",
+      "description": "足球直播：增加88看球十条线路逐条类型诊断，定位未识别的线路格式。",
       "category": "live",
       "author": "Eric"
     }
