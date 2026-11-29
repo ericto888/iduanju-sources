@@ -197,7 +197,7 @@ test("maps Japanese J League aliases and the 88 J1 league page to ESPN jpn.1", (
   ], leagues);
   assert.deepEqual(mapping[0], {
     espnLeagueId: "jpn.1",
-    standardLeagueId: "jpn1",
+    standardLeagueId: "日职联",
     sourceLeagueId: "133143",
     sourceLeagueName: "日职"
   });
