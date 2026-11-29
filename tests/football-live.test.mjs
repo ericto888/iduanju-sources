@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia },"
 );
 
 function loadPlugin() {
@@ -89,4 +89,55 @@ test("episode channel names are populated from the source line title", () => {
   const source = readFileSync(pluginPath, "utf8");
   assert.match(source, /episodes:\s*\[\{\s*id:\s*sourceMatchId\s*\+\s*'::'\s*\+\s*originalIndex,\s*name:\s*lineName\s*\}\]/);
   assert.doesNotMatch(source, /episodes:\s*\[\{[^}]*name:\s*''/);
+});
+
+test("matches common ESPN English abbreviations to 88 Chinese team names", () => {
+  const api = loadPlugin();
+  const pairs = [
+    ["Man Utd", "曼联"], ["Man City", "曼城"], ["Newcastle Utd", "纽卡斯尔联"],
+    ["Spurs", "托特纳姆热刺"], ["PSG", "巴黎圣日耳曼"],
+    ["Internazionale", "国际米兰"], ["Bayern München", "拜仁慕尼黑"],
+    ["Athletic Bilbao", "毕尔巴鄂竞技"], ["Sporting Lisbon", "葡萄牙体育"]
+  ];
+  for (const [a, b] of pairs) assert.equal(api.sameTeamName(a, b), true, a + " should map to " + b);
+});
+
+test("uses league, home-away direction, date and kickoff to disambiguate source fixtures", () => {
+  const api = loadPlugin();
+  const match = {
+    home: "Manchester United", away: "Liverpool",
+    league: "Premier League", date: "2026-11-29", kickoff: "20:00"
+  };
+  const sources = [
+    { id: "111", home: "利物浦", away: "曼联", league: "英超", date: "2026-11-29", kickoff: "20:00" },
+    { id: "222", home: "曼联", away: "利物浦", league: "英超", date: "2026-11-29", kickoff: "20:00" },
+    { id: "333", home: "曼联", away: "利物浦", league: "足总杯", date: "2026-11-29", kickoff: "22:00" }
+  ];
+  const diagnostics = {};
+  const selected = api.find88SourceMatch(match, sources, diagnostics);
+  assert.equal(selected && selected.id, "222");
+  assert.equal(diagnostics.reason, "matched");
+  assert.equal(diagnostics.matchDirection, "home-away");
+});
+
+test("rejects adjacent-day candidates without matching kickoff evidence", () => {
+  const api = loadPlugin();
+  const match = { home: "LAFC", away: "St. Louis City SC", date: "2026-11-29", kickoff: "" };
+  const sources = [{ id: "222", home: "洛杉矶FC", away: "圣路易斯城", date: "2026-11-30", kickoff: "" }];
+  const diagnostics = {};
+  assert.equal(api.find88SourceMatch(match, sources, diagnostics), null);
+  assert.equal(diagnostics.reason, "date-mismatch");
+});
+
+test("keeps a selected line stable when source ordering changes", () => {
+  const api = loadPlugin();
+  const first = { name: "国内线路 4", url: "https://play.88player.top/m3u8.html?url=https%3A%2F%2Fhello.ooo0ooo.top%2Flive%2F4672508.m3u8" };
+  const second = { name: "国内线路 5", url: "https://hello.ooo0ooo.top/live/other.m3u8" };
+  const id = api.lineEpisodeId("4672508", first);
+  const reordered = [second, first];
+  const fingerprint = id.split("::")[1].slice(1);
+  const resolved = reordered.filter(item => api.stableLineFingerprint(item) === fingerprint);
+  assert.equal(resolved.length, 1);
+  assert.equal(resolved[0].name, "国内线路 4");
+  assert.notEqual(api.stableLineFingerprint(first), api.stableLineFingerprint(second));
 });
