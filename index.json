@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.6.9",
-      "description": "足球直播：按可见赛事刷新比分，修复埃尔切球队映射，延长88赛事索引缓存并增加匹配诊断。",
+      "version": "0.7.0",
+      "description": "修复88赛事日期分组解析，补充美职联球队别名，提升直播线路匹配准确率。",
       "category": "live",
       "author": "Eric"
     }
