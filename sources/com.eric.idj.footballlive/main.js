@@ -1084,6 +1084,8 @@ const TEAM_CHINESE_NAMES = {
   newyorkcityfc:'纽约城',newyorkredbulls:'纽约红牛'
 };
 const TEAM_MATCH_ALIASES = {
+  'staderennais':'rennes','rennes':'rennes','雷恩':'rennes',
+  'toulousefc':'toulouse','toulouse':'toulouse','图卢兹':'toulouse',
   '曼联':'manchesterunited','曼彻斯特联':'manchesterunited','manutd':'manchesterunited',
   '曼城':'manchestercity','曼彻斯特城':'manchestercity','mancity':'manchestercity',
   '利兹':'leedsunited','利兹联':'leedsunited','leeds':'leedsunited',
