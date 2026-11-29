@@ -886,6 +886,7 @@ const TEAM_CHINESE_NAMES = {
   coventrycity:'考文垂',hullcity:'赫尔城',
   intermiami:'迈阿密国际',losangelesfc:'洛杉矶FC',losangelesgalaxy:'洛杉矶银河',
   stlouiscity:'圣路易斯城',
+  nagoyagrampus:'名古屋鲸八',avispafukuoka:'福冈黄蜂',
   seattlesounders:'西雅图海湾人',atlantaunited:'亚特兰大联',
   newyorkcityfc:'纽约城',newyorkredbulls:'纽约红牛'
 };
@@ -933,7 +934,12 @@ Object.assign(TEAM_MATCH_ALIASES, {
   ajaxamsterdam:'ajax', afcajax:'ajax',
   nycfc:'newyorkcityfc', newyorkcity:'newyorkcityfc',
   nyredbulls:'newyorkredbulls', newyorkredbull:'newyorkredbulls',
-  saintlouiscity:'stlouiscity'
+  saintlouiscity:'stlouiscity',
+  // Japanese J1 club names: ESPN English names ↔ 88 看球 Chinese display names.
+  nagoyagrampus:'nagoyagrampus','nagoyagrampuseight':'nagoyagrampus',
+  '名古屋鲸八':'nagoyagrampus','名古屋鲸鱼':'nagoyagrampus','名古屋鲸':'nagoyagrampus',
+  avispafukuoka:'avispafukuoka','avispa':'avispafukuoka',
+  '福冈黄蜂':'avispafukuoka','福岡黃蜂':'avispafukuoka'
 });
 const TEAM_CHINESE_TO_KEY = Object.create(null);
 Object.keys(TEAM_CHINESE_NAMES).forEach(function (key) {
@@ -1326,6 +1332,9 @@ async function get88SourceIndex() {
       fetchedLeaguePages: fetchedPages, failedLeaguePages: failedPages,
       mergedUniqueMatches: items.length,
       mappedMatchCount: items.filter(function (item) { return !!item.sourceLeagueSlug; }).length,
+      j1TeamSample: items.filter(function (item) { return item.sourceLeagueSlug === 'jpn.1'; }).slice(0, 20).map(function (item) {
+        return { id: item.id, home: item.home, away: item.away, date: item.date, kickoff: item.kickoff };
+      }),
       leaguePageSample: paths.slice(0, 12).map(function (item) { return item.name; })
     }));
     sourceIndexCache = { at: Date.now(), items: items };
