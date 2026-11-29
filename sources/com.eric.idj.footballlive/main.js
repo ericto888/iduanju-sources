@@ -816,40 +816,77 @@ function jrsKickoffSlot(text) {
   return { month: Number(m[1]), day: Number(m[2]), hour: Number(m[3]), minute: Number(m[4]) };
 }
 /// 用 App 传入的 liveMatch（ESPN 或 jrs 均可）在 jrs 赛程里找唯一一场比赛。
-/// 队名必须双匹配，联赛/日期/开赛时间用于消歧；无法唯一确认时返回 null，避免误播。
-function jrsFindMatch(items, liveMatch, slug) {
-  if (!Array.isArray(items) || !items.length || !liveMatch || !liveMatch.home || !liveMatch.away) return null;
+/// 任一球队命中即可进入候选；日期和开赛时间必须吻合，双队命中优先，歧义时拒绝匹配。
+function jrsFindMatch(items, liveMatch, slug, diagnostics) {
+  const diag = diagnostics || {};
+  function finish(reason, extra) {
+    diag.reason = reason;
+    if (extra) Object.keys(extra).forEach(function (key) { diag[key] = extra[key]; });
+    return null;
+  }
+  if (!Array.isArray(items) || !items.length || !liveMatch || !liveMatch.home || !liveMatch.away) return finish('invalid-input');
   const home = clean(liveMatch.home.name), away = clean(liveMatch.away.name);
-  if (!home || !away) return null;
-  const candidates = items.filter(function (item) {
-    const direct = sameTeamName(home, item.home) && sameTeamName(away, item.away);
-    const reverse = sameTeamName(home, item.away) && sameTeamName(away, item.home);
-    return direct || reverse;
-  });
-  if (!candidates.length) return null;
-  const leagueName = leagueChineseName({ slug: clean(slug || ''), name: clean(liveMatch.league) });
+  if (!home || !away) return finish('missing-team-name');
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean(liveMatch.matchDate));
   const kickoffMatch = /^(\d{1,2}):(\d{2})$/.exec(clean(liveMatch.kickoff));
-  let best = null, bestScore = -1, tied = false;
-  candidates.forEach(function (item) {
+  if (!dateMatch) return finish('missing-or-invalid-date');
+  const targetMinutes = kickoffMatch ? Number(kickoffMatch[1]) * 60 + Number(kickoffMatch[2]) : null;
+  const leagueName = leagueChineseName({ slug: clean(slug || ''), name: clean(liveMatch.league) });
+  const inspected = [], candidates = [];
+  items.forEach(function (item) {
+    if (!item || !item.home || !item.away) return;
+    const homeToHome = sameTeamName(home, item.home);
+    const homeToAway = sameTeamName(home, item.away);
+    const awayToHome = sameTeamName(away, item.home);
+    const awayToAway = sameTeamName(away, item.away);
+    const homeHit = homeToHome || homeToAway, awayHit = awayToHome || awayToAway;
+    if (!homeHit && !awayHit) return;
     const slot = jrsKickoffSlot(item.time);
-    let score = 1; // 队名已匹配
-    if (dateMatch && slot && Number(dateMatch[2]) === slot.month && Number(dateMatch[3]) === slot.day) score += 4;
-    if (kickoffMatch && slot && Number(kickoffMatch[1]) === slot.hour && Number(kickoffMatch[2]) === slot.minute) score += 2;
-    if (leagueName && item.league) {
-      const a = leagueName.toLowerCase(), b = item.league.toLowerCase();
-      if (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0) score += 2;
+    const dateOk = !!slot && Number(dateMatch[2]) === slot.month && Number(dateMatch[3]) === slot.day;
+    let timeDelta = null;
+    if (slot && targetMinutes !== null) {
+      const sourceMinutes = slot.hour * 60 + slot.minute;
+      const rawDelta = Math.abs(sourceMinutes - targetMinutes);
+      timeDelta = Math.min(rawDelta, 1440 - rawDelta);
     }
-    if (score > bestScore) { best = item; bestScore = score; tied = false; }
-    else if (score === bestScore) { tied = true; }
+    const timeOk = timeDelta !== null && timeDelta <= 15;
+    const dualTeam = homeHit && awayHit;
+    const direction = dualTeam ? ((homeToHome && awayToAway) ? 'home-away' : 'away-home') :
+      (homeHit ? 'home-team-only' : 'away-team-only');
+    const leagueMatch = !!(leagueName && item.league &&
+      (leagueName.toLowerCase() === item.league.toLowerCase() ||
+       leagueName.toLowerCase().indexOf(item.league.toLowerCase()) >= 0 ||
+       item.league.toLowerCase().indexOf(leagueName.toLowerCase()) >= 0));
+    const record = {
+      id: clean(item.id || item.steamId), home: clean(item.home), away: clean(item.away),
+      league: clean(item.league), time: clean(item.time), direction: direction,
+      dualTeam: dualTeam, dateOk: dateOk, timeDeltaMinutes: timeDelta, leagueMatch: leagueMatch
+    };
+    inspected.push(record);
+    if (dateOk && timeOk) candidates.push({ item: item, record: record });
   });
-  if (!best || tied) return null;
-  // 有日期信息时必须命中同一天，否则宁可放弃 jrs 也不误播。
-  if (dateMatch) {
-    const slot = jrsKickoffSlot(best.time);
-    if (!slot || Number(dateMatch[2]) !== slot.month || Number(dateMatch[3]) !== slot.day) return null;
+  diag.candidateCount = candidates.length;
+  diag.inspected = inspected.slice(0, 12);
+  if (!candidates.length) return finish('no-date-time-qualified-candidate', { inspectedCount: inspected.length });
+  candidates.forEach(function (candidate) {
+    candidate.score = (candidate.record.dualTeam ? 100 : 50) +
+      (candidate.record.leagueMatch ? 10 : 0) +
+      Math.max(0, 15 - candidate.record.timeDeltaMinutes);
+  });
+  candidates.sort(function (a, b) { return b.score - a.score; });
+  if (candidates.length > 1 && candidates[0].score === candidates[1].score) {
+    return finish('ambiguous-candidates', { topScore: candidates[0].score });
   }
-  return best;
+  if (!candidates[0].record.dualTeam && candidates.length > 1 &&
+      candidates[0].score - candidates[1].score < 10) {
+    return finish('ambiguous-single-team-candidates', { topScore: candidates[0].score });
+  }
+  diag.reason = 'matched';
+  diag.matchDirection = candidates[0].record.direction;
+  diag.matchType = candidates[0].record.dualTeam ? 'both-teams' : 'one-team';
+  diag.timeDeltaMinutes = candidates[0].record.timeDeltaMinutes;
+  diag.selectedId = clean(candidates[0].item.id || candidates[0].item.steamId);
+  return candidates[0].item;
 }
 function jrsLinesFromChannels(channels) {
   return channels.map(function (channel, index) {
