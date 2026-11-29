@@ -320,3 +320,22 @@ test("maps common 2026 Chinese Super League club names without conflating nation
   assert.equal(api.teamChineseName("Shanghai Port"), "上海海港");
   assert.equal(api.teamChineseName("Shanghai Shenhua"), "上海申花");
 });
+
+test("covers promoted and newly registered 2026/27 top-flight clubs", () => {
+  const api = loadPlugin();
+  const pairs = [
+    ["Coventry City", "考文垂"], ["Levante UD", "莱万特"],
+    ["Málaga CF", "马拉加"], ["Racing Santander", "桑坦德竞技"],
+    ["RC Deportivo", "拉科鲁尼亚"], ["Frosinone", "弗罗西诺内"],
+    ["AC Monza", "蒙扎"], ["Venezia FC", "威尼斯"],
+    ["1. FC Köln", "科隆"], ["SV Elversberg", "埃尔弗斯贝格"],
+    ["SC Paderborn 07", "帕德博恩"], ["Angers SCO", "昂热"],
+    ["AJ Auxerre", "欧塞尔"], ["Le Havre AC", "勒阿弗尔"],
+    ["Le Mans FC", "勒芒"], ["Paris FC", "巴黎FC"],
+    ["ESTAC Troyes", "特鲁瓦"], ["Liaoning Tieren", "辽宁铁人"]
+  ];
+  for (const [espn, source] of pairs) {
+    assert.equal(api.sameTeamName(espn, source), true, espn + " should map to " + source);
+    assert.equal(api.teamChineseName(espn), source, espn + " should display in Chinese");
+  }
+});
