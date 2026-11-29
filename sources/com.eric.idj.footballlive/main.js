@@ -1242,6 +1242,7 @@ async function loadApiMatches(leagueSlug, scoreWindow) {
   try { return await task; }
   finally { if (isAll) apiAllMatchesInflight = null; }
 }
+function validSourceMatchId(value) { return /^\d+$/.test(clean(value)); }
 function standardLeagueId(value) {
   const raw = clean(value);
   if (!raw) return '';
@@ -1306,7 +1307,7 @@ async function get88SourceIndex() {
     }
     const byId = Object.create(null), items = [];
     merged.forEach(function (match) {
-      if (!match || !/^\\d+$/.test(clean(match.id))) return;
+      if (!match || !validSourceMatchId(match.id)) return;
       const existing = byId[match.id];
       if (!existing) { byId[match.id] = match; items.push(match); return; }
       // 首页卡片可能没有联赛字段；用联赛页的权威归属补齐，避免去重时丢失映射。
