@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.7.10",
-      "description": "足球赛事中心：ESPN 赛程比分 + 88 看球直播源，修复日本J1球队名称匹配并增加诊断。",
+      "version": "0.7.11",
+      "description": "足球赛事中心：ESPN 动态联赛分类与赛程比分 + 88 看球直播源；增强日本 J1 赛事索引诊断。",
       "category": "live",
       "author": "Eric"
     }
