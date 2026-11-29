@@ -490,8 +490,9 @@ function safeUrlShape(rawUrl) {
 }
 function isAllowedMediaHost(host) {
   const h = clean(host).toLowerCase();
-  // Exact hosts and the observed ooo0ooo.top CDN subdomains.
+  // Exact hosts and the observed CDN subdomains (ooo0ooo.top / 71edge.com).
   return /(?:^|\.)ooo0ooo\.top$/.test(h) ||
+    /(?:^|\.)71edge\.com$/.test(h) ||
     h === 'rtmpcdn.com' || h === 'www.rtmpcdn.com' ||
     h === 'spl.tiyucdn.com' || h === 'hls.szsummer.cn' ||
     h === 'hlsz.yjjcfw.com' ||
