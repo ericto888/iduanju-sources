@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.10",
+  "version": "0.7.11",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "修复日本J1球队英文名与88中文队名匹配，增加球队样本诊断与回归测试。",
+  "description": "接入主程序动态联赛分类货架；增强88赛事索引球队样本与日本J1候选诊断。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
@@ -45,5 +45,8 @@
   "update": {
     "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
     "channel": "stable"
-  }
+  },
+  "homeFeatures": [
+    "categoryShelves"
+  ]
 }
