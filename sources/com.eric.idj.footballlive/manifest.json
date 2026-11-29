@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.21",
+  "version": "0.7.22",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "移除首页/分类能力，插件只保留搜索/详情/播放；App 首页不再加载足球货架，也就不会再请求 88 比分 API。",
+  "description": "插件按队名/联赛/日期把 ESPN 或 jrs 比赛匹配到 jrs sportsteam 赛事页，两个分支都能直接使用 jrs 线路；未命中时仍回退 88。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
@@ -21,6 +21,7 @@
       "m.sportsteam53.com",
       "m.jw1104.com",
       "play.jgdhds.com",
+      "im-imgs-bucket.oss-accelerate.aliyuncs.com",
       "worldcup26.ir"
     ],
     "media": [

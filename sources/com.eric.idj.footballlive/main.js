@@ -761,6 +761,111 @@ function sourceMode() {
   return 'auto';
 }
 
+// jrs 赛程索引：只用于把 ESPN / 赛程信息匹配到 sportsteam 赛事页（steamId），不请求比分。
+const JRS_INDEX_URL = 'https://im-imgs-bucket.oss-accelerate.aliyuncs.com/index.js';
+const JRS_INDEX_CACHE_MS = 60000;
+let jrsIndexCache = { at: 0, items: [] };
+let jrsIndexInflight = null;
+function jrsDecodeWrites(raw) {
+  let output = '', m;
+  // document.write 的参数里可能拼接 getPlayUrl(...)，因此按首个 `');` 结束，而不是只允许纯字符串。
+  const re = /document\.write\('([\s\S]*?)'\);/g;
+  while ((m = re.exec(raw)) !== null) {
+    output += m[1].replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+  }
+  return output;
+}
+function jrsParseIndex(raw) {
+  const html = jrsDecodeWrites(String(raw || ''));
+  const blocks = html.match(/<ul class="item play[^"]*"[^>]*data-lid="[^"]+"[\s\S]*?<\/ul>/gi) || [];
+  const items = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const text = blocks[i];
+    const lid = (/data-lid="([^"]+)"/i.exec(text) || [])[1] || '';
+    const parts = lid.split(',');
+    // data-lid = "<matchId>,<sportId>,<id2>"，只保留足球。
+    if (parts.length < 2 || parts[1] !== '1' || !parts[0]) continue;
+    const league = decodeHTML(((/<li class="lab_events"[^>]*>[\s\S]*?<span class="name">([^<]+)<\/span>/i.exec(text) || [])[1] || '')).trim();
+    const time = ((/<li class="lab_time">([^<]+)<\/li>/i.exec(text) || [])[1] || '').trim();
+    const home = decodeHTML(((/<li class="lab_team_home"[\s\S]*?<strong class="name">([^<]*)<\/strong>/i.exec(text) || [])[1] || '')).trim();
+    const away = decodeHTML(((/<li class="lab_team_away"[\s\S]*?<strong class="name">([^<]*)<\/strong>/i.exec(text) || [])[1] || '')).trim();
+    const steamId = ((/getPlayUrl\("line\d+",\s*"(\d+)"\)/i.exec(text) || [])[1] || '');
+    if (!home || !away) continue;
+    items.push({ id: parts[0], league: league, time: time, home: home, away: away, steamId: steamId });
+  }
+  return items;
+}
+async function jrsIndex() {
+  const now = Date.now();
+  if (now - jrsIndexCache.at < JRS_INDEX_CACHE_MS) return jrsIndexCache.items;
+  if (jrsIndexInflight) return jrsIndexInflight;
+  jrsIndexInflight = (async function () {
+    try {
+      const raw = await requestText(JRS_INDEX_URL + '?_=' + now, ORIGIN + '/');
+      const items = jrsParseIndex(raw);
+      jrsIndexCache = { at: Date.now(), items: items };
+      host.log('足球直播 jrs 赛程索引：' + JSON.stringify({ matches: items.length, withSteamId: items.filter(function (x) { return x.steamId; }).length }));
+      return items;
+    } finally { jrsIndexInflight = null; }
+  })();
+  return jrsIndexInflight;
+}
+function jrsKickoffSlot(text) {
+  const m = /^(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})$/.exec(clean(text));
+  if (!m) return null;
+  return { month: Number(m[1]), day: Number(m[2]), hour: Number(m[3]), minute: Number(m[4]) };
+}
+/// 用 App 传入的 liveMatch（ESPN 或 jrs 均可）在 jrs 赛程里找唯一一场比赛。
+/// 队名必须双匹配，联赛/日期/开赛时间用于消歧；无法唯一确认时返回 null，避免误播。
+function jrsFindMatch(items, liveMatch, slug) {
+  if (!Array.isArray(items) || !items.length || !liveMatch || !liveMatch.home || !liveMatch.away) return null;
+  const home = clean(liveMatch.home.name), away = clean(liveMatch.away.name);
+  if (!home || !away) return null;
+  const candidates = items.filter(function (item) {
+    const direct = sameTeamName(home, item.home) && sameTeamName(away, item.away);
+    const reverse = sameTeamName(home, item.away) && sameTeamName(away, item.home);
+    return direct || reverse;
+  });
+  if (!candidates.length) return null;
+  const leagueName = leagueChineseName({ slug: clean(slug || ''), name: clean(liveMatch.league) });
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean(liveMatch.matchDate));
+  const kickoffMatch = /^(\d{1,2}):(\d{2})$/.exec(clean(liveMatch.kickoff));
+  let best = null, bestScore = -1, tied = false;
+  candidates.forEach(function (item) {
+    const slot = jrsKickoffSlot(item.time);
+    let score = 1; // 队名已匹配
+    if (dateMatch && slot && Number(dateMatch[2]) === slot.month && Number(dateMatch[3]) === slot.day) score += 4;
+    if (kickoffMatch && slot && Number(kickoffMatch[1]) === slot.hour && Number(kickoffMatch[2]) === slot.minute) score += 2;
+    if (leagueName && item.league) {
+      const a = leagueName.toLowerCase(), b = item.league.toLowerCase();
+      if (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0) score += 2;
+    }
+    if (score > bestScore) { best = item; bestScore = score; tied = false; }
+    else if (score === bestScore) { tied = true; }
+  });
+  if (!best || tied) return null;
+  // 有日期信息时必须命中同一天，否则宁可放弃 jrs 也不误播。
+  if (dateMatch) {
+    const slot = jrsKickoffSlot(best.time);
+    if (!slot || Number(dateMatch[2]) !== slot.month || Number(dateMatch[3]) !== slot.day) return null;
+  }
+  return best;
+}
+function jrsLinesFromChannels(channels) {
+  return channels.map(function (channel, index) {
+    return { id: 'jrs-line-' + (index + 1), name: channel.name,
+      episodes: [{ id: 'jrs:' + channel.url, name: channel.name }] };
+  });
+}
+function jrsTitle(matchInfo) {
+  if (!matchInfo || !matchInfo.home || !matchInfo.away) return '足球赛事';
+  const home = teamChineseName(clean(matchInfo.home.name)) || clean(matchInfo.home.name);
+  const away = teamChineseName(clean(matchInfo.away.name)) || clean(matchInfo.away.name);
+  const league = leagueChineseName({ slug: '', name: clean(matchInfo.league) });
+  return [home + ' vs ' + away, league].filter(Boolean).join(' · ');
+}
+
+
 
 // worldcup26.ir 免费比分 API。只用于赛事数据；88看球 ID 仍是唯一播放线路 ID。
 const SCORE_API = 'https://worldcup26.ir/get/soccer';
@@ -2142,7 +2247,7 @@ export default {
     const size = 30, start = (p - 1) * size;
     return { items: filtered.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < filtered.length };
   },
-  async detail({ id } = {}) {
+  async detail({ id, liveMatch: matchInfo } = {}) {
     const value = clean(id), parts = value.split(':');
     host.log('足球直播详情来源：' + JSON.stringify({
       id: value, source: parts[0] === 'jrs' ? 'jrs' : '88', mode: sourceMode()
@@ -2155,20 +2260,44 @@ export default {
         host.log('足球直播 jrs 直连失败：sportsteam 赛事页未返回线路');
         fail('E_NOT_FOUND', 'jrs 直播线路暂不可用');
       }
-      const jrsLines = channels.map(function (channel, index) {
-        return { id: 'jrs-line-' + (index + 1), name: channel.name,
-          episodes: [{ id: 'jrs:' + channel.url, name: channel.name }] };
-      });
+      const jrsLines = jrsLinesFromChannels(channels);
       host.log('足球直播 jrs 直连线路：' + JSON.stringify({ steamId: parts[1], lines: jrsLines.length }));
-      return { title: '足球赛事', isLive: true,
+      return { title: jrsTitle(matchInfo), isLive: true,
         desc: '直播线路：' + jrsLines.length, lines: jrsLines };
     }
-    // 测试开关「仅 jrs」时禁用 88 赛事详情，让 App 只可能显示 jrs 线路。
-    if (sourceMode() === 'jrs') fail('E_NOT_FOUND', '插件已设置为仅 jrs，88 线路已停用');
     if (parts.length !== 3 || parts[0] !== 'api' || !/^[a-z0-9.-]+$/i.test(parts[1]) || !/^[A-Za-z0-9._-]{1,128}$/.test(parts[2])) {
       fail('E_PARSE', 'API 比赛编号无效');
     }
     const slug = parts[1], eventId = parts[2];
+    // ESPN / API 比赛也先尝试 jrs：按队名 + 联赛 + 日期在 jrs 赛程里匹配 steamId。
+    if (sourceMode() !== '88') {
+      try {
+        const items = await jrsIndex();
+        const found = jrsFindMatch(items, matchInfo, slug);
+        if (found && found.steamId) {
+          const channels = await jrsDetailLines(found.steamId);
+          if (channels.length) {
+            const jrsLines = jrsLinesFromChannels(channels);
+            host.log('足球直播 jrs(API) 匹配成功：' + JSON.stringify({
+              api: value, jrsId: found.id, steamId: found.steamId, league: found.league, time: found.time,
+              teams: [found.home, found.away], lines: jrsLines.length
+            }));
+            return { title: jrsTitle(matchInfo), isLive: true,
+              desc: '直播线路：' + jrsLines.length, lines: jrsLines };
+          }
+        } else {
+          host.log('足球直播 jrs(API) 未匹配：' + JSON.stringify({
+            api: value,
+            teams: matchInfo ? [matchInfo.home && matchInfo.home.name, matchInfo.away && matchInfo.away.name] : [],
+            league: matchInfo && matchInfo.league, date: matchInfo && matchInfo.matchDate, kickoff: matchInfo && matchInfo.kickoff
+          }));
+        }
+      } catch (e) {
+        host.log('足球直播 jrs(API) 匹配失败：' + clean(e && e.message ? e.message : e).slice(0, 160));
+      }
+    }
+    // 测试开关「仅 jrs」时禁用 88 赛事详情，让 App 只可能显示 jrs 线路。
+    if (sourceMode() === 'jrs') fail('E_NOT_FOUND', '插件已设置为仅 jrs，未匹配到 jrs 线路');
     const leagues = await scoreLeagues();
     const league = leagues.find(function (item) { return item.slug === slug; });
     if (!league) fail('E_NOT_FOUND', '找不到该场比赛所属联赛');

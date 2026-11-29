@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.7.21",
-      "description": "足球赛事中心：插件改为仅提供搜索/详情/播放，移除首页与分类能力，App 首页不再请求 88 比分 API。",
+      "version": "0.7.22",
+      "description": "足球赛事中心：插件按队名/联赛/日期把 ESPN 或 jrs 比赛匹配到 jrs 直连线路，两个分支共用；未命中自动回退 88。",
       "category": "live",
       "author": "Eric"
     }

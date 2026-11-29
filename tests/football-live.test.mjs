@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch },"
 );
 
 function loadPlugin(settings = {}) {
@@ -404,4 +404,24 @@ test("supports a test-only live source switch", () => {
   assert.equal(loadPlugin().sourceMode(), "auto");
   assert.equal(loadPlugin({ source: "仅 jrs" }).sourceMode(), "jrs");
   assert.equal(loadPlugin({ source: "仅 88" }).sourceMode(), "88");
+});
+
+test("matches ESPN fixtures to jrs steam ids by teams, league and date", () => {
+  const api = loadPlugin();
+  const raw = [
+    "document.write('<ul class=\"item play hot\" data-lid=\"4614433,1,4614433\">');",
+    "document.write('  <li class=\"lab_events\"><span class=\"name\">英超 </span></li>');",
+    "document.write('  <li class=\"lab_time\">11-29 20:00</li>');",
+    "document.write('  <li class=\"lab_team_home\"><strong class=\"name\">埃弗顿</strong></li>');",
+    "document.write('  <li class=\"lab_team_away\"><strong class=\"name\">利物浦</strong></li>');",
+    "document.write('  <a href=\"' + getPlayUrl(\"line1\", \"827852\") + '\"></a>');",
+    "document.write('</ul>');"
+  ].join("");
+  const items = api.jrsParseIndex(raw);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].steamId, "827852");
+  const liveMatch = { home: { name: "Everton" }, away: { name: "Liverpool" }, league: "Premier League", matchDate: "2026-11-29", kickoff: "20:00" };
+  assert.equal(api.jrsFindMatch(items, liveMatch, "eng.1").steamId, "827852");
+  assert.equal(api.jrsFindMatch(items, { ...liveMatch, matchDate: "2026-11-30" }, "eng.1"), null);
+  assert.equal(api.jrsFindMatch(items, { ...liveMatch, home: { name: "Arsenal" } }, "eng.1"), null);
 });
