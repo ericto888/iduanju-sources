@@ -477,6 +477,15 @@ function safeUrlShape(rawUrl) {
     queryKeys: queryKeys
   };
 }
+function isAllowedMediaHost(host) {
+  const h = clean(host).toLowerCase();
+  // Exact hosts observed in decoded 88-kanqiu HLS responses.
+  return /(?:^|\\.)ooo0ooo\\.top$/.test(h) ||
+    h === 'rtmpcdn.com' || h === 'www.rtmpcdn.com' ||
+    h === 'spl.tiyucdn.com' || h === 'hls.szsummer.cn' ||
+    h === 'hlsz.yjjcfw.com' ||
+    h === 'play.aarray.cn' || h === 'pul-tenm.gkykp.com';
+}
 async function hlsFromLink(rawUrl) {
   let url = clean(rawUrl);
   if (!url) return null;
@@ -489,9 +498,7 @@ async function hlsFromLink(rawUrl) {
     const value = clean(media).split('#')[0].replace(/^http:\/\//i, 'https://');
     if (!/^https:\/\//i.test(value) || !/\.m3u8(?:[?#]|$)/i.test(value)) return null;
     const h = hostOf(value);
-    // 仅允许已确认的公开 HLS CDN：原有 ooo0ooo 与 88 看球提供的 rtmpcdn。
-    const allowedHost = /(?:^|\.)ooo0ooo\.top$/.test(h) || h === 'rtmpcdn.com' || h === 'www.rtmpcdn.com' || h === 'spl.tiyucdn.com' || h === 'hls.szsummer.cn' || h === 'hlsz.yjjcfw.com';
-    if (!allowedHost) return null;
+    if (!isAllowedMediaHost(h)) return null;
     return { url: value, referer: referer || ORIGIN + '/' };
   }
 
