@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Eric的站源商店",
-  "updatedAt": "2026-11-29",
+  "updatedAt": "2026-11-30",
   "categories": [
     {
       "id": "video",
@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.7.23",
-      "description": "足球赛事中心：修复 RB莱比锡 等 jrs 拉丁前缀中文队名匹配，ESPN 与 jrs 比赛都能命中 jrs 直连线路。",
+      "version": "0.7.24",
+      "description": "ESPN 与 JRS、88 均支持任一球队跨主客队匹配，双队优先，并结合联赛、日期和开赛时间消歧。",
       "category": "live",
       "author": "Eric"
     }
