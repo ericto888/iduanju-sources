@@ -432,3 +432,77 @@ test("matches jrs latin-prefixed Chinese club names", () => {
   assert.equal(api.sameTeamName("SC Freiburg", "弗赖堡"), true);
   assert.equal(api.sameTeamName("RB Leipzig", "弗赖堡"), false);
 });
+
+
+test("matches JRS fixtures when either one of the two teams matches on either side", () => {
+  const api = loadPlugin();
+  const liveMatch = {
+    home: { name: "Toulouse" }, away: { name: "Stade Rennais" },
+    league: "French Ligue 1", matchDate: "2026-11-30", kickoff: "00:15"
+  };
+  const items = [
+    { id: "827864", steamId: "827864", home: "雷恩", away: "里尔", league: "法甲", time: "11-30 00:15" }
+  ];
+  const diagnostics = {};
+  const selected = api.jrsFindMatch(items, liveMatch, "fra.1", diagnostics);
+  assert.equal(selected && selected.steamId, "827864");
+  assert.equal(diagnostics.reason, "matched");
+  assert.equal(diagnostics.matchType, "one-team");
+  assert.equal(diagnostics.matchDirection, "away-team-only");
+});
+
+test("matches a single JRS team regardless of whether it is home or away", () => {
+  const api = loadPlugin();
+  const liveMatch = {
+    home: { name: "Toulouse" }, away: { name: "Stade Rennais" },
+    league: "French Ligue 1", matchDate: "2026-11-30", kickoff: "00:15"
+  };
+  const items = [
+    { id: "1", home: "图卢兹", away: "里尔", league: "法甲", time: "11-30 00:15" }
+  ];
+  const diagnostics = {};
+  assert.equal(api.jrsFindMatch(items, liveMatch, "fra.1", diagnostics).id, "1");
+  assert.equal(diagnostics.matchDirection, "home-team-only");
+});
+
+test("rejects one-team JRS matches outside the date or kickoff window", () => {
+  const api = loadPlugin();
+  const liveMatch = {
+    home: { name: "Toulouse" }, away: { name: "Stade Rennais" },
+    league: "French Ligue 1", matchDate: "2026-11-30", kickoff: "00:15"
+  };
+  assert.equal(api.jrsFindMatch([
+    { id: "1", home: "雷恩", away: "里尔", league: "法甲", time: "12-01 00:15" }
+  ], liveMatch, "fra.1"), null);
+  assert.equal(api.jrsFindMatch([
+    { id: "2", home: "雷恩", away: "里尔", league: "法甲", time: "11-30 01:00" }
+  ], liveMatch, "fra.1"), null);
+});
+
+test("rejects ambiguous one-team JRS candidates at the same kickoff", () => {
+  const api = loadPlugin();
+  const liveMatch = {
+    home: { name: "Toulouse" }, away: { name: "Stade Rennais" },
+    league: "French Ligue 1", matchDate: "2026-11-30", kickoff: "00:15"
+  };
+  const diagnostics = {};
+  const selected = api.jrsFindMatch([
+    { id: "1", home: "雷恩", away: "里尔", league: "法甲", time: "11-30 00:15" },
+    { id: "2", home: "雷恩", away: "南特", league: "法甲", time: "11-30 00:15" }
+  ], liveMatch, "fra.1", diagnostics);
+  assert.equal(selected, null);
+  assert.equal(diagnostics.reason, "ambiguous-candidates");
+});
+
+test("prefers a dual-team JRS match over a one-team candidate", () => {
+  const api = loadPlugin();
+  const liveMatch = {
+    home: { name: "Toulouse" }, away: { name: "Stade Rennais" },
+    league: "French Ligue 1", matchDate: "2026-11-30", kickoff: "00:15"
+  };
+  const selected = api.jrsFindMatch([
+    { id: "single", home: "图卢兹", away: "里尔", league: "法甲", time: "11-30 00:15" },
+    { id: "both", home: "雷恩", away: "图卢兹", league: "法甲", time: "11-30 00:15" }
+  ], liveMatch, "fra.1");
+  assert.equal(selected && selected.id, "both");
+});
