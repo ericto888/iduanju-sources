@@ -28,3 +28,5 @@ jobs:
         run: node --check sources/com.eric.idj.footballlive/main.js
       - name: Test XVideos stream extraction
         run: node --test tests/xvideos.test.mjs
+      - name: Test Football Live source matching
+        run: node --test tests/football-live.test.mjs
