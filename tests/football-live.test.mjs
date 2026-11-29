@@ -423,7 +423,7 @@ test("matches ESPN fixtures to jrs steam ids by teams, league and date", () => {
   const liveMatch = { home: { name: "Everton" }, away: { name: "Liverpool" }, league: "Premier League", matchDate: "2026-11-29", kickoff: "20:00" };
   assert.equal(api.jrsFindMatch(items, liveMatch, "eng.1").steamId, "827852");
   assert.equal(api.jrsFindMatch(items, { ...liveMatch, matchDate: "2026-11-30" }, "eng.1"), null);
-  assert.equal(api.jrsFindMatch(items, { ...liveMatch, home: { name: "Arsenal" } }, "eng.1"), null);
+  assert.equal(api.jrsFindMatch(items, { ...liveMatch, home: { name: "Arsenal" }, away: { name: "Chelsea" } }, "eng.1"), null);
 });
 
 test("matches jrs latin-prefixed Chinese club names", () => {
