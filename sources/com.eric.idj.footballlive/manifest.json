@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.18",
+  "version": "0.7.19",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "新增「直播来源」设置：自动（jrs 优先，88 回退）/ 仅 jrs / 仅 88，便于测试 jrs 直连；默认仍为自动。",
+  "description": "增加 jrs/88 线路来源日志：可确认赛事详情是否走 jrs 直连、命中多少条线路，以及播放解析结果。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",

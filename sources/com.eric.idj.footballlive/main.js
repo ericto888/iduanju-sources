@@ -733,9 +733,21 @@ async function jrsDetailLines(steamId) {
   for (let i = 0; i < JRS_PLAYER_BASES.length; i++) {
     const base = JRS_PLAYER_BASES[i];
     let html = '';
-    try { html = await requestText(base + '/play/steam' + steamId + '.html', base + '/'); } catch (_) {}
+    try {
+      html = await requestText(base + '/play/steam' + steamId + '.html', base + '/');
+      host.log('足球直播 jrs 赛事页：' + JSON.stringify({ steamId: steamId, base: base, pageLength: html.length }));
+    } catch (e) {
+      host.log('足球直播 jrs 赛事页失败：' + JSON.stringify({
+        steamId: steamId, base: base, error: clean(e && e.message ? e.message : e).slice(0, 120)
+      }));
+    }
     if (!html) continue;
     const channels = jrsChannelLines(html, base);
+    host.log('足球直播 jrs 线路解析：' + JSON.stringify({
+      steamId: steamId, base: base, channels: channels.length,
+      names: channels.map(function (c) { return c.name; }),
+      paths: channels.map(function (c) { return c.url.replace(/^https?:\/\/[^/]+/i, ''); })
+    }));
     if (channels.length) return channels;
   }
   return [];
@@ -2125,11 +2137,17 @@ export default {
   },
   async detail({ id } = {}) {
     const value = clean(id), parts = value.split(':');
+    host.log('足球直播详情来源：' + JSON.stringify({
+      id: value, source: parts[0] === 'jrs' ? 'jrs' : '88', mode: sourceMode()
+    }));
     // jrs 赛程直连：`jrs:<steamId>` 直接解析 sportsteam 赛事页，不依赖 88 的队名匹配。
     if (parts.length === 2 && parts[0] === 'jrs' && /^\d{4,12}$/.test(parts[1])) {
       if (sourceMode() === '88') fail('E_UNSUPPORTED', '插件已设置为仅 88，jrs 线路已停用');
       const channels = await jrsDetailLines(parts[1]);
-      if (!channels.length) fail('E_NOT_FOUND', 'jrs 直播线路暂不可用');
+      if (!channels.length) {
+        host.log('足球直播 jrs 直连失败：sportsteam 赛事页未返回线路');
+        fail('E_NOT_FOUND', 'jrs 直播线路暂不可用');
+      }
       const jrsLines = channels.map(function (channel, index) {
         return { id: 'jrs-line-' + (index + 1), name: channel.name,
           episodes: [{ id: 'jrs:' + channel.url, name: channel.name }] };
@@ -2265,7 +2283,11 @@ export default {
     if (/^jrs:https?:\/\//i.test(value)) {
       const rawUrl = value.slice(4);
       const resolvedJrs = await hlsFromLink(rawUrl);
-      if (!resolvedJrs) fail('E_UNSUPPORTED', '该线路暂不支持：' + (hostOf(rawUrl) || '未知域名'));
+      if (!resolvedJrs) {
+        host.log('足球直播 jrs 播放失败：' + JSON.stringify(safeUrlShape(rawUrl)));
+        fail('E_UNSUPPORTED', '该线路暂不支持：' + (hostOf(rawUrl) || '未知域名'));
+      }
+      host.log('足球直播 jrs 播放成功：' + JSON.stringify(safeUrlShape(resolvedJrs.url)));
       return { streams: [{ name: '足球直播', url: resolvedJrs.url, format: 'hls',
         headers: { Referer: resolvedJrs.referer, 'User-Agent': UA } }] };
     }
