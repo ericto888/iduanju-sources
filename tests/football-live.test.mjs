@@ -504,7 +504,7 @@ test("prefers a dual-team JRS match over a one-team candidate", () => {
     { id: "single", home: "图卢兹", away: "里尔", league: "法甲", time: "11-30 00:15" },
     { id: "both", home: "雷恩", away: "图卢兹", league: "法甲", time: "11-30 00:15" }
   ], liveMatch, "fra.1");
-  assert.equal(selected && selected.id, "1002");
+  assert.equal(selected && selected.id, "both");
 });
 
 
