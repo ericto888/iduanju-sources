@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories },"
 );
 
 function loadPlugin() {
@@ -181,6 +181,21 @@ test("prefers confirmed league ID mapping and rejects a cross-league same-team c
   assert.equal(diagnostics.leagueRelation, "mapped-id");
 });
 
+
+test("builds native dynamic league categories from the live ESPN league catalog", () => {
+  const api = loadPlugin();
+  const categories = api.apiLeagueCategories([
+    { slug: "eng.1", name: "Premier League" },
+    { slug: "jpn.1", name: "J1 League" },
+    { slug: "usa.1", name: "Major League Soccer" }
+  ]);
+  assert.deepEqual(categories.map(({ id, name }) => ({ id, name })), [
+    { id: "all", name: "全部足球" },
+    { id: "eng.1", name: "英超" },
+    { id: "jpn.1", name: "日职联" },
+    { id: "usa.1", name: "美职联" }
+  ]);
+});
 
 test("maps Japanese J League aliases and the 88 J1 league page to ESPN jpn.1", () => {
   const api = loadPlugin();
