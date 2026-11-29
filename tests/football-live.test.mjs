@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus },"
 );
 
 function loadPlugin() {
@@ -348,6 +348,35 @@ test("covers promoted and newly registered 2026/27 top-flight clubs", () => {
     assert.equal(api.sameTeamName(espn, source), true, espn + " should map to " + source);
     assert.equal(api.teamChineseName(espn), source, espn + " should display in Chinese");
   }
+});
+
+test("refreshes a cached detail snapshot with the latest API score and status", () => {
+  const api = loadPlugin();
+  const target = {
+    id: "api:eng.1:401877524", apiLeague: "eng.1", apiEventId: "401877524",
+    home: "Manchester United", away: "Liverpool", status: "upcoming",
+    homeScore: 0, awayScore: 0, sourceMatchId: "4672508"
+  };
+  const fresh = {
+    id: "api:eng.1:401877524", apiLeague: "eng.1", apiEventId: "401877524",
+    home: "Manchester United", away: "Liverpool", status: "live",
+    homeScore: 2, awayScore: 1, elapsedTime: "67'"
+  };
+  const result = api.mergeApiMatchSnapshot(target, fresh);
+  assert.equal(result.status, "live");
+  assert.equal(result.homeScore, 2);
+  assert.equal(result.awayScore, 1);
+  assert.equal(result.elapsedTime, "67'");
+  assert.equal(result.sourceMatchId, "4672508");
+});
+
+test("does not merge a different API event or league into a cached detail snapshot", () => {
+  const api = loadPlugin();
+  const target = { id: "api:eng.1:1", apiLeague: "eng.1", apiEventId: "1", status: "upcoming" };
+  const wrongEvent = { id: "api:eng.1:2", apiLeague: "eng.1", apiEventId: "2", status: "live" };
+  const wrongLeague = { id: "api:esp.1:1", apiLeague: "esp.1", apiEventId: "1", status: "live" };
+  assert.equal(api.mergeApiMatchSnapshot(target, wrongEvent).status, "upcoming");
+  assert.equal(api.mergeApiMatchSnapshot(target, wrongLeague).status, "upcoming");
 });
 
 test("orders home fixtures as live, upcoming, postponed, then finished", () => {
