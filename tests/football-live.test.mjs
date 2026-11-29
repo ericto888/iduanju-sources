@@ -294,6 +294,9 @@ test("maps senior men's national teams between ESPN English names and 88 Chinese
     assert.equal(api.sameTeamName(espn, source), true, espn + " should map to " + source);
   }
   assert.equal(api.teamChineseName("Argentina"), "阿根廷");
+  assert.equal(api.teamChineseName("China PR"), "中国");
+  assert.equal(api.teamChineseName("Korea DPR"), "朝鲜");
+  assert.equal(api.teamChineseName("Man Utd"), "曼联");
   assert.equal(api.sameTeamName("China PR", "中国"), true);
   assert.equal(api.sameTeamName("Argentina Women", "阿根廷"), false);
   assert.equal(api.sameTeamName("Argentina U20", "阿根廷"), false);
