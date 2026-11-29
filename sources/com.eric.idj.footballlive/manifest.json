@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "修复88看球国内线路④⑤解密后媒体域名未授权导致无法播放的问题。",
+  "description": "增加88看球赛事页多线路发现，与线路接口双通道合并去重。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
