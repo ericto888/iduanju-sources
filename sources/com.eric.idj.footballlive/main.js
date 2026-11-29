@@ -1231,6 +1231,26 @@ async function loadApiMatches(leagueSlug, scoreWindow) {
   try { return await task; }
   finally { if (isAll) apiAllMatchesInflight = null; }
 }
+function standardLeagueId(value) {
+  const raw = clean(value);
+  if (!raw) return '';
+  const canonical = leagueChineseName(raw);
+  return clean(canonical || raw).toLowerCase().replace(/[^a-z0-9\\u4e00-\\u9fff]/g, '');
+}
+function build88LeagueMapping(paths, scoreLeagueRecords) {
+  const records = Array.isArray(scoreLeagueRecords) ? scoreLeagueRecords : [];
+  return (paths || []).map(function (entry) {
+    const idMatch = /\\/match\\/(\\d+)\\/live/.exec(clean(entry && entry.path));
+    const espnLeagueId = leagueForMatch(entry && entry.name, records);
+    const espnLeague = records.find(function (league) { return league.slug === espnLeagueId; });
+    return {
+      espnLeagueId: espnLeagueId || '',
+      standardLeagueId: espnLeague ? standardLeagueId(espnLeague.slug) : standardLeagueId(entry && entry.name),
+      sourceLeagueId: idMatch ? idMatch[1] : '',
+      sourceLeagueName: clean(entry && entry.name)
+    };
+  }).filter(function (item) { return !!item.sourceLeagueId; });
+}
 async function get88SourceIndex() {
   if (Date.now() - sourceIndexCache.at < SOURCE_INDEX_CACHE_MS) return sourceIndexCache.items;
   if (sourceIndexInflight) return sourceIndexInflight;
@@ -1238,6 +1258,14 @@ async function get88SourceIndex() {
     const homeHtml = await requestText(ORIGIN + '/', ORIGIN + '/');
     const homeItems = parseMatches(homeHtml, '88直播源', true);
     const paths = discoverFootballLeaguePaths(homeHtml);
+    let scoreLeagueRecords = [];
+    try { scoreLeagueRecords = await scoreLeagues(); }
+    catch (e) { host.log('足球直播 ESPN 联赛目录读取失败，暂用名称匹配：' + clean(e && e.message ? e.message : e)); }
+    const leagueMappings = build88LeagueMapping(paths, scoreLeagueRecords);
+    const mappingByPathId = Object.create(null);
+    leagueMappings.forEach(function (mapping) {
+      mappingByPathId[mapping.sourceLeagueId] = mapping;
+    });
     const merged = homeItems.slice();
     let fetchedPages = 0, failedPages = 0;
     for (let i = 0; i < paths.length; i += 5) {
@@ -1245,7 +1273,15 @@ async function get88SourceIndex() {
       const pages = await Promise.all(batch.map(async function (entry) {
         try {
           const html = await requestText(ORIGIN + entry.path, ORIGIN + '/');
-          return parseMatches(html, entry.name, true);
+          const pageIdMatch = /\\/match\\/(\\d+)\\/live/.exec(entry.path);
+          const mapping = pageIdMatch && mappingByPathId[pageIdMatch[1]];
+          return parseMatches(html, entry.name, true).map(function (match) {
+            match.sourceLeagueId = mapping ? mapping.sourceLeagueId : (pageIdMatch ? pageIdMatch[1] : '');
+            match.sourceLeagueName = entry.name;
+            match.sourceLeagueSlug = mapping ? mapping.espnLeagueId : '';
+            match.standardLeagueId = mapping ? mapping.standardLeagueId : standardLeagueId(entry.name);
+            return match;
+          });
         } catch (e) {
           failedPages++;
           host.log('足球直播 88联赛页读取失败：' + JSON.stringify({
@@ -1257,15 +1293,27 @@ async function get88SourceIndex() {
       }));
       pages.forEach(function (items) { fetchedPages++; merged.push.apply(merged, items); });
     }
-    const seen = Object.create(null), items = [];
+    const byId = Object.create(null), items = [];
     merged.forEach(function (match) {
-      if (!match || !/^\d+$/.test(clean(match.id)) || seen[match.id]) return;
-      seen[match.id] = true; items.push(match);
+      if (!match || !/^\\d+$/.test(clean(match.id))) return;
+      const existing = byId[match.id];
+      if (!existing) { byId[match.id] = match; items.push(match); return; }
+      // 首页卡片可能没有联赛字段；用联赛页的权威归属补齐，避免去重时丢失映射。
+      ['sourceLeagueId','sourceLeagueName','sourceLeagueSlug','standardLeagueId'].forEach(function (key) {
+        if (!existing[key] && match[key]) existing[key] = match[key];
+      });
     });
+    host.log('足球直播 ESPN↔88联赛映射：' + JSON.stringify({
+      discovered88Leagues: paths.length,
+      mappedLeagues: leagueMappings.filter(function (item) { return !!item.espnLeagueId; }).length,
+      unmapped88Leagues: leagueMappings.filter(function (item) { return !item.espnLeagueId; }).map(function (item) { return item.sourceLeagueName; }).slice(0, 20),
+      sample: leagueMappings.slice(0, 12)
+    }));
     host.log('足球直播 88赛事索引构建：' + JSON.stringify({
       homepageMatches: homeItems.length, discoveredLeaguePages: paths.length,
       fetchedLeaguePages: fetchedPages, failedLeaguePages: failedPages,
       mergedUniqueMatches: items.length,
+      mappedMatchCount: items.filter(function (item) { return !!item.sourceLeagueSlug; }).length,
       leaguePageSample: paths.slice(0, 12).map(function (item) { return item.name; })
     }));
     sourceIndexCache = { at: Date.now(), items: items };
@@ -1329,12 +1377,21 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
       diag.dateMismatch++; return;
     }
     const sourceLeague = normalizedLeagueToken(source.league);
+    const sourceLeagueSlug = clean(source.sourceLeagueSlug);
     let leagueRelation = 'unknown';
-    if (apiLeague && sourceLeague && sourceLeague !== normalizedLeagueToken('88直播源')) {
+    // 已建立 ESPN slug ↔ 88 联赛页 ID 的映射时，优先按联赛 ID 约束；
+    // 仅当两侧都已确认映射时才排除跨联赛候选，未映射数据仍走旧评分兜底。
+    if (apiMatch.apiLeague && sourceLeagueSlug) {
+      if (clean(apiMatch.apiLeague) !== sourceLeagueSlug) {
+        diag.leagueConflict++; diag.leagueIdMismatch = (diag.leagueIdMismatch || 0) + 1;
+        return;
+      }
+      score += 14; leagueRelation = 'mapped-id'; diag.leagueMatched++;
+    } else if (apiLeague && sourceLeague && sourceLeague !== normalizedLeagueToken('88直播源')) {
       if (apiLeague === sourceLeague) {
-        score += 8; leagueRelation = 'same'; diag.leagueMatched++;
+        score += 8; leagueRelation = 'same-name'; diag.leagueMatched++;
       } else {
-        score -= 5; leagueRelation = 'different'; diag.leagueConflict++;
+        score -= 5; leagueRelation = 'different-name'; diag.leagueConflict++;
       }
     }
     candidates.push({ source: source, score: score, hasTimeEvidence: hasTimeEvidence,
