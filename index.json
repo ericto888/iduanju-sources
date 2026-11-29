@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.7.0",
-      "description": "修复88赛事日期分组解析，补充美职联球队别名，提升直播线路匹配准确率。",
+      "version": "0.7.1",
+      "description": "修复88看球国内线路④⑤解密后媒体域名未授权导致无法播放的问题。",
       "category": "live",
       "author": "Eric"
     }
