@@ -513,23 +513,15 @@ async function hlsFromLink(rawUrl) {
   }
 
   const playerHost = hostOf(url);
-  // 仅解析 88 看球公开播放器页，不执行页面脚本。
+  // 88 看球有多种包装路径（不只有 /m3u8.html）；只提取明确的媒体参数，
+  // 最终仍由 acceptedMedia 的 HTTPS + CDN 白名单校验，不执行网页脚本。
   if (playerHost !== '88player.top' && !playerHost.endsWith('.88player.top')) return null;
-  const query = /\?([^#]*)/.exec(url);
-  const params = query ? query[1].split('&') : [];
-  for (let i = 0; i < params.length; i++) {
-    const eq = params[i].indexOf('=');
-    if (eq < 0) continue;
-    const key = params[i].slice(0, eq).toLowerCase();
-    let value = params[i].slice(eq + 1);
-    if (key !== 'url' && key !== 'embed') continue;
-    try { value = decodeURIComponent(value.replace(/\+/g, '%20')); } catch (_) {}
-    if (key === 'embed') {
-      try { value = decodeBase64Utf8(value); } catch (_) { continue; }
-    }
-    const resolved = acceptedMedia(value, url);
+  const wrappedMedia = extract88PlayerMedia(url);
+  if (wrappedMedia) {
+    const resolved = acceptedMedia(wrappedMedia, url);
     if (resolved) return resolved;
   }
+
   return null;
 }
 
@@ -1453,20 +1445,50 @@ function validMatchId(id) {
   if (!/^\d{1,12}$/.test(value)) fail('E_PARSE', '比赛编号无效');
   return value;
 }
+function queryParameter(rawUrl, wanted) {
+  const match = /\?([^#]*)/.exec(clean(rawUrl));
+  if (!match) return '';
+  const parts = match[1].split('&');
+  for (let i = 0; i < parts.length; i++) {
+    const eq = parts[i].indexOf('=');
+    if (eq < 0) continue;
+    let key = parts[i].slice(0, eq), value = parts[i].slice(eq + 1);
+    try { key = decodeURIComponent(key.replace(/\+/g, '%20')); } catch (_) {}
+    if (key.toLowerCase() !== wanted.toLowerCase()) continue;
+    for (let pass = 0; pass < 3; pass++) {
+      let decoded = value;
+      try { decoded = decodeURIComponent(value.replace(/\+/g, '%20')); } catch (_) {}
+      if (decoded === value) break;
+      value = decoded;
+    }
+    return value;
+  }
+  return '';
+}
+function extract88PlayerMedia(rawUrl) {
+  const raw = clean(rawUrl), h = hostOf(raw);
+  if (!(h === '88player.top' || h.endsWith('.88player.top'))) return '';
+  const direct = queryParameter(raw, 'url') || queryParameter(raw, 'src');
+  if (direct) return direct;
+  const embed = queryParameter(raw, 'embed');
+  if (embed) {
+    try { return decodeBase64Utf8(embed); } catch (_) {}
+  }
+  return '';
+}
 function isPotentiallyPlayableLink(rawUrl) {
   const raw = clean(rawUrl);
   if (!raw) return false;
   if (/^https?:\/\//i.test(raw) && /\.m3u8(?:[?#]|$)/i.test(raw)) {
-    const h = hostOf(raw);
-    return /(?:^|\.)ooo0ooo\.top$/.test(h) || h === 'rtmpcdn.com' ||
-      h === 'www.rtmpcdn.com' || h === 'spl.tiyucdn.com' ||
-      h === 'hls.szsummer.cn' || h === 'hlsz.yjjcfw.com';
+    return isAllowedMediaHost(hostOf(raw));
   }
   if (playerPageInfo(raw)) return true;
-  const h = hostOf(raw);
-  return (h === '88player.top' || h.endsWith('.88player.top')) &&
-    /\/m3u8\.html(?:[?#]|$)/i.test(raw);
+  // 88player 的包装地址路径并不固定，按 URL 参数识别，而不是只认 /m3u8.html。
+  const wrapped = extract88PlayerMedia(raw);
+  return !!wrapped && /^https?:\/\//i.test(wrapped) &&
+    /\.m3u8(?:[?#]|$)/i.test(wrapped) && isAllowedMediaHost(hostOf(wrapped));
 }
+
 const SOURCE_LINK_CACHE_MS = 60000;
 const sourceLinksCache = Object.create(null);
 const sourceLinksInflight = Object.create(null);
@@ -1688,9 +1710,11 @@ export default {
         const sourceList = await sourceLinks(sourceMatchId);
         sourceList.forEach(function (link, originalIndex) {
           const accepted = isPotentiallyPlayableLink(link.url);
-          lines.push({ name: clean(link.name) || ('线路 ' + (originalIndex + 1)),
+          const lineName = clean(link.name) || ('线路 ' + (originalIndex + 1));
+          lines.push({ name: lineName,
+            // 原生播放器以 episode.name 作为频道名称；不可留空，否则全部回退成“频道1”。
             // 保留原始索引，play() 按 sourceList 原顺序重新取对应线路。
-            episodes: [{ id: sourceMatchId + '::' + originalIndex, name: '' }] });
+            episodes: [{ id: sourceMatchId + '::' + originalIndex, name: lineName }] });
           const info = playerPageInfo(link.url);
           // 每条线路单独输出，避免十条候选被一条长 JSON 日志截断。
           host.log('足球直播线路候选：' + JSON.stringify({
