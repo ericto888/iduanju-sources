@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.16",
+  "version": "0.7.17",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "新增 jgdhds 播放域（mgxl/wlive/wen/pao）与 jrs steamId 直连线路；保留 88 看球作为回退。",
+  "description": "修复赛事详情页比分与状态刷新不同步；详情打开时强制刷新当前赛事比分。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
