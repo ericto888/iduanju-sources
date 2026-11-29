@@ -891,7 +891,7 @@ const TEAM_MATCH_ALIASES = {
   'spurs':'tottenhamhotspur','赫尔':'hullcity','赫尔城':'hullcity','hull':'hullcity',
   '诺丁汉森林':'nottinghamforest','nottmforest':'nottinghamforest',
   '巴黎':'parissaintgermain','国米':'inter','国际米兰':'inter','intermilan':'inter',
-  'lafc':'losangelesfc','losangelesfootballclub':'losangelesfc',
+  'lafc':'losangelesfc','losangeles':'losangelesfc','losangelesfootballclub':'losangelesfc',
   'stlcity':'stlouiscity','saintlouiscity':'stlouiscity','圣路易斯城':'stlouiscity',
   'ac米兰':'milan','acmilan':'milan','皇马':'realmadrid','巴萨':'barcelona',
   '马竞':'atleticomadrid','atleticodemadrid':'atleticomadrid','毕尔巴鄂':'athleticclub','狼队':'wolves',
