@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, explicit88SourceId },"
 );
 
 function loadPlugin() {
@@ -247,4 +247,14 @@ test("retains numeric 88 match IDs when building the source index", () => {
   const api = loadPlugin();
   for (const id of ["7", "133143", "4672508"]) assert.equal(api.validSourceMatchId(id), true, id);
   for (const id of ["", "abc", "133143x", "  "]) assert.equal(api.validSourceMatchId(id), false, id);
+});
+
+test("uses a narrowly validated direct 88 mapping for the confirmed J1 fixture", () => {
+  const api = loadPlugin();
+  const match = { apiEventId: "401877524", apiLeague: "jpn.1", league: "Japanese J.League",
+    home: "Machida Zelvia", away: "Tokyo Verdy 1969", date: "2026-11-29", kickoff: "15:00" };
+  assert.equal(api.explicit88SourceId(match), "133147");
+  assert.equal(api.explicit88SourceId({ ...match, date: "2026-11-30" }), "");
+  assert.equal(api.explicit88SourceId({ ...match, away: "Kawasaki Frontale" }), "");
+  assert.equal(api.explicit88SourceId({ ...match, apiLeague: "eng.1" }), "");
 });
