@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.20",
+  "version": "0.7.21",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "「仅 jrs」测试模式下同时停用首页/分类/搜索的 88 比分 API（worldcup26.ir），只保留 jrs 直播链路与来源日志。",
+  "description": "移除首页/分类能力，插件只保留搜索/详情/播放；App 首页不再加载足球货架，也就不会再请求 88 比分 API。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
@@ -40,8 +40,6 @@
     "login": false
   },
   "capabilities": [
-    "home",
-    "category",
     "search",
     "detail",
     "play"
@@ -62,8 +60,5 @@
   "update": {
     "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
     "channel": "stable"
-  },
-  "homeFeatures": [
-    "categoryShelves"
-  ]
+  }
 }
