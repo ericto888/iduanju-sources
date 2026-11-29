@@ -293,6 +293,7 @@ test("maps senior men's national teams between ESPN English names and 88 Chinese
     assert.equal(api.sameTeamName(espn, source), true, espn + " should map to " + source);
   }
   assert.equal(api.teamChineseName("Argentina"), "阿根廷");
+  assert.equal(api.sameTeamName("China PR", "中国"), true);
   assert.equal(api.sameTeamName("Argentina Women", "阿根廷"), false);
   assert.equal(api.sameTeamName("Argentina U20", "阿根廷"), false);
 });
@@ -312,4 +313,6 @@ test("maps common 2026 Chinese Super League club names without conflating nation
     assert.equal(api.sameTeamName(espn, source), true, espn + " should map to " + source);
   }
   assert.equal(api.sameTeamName("Shanghai Port", "中国"), false);
+  assert.equal(api.teamChineseName("Shanghai Port"), "上海海港");
+  assert.equal(api.teamChineseName("Shanghai Shenhua"), "上海申花");
 });
