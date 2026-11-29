@@ -958,7 +958,7 @@ Object.assign(TEAM_MATCH_ALIASES, {
   wolvesfc:'wolves', wolverhampton:'wolves',
   brightonhove:'brighton', brightonandhove:'brighton',
   nottingham:'nottinghamforest', forest:'nottinghamforest',
-  psg:'parissaintgermain', parissg:'parissaintgermain', parisfc:'parissaintgermain',
+  psg:'parissaintgermain', parissg:'parissaintgermain', parisfc:'parisfc',
   intermilano:'inter', internazionale:'inter', fcinter:'inter',
   bayernmuenchen:'bayernmunich', bayernmunchen:'bayernmunich',
   bvb:'borussiadortmund',
@@ -1088,20 +1088,26 @@ Object.assign(TEAM_MATCH_ALIASES, {
   '考文垂':'coventrycity','coventry':'coventrycity','coventrycityfc':'coventrycity',
   '莱万特':'levante','levanteud':'levante',
   '马拉加':'malaga','malagacf':'malaga',
-  '桑坦德竞技':'racingsantander','racing santander':'racingsantander','racingclub':'racingsantander',
+  '桑坦德竞技':'racingsantander','racingsantander':'racingsantander',
   '拉科鲁尼亚':'deportivolacoruna','deportivodelacoruna':'deportivolacoruna','deportivo':'deportivolacoruna',
   '弗罗西诺内':'frosinone','frosinonecalcio':'frosinone',
   '蒙扎':'monza','acmonza':'monza',
   '威尼斯':'venezia','veneziafc':'venezia',
-  '科隆':'koln','fc koln':'koln','1fckoln':'koln','cologne':'koln',
+  '科隆':'koln','fckoln':'koln','1fckoln':'koln','1koln':'koln','cologne':'koln',
   '埃尔弗斯贝格':'elversberg','svelversberg':'elversberg',
-  '帕德博恩':'paderborn','scpaderborn':'paderborn',
+  'tsghoffenheim':'hoffenheim','bayer04leverkusen':'bayerleverkusen','sportfreiburg':'freiburg',
+  'hamburger':'hamburg','1fsvmainz05':'mainz','fsvmainz05':'mainz','1unionberlin':'unionberlin',
+  'stadebrestois29':'brest','losclille':'lille','olympiquelyonnais':'lyon',
+  'olympiquedemarseille':'marseille','ogcnice':'nice','asmonaco':'monaco',
+  'strasbourgalace':'strasbourg','stadrennais':'rennes',
+  '帕德博恩':'paderborn','scpaderborn':'paderborn','paderborn07':'paderborn',
   '昂热':'angers','angerssco':'angers',
   '欧塞尔':'auxerre','ajauxerre':'auxerre',
   '勒阿弗尔':'lehavre','lehavreac':'lehavre',
   '勒芒':'lemans','lemansfc':'lemans',
   '巴黎FC':'parisfc','parisfootballclub':'parisfc',
   '特鲁瓦':'troyes','estactroyes':'troyes',
+  '巴黎FC':'parisfc','parisfootballclub':'parisfc',
   '辽宁铁人':'liaoningtieren','liaoning':'liaoningtieren','liaoningtierenfc':'liaoningtieren'
 });
 const TEAM_CHINESE_TO_KEY = Object.create(null);
@@ -1111,6 +1117,8 @@ Object.keys(TEAM_CHINESE_NAMES).forEach(function (key) {
 });
 function normalizedTeamToken(value) {
   const raw = clean(value).toLowerCase();
+  // Paris FC 与巴黎圣日耳曼是两家俱乐部；不要因 FC 后缀清理而合并。
+  if (/^paris\\s+(?:fc|football\\s+club)$/.test(raw)) return 'parisfc';
   if (raw.normalize) return raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/&/g, 'and')
     .replace(/\b(kvc|ksv|kv|sv|fk|bk|sk|nk|rc|krc|fc|cf|afc|sc|club|football|soccer|the)\b/g, '')
