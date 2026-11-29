@@ -910,6 +910,8 @@ const TEAM_MATCH_ALIASES = {
   '莱比锡红牛':'rbleipzig','葡萄牙体育':'sportingcp','迈阿密国际':'intermiami',
   '色格拉布鲁日':'cerclebrugge','cerclebruggeksv':'cerclebrugge',
   '梅赫伦':'mechelen','kvmechelen':'mechelen','mechelen':'mechelen',
+  'machidazelvia':'machidazelvia','町田泽维亚':'machidazelvia','町田泽維亞':'machidazelvia','町田泽维亚队':'machidazelvia',
+  'tokyoverdy1969':'tokyoverdy','tokyoverdy':'tokyoverdy','东京绿茵':'tokyoverdy','東京綠茵':'tokyoverdy','东京verdy':'tokyoverdy',
   '皇家安特卫普':'royalantwerp','royalantwerpfc':'royalantwerp',
   '圣吉罗斯联合':'unionsg','unionstgilloise':'unionsg'
 };
@@ -939,6 +941,8 @@ Object.assign(TEAM_MATCH_ALIASES, {
   nagoyagrampus:'nagoyagrampus','nagoyagrampuseight':'nagoyagrampus',
   '名古屋鲸八':'nagoyagrampus','名古屋鲸鱼':'nagoyagrampus','名古屋鲸':'nagoyagrampus',
   avispafukuoka:'avispafukuoka','avispa':'avispafukuoka',
+  machidazelvia:'machidazelvia', machida:'machidazelvia',
+  tokyoverdy1969:'tokyoverdy', tokyoverdy:'tokyoverdy',
   '福冈黄蜂':'avispafukuoka','福岡黃蜂':'avispafukuoka'
 });
 const TEAM_CHINESE_TO_KEY = Object.create(null);
@@ -1371,6 +1375,20 @@ function normalizedLeagueToken(value) {
   const chinese = leagueChineseName(raw);
   return clean(chinese || raw).toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
 }
+// Explicitly confirmed exception for a J1 fixture omitted from 88's discoverable league index.
+// Keep this registry narrow: ESPN event ID + league + exact teams + calendar date must all match.
+const EXPLICIT_88_FIXTURE_MAP = {
+  '401877524': { league: 'jpn.1', date: '2026-11-29', home: 'machidazelvia', away: 'tokyoverdy', sourceId: '133147' }
+};
+function explicit88SourceId(apiMatch) {
+  if (!apiMatch) return '';
+  const eventId = clean(apiMatch.apiEventId || '').replace(/^api:/, '');
+  const mapping = EXPLICIT_88_FIXTURE_MAP[eventId];
+  if (!mapping) return '';
+  if (clean(apiMatch.apiLeague) !== mapping.league || clean(apiMatch.date) !== mapping.date) return '';
+  if (normalizeTeamName(apiMatch.home) !== mapping.home || normalizeTeamName(apiMatch.away) !== mapping.away) return '';
+  return mapping.sourceId;
+}
 function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   const diag = diagnostics || {};
   diag.sourceCount = Array.isArray(sourceMatches) ? sourceMatches.length : 0;
@@ -1481,6 +1499,16 @@ async function attach88PlaybackSources(matches, prefetchedSourceMatches) {
   }
   let attached = 0;
   matches.forEach(function (match) {
+    const explicitId = explicit88SourceId(match);
+    if (explicitId) {
+      match.sourceMatchId = explicitId;
+      attached++;
+      host.log('足球直播 API→88赛事使用已确认直连映射：' + JSON.stringify({
+        apiEventId: match.apiEventId, sourceMatchId: explicitId,
+        teams: [match.home, match.away], league: match.apiLeague, date: match.date
+      }));
+      return;
+    }
     const best = find88SourceMatch(match, sourceMatches);
     if (best) {
       match.sourceMatchId = best.id;
@@ -1848,7 +1876,15 @@ export default {
       } catch (_) {}
     }
     if (!match) fail('E_NOT_FOUND', '比分 API 暂无该场比赛详情');
-    let sourceMatchId = match.sourceMatchId || '';
+    let sourceMatchId = match.sourceMatchId || explicit88SourceId(match) || '';
+    if (sourceMatchId && !match.sourceMatchId) {
+      match.sourceMatchId = sourceMatchId;
+      apiMatchCache[value] = match;
+      host.log('足球直播 API→88赛事使用已确认直连映射：' + JSON.stringify({
+        apiEventId: eventId, sourceMatchId: sourceMatchId,
+        teams: [match.home, match.away], league: match.apiLeague, date: match.date
+      }));
+    }
     if (!sourceMatchId) {
       try {
         const sourceMatches = await get88SourceIndex();
