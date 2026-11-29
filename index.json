@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.7.19",
-      "description": "足球赛事中心：新增 jrs/88 线路来源日志，便于确认详情页是否加载 jrs 直连线路及播放解析结果。",
+      "version": "0.7.20",
+      "description": "足球赛事中心：「仅 jrs」模式下停止首页/分类/搜索的 88 比分 API 请求，只保留 jrs 直连线路与来源日志。",
       "category": "live",
       "author": "Eric"
     }

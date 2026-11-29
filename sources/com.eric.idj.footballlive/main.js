@@ -2082,6 +2082,11 @@ function findMatch(id, items) {
 export default {
   async init() { host.log('足球直播：API 赛事列表 + 88 看球播放源架构已加载'); },
   async home() {
+    // 测试开关「仅 jrs」时不再请求 88 的比分 API（worldcup26.ir）。
+    if (sourceMode() === 'jrs') {
+      host.log('足球直播首页：已设置为仅 jrs，跳过 88 比分 API');
+      return { categories: [], items: [] };
+    }
     const leagues = await scoreLeagues();
     // 首页只请求赛程和比分；88看球播放源延迟到用户打开赛事详情时再匹配。
     const matches = await loadApiMatches('all', { offset: 0, limit: 30 });
@@ -2089,6 +2094,8 @@ export default {
   },
   async category({ id = 'all', page = 1 } = {}) {
     const p = Math.max(1, Math.floor(Number(page) || 1));
+    // 测试开关「仅 jrs」时分类页也不请求 88 的比分 API。
+    if (sourceMode() === 'jrs') return { items: [], page: p, hasMore: false };
     const leagueId = clean(id || 'all');
     if (leagueId === 'all') {
       const size = 30, start = (p - 1) * size;

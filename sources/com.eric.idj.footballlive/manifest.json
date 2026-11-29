@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.19",
+  "version": "0.7.20",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "增加 jrs/88 线路来源日志：可确认赛事详情是否走 jrs 直连、命中多少条线路，以及播放解析结果。",
+  "description": "「仅 jrs」测试模式下同时停用首页/分类/搜索的 88 比分 API（worldcup26.ir），只保留 jrs 直播链路与来源日志。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
