@@ -1972,7 +1972,7 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
     const direct = dualTeam && apiHomeToHome && apiAwayToAway;
     const direction = dualTeam ? (direct ? 'home-away' : 'reversed') :
       (homeHit ? 'home-team-only' : 'away-team-only');
-    let score = dualTeam ? 100 : 50;
+    let score = (dualTeam ? 100 : 50) + (dualTeam && direct ? 8 : 0);
     let hasTimeEvidence = false;
     let dayDiff = null, kickoffDiff = null;
     if (source.date && apiMatch.date) {
@@ -2024,7 +2024,7 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   });
   if (!candidates.length) {
     diag.reason = diag.teamCandidates === 0 ? 'team-not-found' :
-      diag.dateMismatch > 0 && diag.kickoffMismatch === 0 ? 'date-time-mismatch' :
+      diag.dateMismatch > 0 && diag.kickoffMismatch === 0 ? 'date-mismatch' :
       diag.kickoffMismatch > 0 ? 'kickoff-mismatch' : 'no-valid-candidate';
     return null;
   }
