@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping },"
 );
 
 function loadPlugin() {
@@ -140,4 +140,43 @@ test("keeps a selected line stable when source ordering changes", () => {
   assert.equal(resolved.length, 1);
   assert.equal(resolved[0].name, "国内线路 4");
   assert.notEqual(api.stableLineFingerprint(first), api.stableLineFingerprint(second));
+});
+
+
+test("builds explicit ESPN league slug to standard league and 88 page ID mappings", () => {
+  const api = loadPlugin();
+  const scoreLeagues = [
+    { slug: "eng.1", name: "English Premier League" },
+    { slug: "esp.1", name: "Spanish La Liga" },
+    { slug: "uefa.champions", name: "UEFA Champions League" }
+  ];
+  const mapping = api.build88LeagueMapping([
+    { path: "/match/101/live", name: "英超" },
+    { path: "/match/202/live", name: "西班牙甲级联赛" },
+    { path: "/match/303/live", name: "欧洲冠军联赛" },
+    { path: "/match/404/live", name: "未知联赛" }
+  ], scoreLeagues);
+  assert.equal(mapping.find(x => x.sourceLeagueId === "101").espnLeagueId, "eng.1");
+  assert.equal(mapping.find(x => x.sourceLeagueId === "101").standardLeagueId, "英超");
+  assert.equal(mapping.find(x => x.sourceLeagueId === "101").sourceLeagueId, "101");
+  assert.equal(mapping.find(x => x.sourceLeagueId === "202").espnLeagueId, "esp.1");
+  assert.equal(mapping.find(x => x.sourceLeagueId === "303").espnLeagueId, "uefa.champions");
+  assert.equal(mapping.find(x => x.sourceLeagueId === "404").espnLeagueId, "");
+});
+
+test("prefers confirmed league ID mapping and rejects a cross-league same-team candidate", () => {
+  const api = loadPlugin();
+  const match = {
+    home: "Manchester United", away: "Liverpool",
+    league: "Premier League", apiLeague: "eng.1", date: "2026-11-29", kickoff: "20:00"
+  };
+  const sources = [
+    { id: "101", home: "曼联", away: "利物浦", league: "英超", sourceLeagueId: "10", sourceLeagueSlug: "eng.1", date: "2026-11-29", kickoff: "20:00" },
+    { id: "202", home: "曼联", away: "利物浦", league: "足总杯", sourceLeagueId: "20", sourceLeagueSlug: "eng.fa", date: "2026-11-29", kickoff: "20:00" }
+  ];
+  const diagnostics = {};
+  const selected = api.find88SourceMatch(match, sources, diagnostics);
+  assert.equal(selected && selected.id, "101");
+  assert.equal(diagnostics.leagueIdMismatch, 1);
+  assert.equal(diagnostics.leagueRelation, "mapped-id");
 });
