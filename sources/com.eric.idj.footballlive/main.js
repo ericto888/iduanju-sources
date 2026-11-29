@@ -1028,11 +1028,20 @@ const NATIONAL_TEAM_CHINESE_NAMES = {
   venezuela:'委内瑞拉',vietnam:'越南',wales:'威尔士',yemen:'也门',zambia:'赞比亚',zimbabwe:'津巴布韦'
 };
 Object.assign(TEAM_CHINESE_NAMES, NATIONAL_TEAM_CHINESE_NAMES);
+// 中超俱乐部名称同时用于标准化匹配与赛事卡片中文展示。
+Object.assign(TEAM_CHINESE_NAMES, {
+  shanghaiport:'上海海港',shanghaishenhua:'上海申花',shandongtaishan:'山东泰山',
+  chengdurongcheng:'成都蓉城',beijingguoan:'北京国安',tianjinjinmentiger:'天津津门虎',
+  zhejiangfc:'浙江队',henanfc:'河南队',qingdaohainiu:'青岛海牛',
+  qingdaowestcoast:'青岛西海岸',yunnanyukun:'云南玉昆',dalianyingbo:'大连英博',
+  chongqingtonglianglong:'重庆铜梁龙',shenzhenpengcity:'深圳新鹏城',
+  wuhantownsthree:'武汉三镇',meizhouhakka:'梅州客家'
+});
 Object.assign(TEAM_MATCH_ALIASES, {
   '阿根廷':'argentina','巴西':'brazil','英格兰':'england','法国':'france','德国':'germany',
   '西班牙':'spain','葡萄牙':'portugal','意大利':'italy','荷兰':'netherlands','比利时':'belgium',
   '日本':'japan','韩国':'southkorea','南韩':'southkorea','朝鲜':'northkorea','中国':'china',
-  '中国国家队':'china','中国男足':'china','国足':'china','中国队':'china','中国台北':'chinesetaipei',
+  '中国国家队':'china','中国男足':'china','国足':'china','中国队':'china','chinapr':'china','prchina':'china','chinafootballteam':'china','中国台北':'chinesetaipei',
   '中国香港':'hongkong','中国澳门':'macau','美国':'unitedstates','美国队':'unitedstates',
   'usa':'unitedstates','usmnt':'unitedstates','unitedstatesmnt':'unitedstates',
   '韩国队':'southkorea','korearepublic':'southkorea','republicofkorea':'southkorea',
