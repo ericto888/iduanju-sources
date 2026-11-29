@@ -1325,6 +1325,22 @@ async function apiFixturesForLeague(league) {
   try { return await task; }
   finally { delete apiFixtureInflight[cacheKey]; }
 }
+function matchStatusRank(match) {
+  const status = clean(match && match.status).toLowerCase();
+  if (status === 'live' || status === 'in') return 0;
+  if (status === 'upcoming' || status === 'scheduled' || status === 'pre') return 1;
+  // 延期、取消、腰斩及未知状态放在未开始赛事之后，但不能压过已完场赛事。
+  if (status === 'finished' || status === 'complete' || status === 'completed' || status === 'post') return 3;
+  return 2;
+}
+function sortMatchesByStatus(matches) {
+  return (Array.isArray(matches) ? matches : []).slice().sort(function (a, b) {
+    const delta = matchStatusRank(a) - matchStatusRank(b);
+    if (delta) return delta;
+    return (clean(a && a.date) + ' ' + clean(a && a.kickoff))
+      .localeCompare(clean(b && b.date) + ' ' + clean(b && b.kickoff));
+  });
+}
 async function loadApiMatches(leagueSlug, scoreWindow) {
   const isAll = !leagueSlug || leagueSlug === 'all';
   const windowOffset = Math.max(0, Math.floor(Number(scoreWindow && scoreWindow.offset) || 0));
@@ -1355,12 +1371,9 @@ async function loadApiMatches(leagueSlug, scoreWindow) {
   }
   // 先按首页/当前分类的展示顺序排序，再只刷新当前可见窗口内的实时比分。
   // 完整赛程仍然保留，避免为了提速而丢失后续分页赛事。
-  results.sort(function (a, b) {
-    const rank = function (m) { return m.status === 'live' ? 0 : m.status === 'upcoming' ? 1 : 2; };
-    const delta = rank(a) - rank(b);
-    if (delta) return delta;
-    return (a.date + ' ' + a.kickoff).localeCompare(b.date + ' ' + b.kickoff);
-  });
+  const sortedResults = sortMatchesByStatus(results);
+  results.length = 0;
+  results.push.apply(results, sortedResults);
   const scoreTargets = results.slice(windowOffset, isFinite(windowLimit) ? windowOffset + windowLimit : undefined);
   // Refresh live matches using their own match date, including unfinished matches carried over from yesterday.
   const today = scoreDate(), yesterday = scoreDateOffset(-1);
@@ -1407,12 +1420,9 @@ async function loadApiMatches(leagueSlug, scoreWindow) {
     unique.push(match);
     apiMatchCache[match.id] = match;
   });
-  unique.sort(function (a, b) {
-    const rank = function (m) { return m.status === 'live' ? 0 : m.status === 'upcoming' ? 1 : 2; };
-    const delta = rank(a) - rank(b);
-    if (delta) return delta;
-    return (a.date + ' ' + a.kickoff).localeCompare(b.date + ' ' + b.kickoff);
-  });
+  const sortedUnique = sortMatchesByStatus(unique);
+  unique.length = 0;
+  unique.push.apply(unique, sortedUnique);
   if (isAll) apiAllMatchesCache = { at: Date.now(), items: unique, scope: scopeKey };
   return unique;
   })();
