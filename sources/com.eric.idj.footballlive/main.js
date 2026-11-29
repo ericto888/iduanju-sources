@@ -1960,11 +1960,19 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   const candidates = [];
   (sourceMatches || []).forEach(function (source) {
     if (!source || !/^\d+$/.test(clean(source.id))) { diag.invalidSource++; return; }
-    const direct = sameTeamName(apiMatch.home, source.home) && sameTeamName(apiMatch.away, source.away);
-    const reverse = sameTeamName(apiMatch.home, source.away) && sameTeamName(apiMatch.away, source.home);
-    if (!direct && !reverse) { diag.teamMismatch++; return; }
+    const apiHomeToHome = sameTeamName(apiMatch.home, source.home);
+    const apiHomeToAway = sameTeamName(apiMatch.home, source.away);
+    const apiAwayToHome = sameTeamName(apiMatch.away, source.home);
+    const apiAwayToAway = sameTeamName(apiMatch.away, source.away);
+    const homeHit = apiHomeToHome || apiHomeToAway;
+    const awayHit = apiAwayToHome || apiAwayToAway;
+    if (!homeHit && !awayHit) { diag.teamMismatch++; return; }
     diag.teamCandidates++;
-    let score = direct ? 30 : 22;
+    const dualTeam = homeHit && awayHit;
+    const direct = dualTeam && apiHomeToHome && apiAwayToAway;
+    const direction = dualTeam ? (direct ? 'home-away' : 'reversed') :
+      (homeHit ? 'home-team-only' : 'away-team-only');
+    let score = dualTeam ? 100 : 50;
     let hasTimeEvidence = false;
     let dayDiff = null, kickoffDiff = null;
     if (source.date && apiMatch.date) {
@@ -1972,7 +1980,7 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
       const apiDay = Date.parse(apiMatch.date.slice(0, 10) + 'T00:00:00Z');
       dayDiff = isFinite(sourceDay) && isFinite(apiDay)
         ? Math.round(Math.abs(sourceDay - apiDay) / 86400000) : 99;
-      // 允许跨 UTC/北京时间的相邻自然日，但必须同时有接近的开球时间佐证。
+      // 88赛程可能因时区落在相邻自然日，但必须有开赛时间佐证。
       if (dayDiff > 1) { diag.dateMismatch++; return; }
       score += dayDiff === 0 ? 18 : 3;
       hasTimeEvidence = true;
@@ -1984,22 +1992,18 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
         const am = Number(a[1]) * 60 + Number(a[2]), bm = Number(b[1]) * 60 + Number(b[2]);
         const rawDiff = Math.abs(am - bm);
         kickoffDiff = Math.min(rawDiff, 1440 - rawDiff);
-        if (kickoffDiff > 180) { diag.kickoffMismatch++; return; }
-        if (kickoffDiff <= 15) score += 16;
-        else if (kickoffDiff <= 45) score += 11;
-        else if (kickoffDiff <= 90) score += 5;
-        else score += 1;
+        if (kickoffDiff > 15) { diag.kickoffMismatch++; return; }
+        score += Math.max(0, 15 - kickoffDiff);
         hasTimeEvidence = true;
       }
     }
-    if (dayDiff === 1 && kickoffDiff == null) {
+    // 无法同时确认日期和开赛时间时不接受单队匹配，避免仅凭球队名误配。
+    if (dayDiff == null || kickoffDiff == null || !hasTimeEvidence) {
       diag.dateMismatch++; return;
     }
     const sourceLeague = normalizedLeagueToken(source.league);
     const sourceLeagueSlug = clean(source.sourceLeagueSlug);
     let leagueRelation = 'unknown';
-    // 已建立 ESPN slug ↔ 88 联赛页 ID 的映射时，优先按联赛 ID 约束；
-    // 仅当两侧都已确认映射时才排除跨联赛候选，未映射数据仍走旧评分兜底。
     if (apiMatch.apiLeague && sourceLeagueSlug) {
       if (clean(apiMatch.apiLeague) !== sourceLeagueSlug) {
         diag.leagueConflict++; diag.leagueIdMismatch = (diag.leagueIdMismatch || 0) + 1;
@@ -2010,38 +2014,40 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
       if (apiLeague === sourceLeague) {
         score += 8; leagueRelation = 'same-name'; diag.leagueMatched++;
       } else {
+        // 联赛名不同不直接排除：赛事名称翻译不一致很常见，作为较低优先级候选。
         score -= 5; leagueRelation = 'different-name'; diag.leagueConflict++;
       }
     }
     candidates.push({ source: source, score: score, hasTimeEvidence: hasTimeEvidence,
-      direct: direct, dayDiff: dayDiff, kickoffDiff: kickoffDiff, leagueRelation: leagueRelation });
+      direct: direct, dualTeam: dualTeam, direction: direction,
+      dayDiff: dayDiff, kickoffDiff: kickoffDiff, leagueRelation: leagueRelation });
   });
   if (!candidates.length) {
-    diag.reason = diag.teamCandidates === 0 ? 'team-pair-not-found' :
-      diag.dateMismatch > 0 && diag.kickoffMismatch === 0 ? 'date-mismatch' :
+    diag.reason = diag.teamCandidates === 0 ? 'team-not-found' :
+      diag.dateMismatch > 0 && diag.kickoffMismatch === 0 ? 'date-time-mismatch' :
       diag.kickoffMismatch > 0 ? 'kickoff-mismatch' : 'no-valid-candidate';
     return null;
   }
   candidates.sort(function (a, b) {
-    return b.score - a.score || (a.direct === b.direct ? 0 : a.direct ? -1 : 1) ||
+    return b.score - a.score || (a.dualTeam === b.dualTeam ? 0 : a.dualTeam ? -1 : 1) ||
       String(a.source.id).localeCompare(String(b.source.id));
   });
   const best = candidates[0], second = candidates[1];
-  if (!best.hasTimeEvidence && candidates.length > 1) {
-    diag.ambiguous = true; diag.reason = 'multiple-team-pair-candidates-without-time';
-    return null;
-  }
-  if (second && second.source.id !== best.source.id && second.score >= best.score - 3) {
-    diag.ambiguous = true; diag.reason = 'close-score-candidates';
-    diag.candidateScores = candidates.slice(0, 3).map(function (item) {
-      return { id: item.source.id, score: item.score, direct: item.direct,
-        dateDiff: item.dayDiff, kickoffDiff: item.kickoffDiff, league: item.leagueRelation };
+  if (second && second.source.id !== best.source.id &&
+      (second.score === best.score || (!best.dualTeam && best.score - second.score < 10))) {
+    diag.ambiguous = true; diag.reason = 'ambiguous-team-candidates';
+    diag.candidateScores = candidates.slice(0, 5).map(function (item) {
+      return { id: item.source.id, score: item.score, dualTeam: item.dualTeam,
+        direction: item.direction, dateDiff: item.dayDiff, kickoffDiff: item.kickoffDiff,
+        league: item.leagueRelation };
     });
     return null;
   }
   diag.reason = 'matched'; diag.selectedSourceId = best.source.id;
-  diag.matchScore = best.score; diag.matchDirection = best.direct ? 'home-away' : 'reversed';
+  diag.matchScore = best.score; diag.matchDirection = best.direction;
+  diag.matchType = best.dualTeam ? 'both-teams' : 'one-team';
   diag.leagueRelation = best.leagueRelation;
+  diag.timeDeltaMinutes = best.kickoffDiff;
   return best.source;
 }
 async function attach88PlaybackSources(matches, prefetchedSourceMatches) {
