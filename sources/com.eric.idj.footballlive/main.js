@@ -1250,6 +1250,126 @@ function normalizedTeamToken(value) {
   return raw.replace(/\b(kvc|ksv|kv|sv|fk|bk|sk|nk|rc|krc|fc|cf|afc|sc)\b/g, '')
     .replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
 }
+// 2026/27 ESPN 五大联赛球队名 ↔ JRS 常见中文队名对照。
+// canonical key 与 TEAM_CHINESE_NAMES 保持一致；仅登记明确的全称/别名，不做模糊包含匹配。
+// ESPN 名称来源：eng.1 / esp.1 / ita.1 / ger.1 / fra.1；JRS 名称按站源赛程常见中文写法归一。
+const FIVE_LEAGUE_TEAM_NAME_ALIASES = {
+  // Premier League
+  arsenal: ['Arsenal', '阿森纳'],
+  astonvilla: ['Aston Villa', '阿斯顿维拉'],
+  bournemouth: ['AFC Bournemouth', 'Bournemouth', '伯恩茅斯'],
+  brentford: ['Brentford', '布伦特福德'],
+  brighton: ['Brighton & Hove Albion', 'Brighton and Hove Albion', '布莱顿', '布莱顿霍夫阿尔比恩'],
+  chelsea: ['Chelsea', '切尔西'],
+  coventrycity: ['Coventry City', 'Coventry', '考文垂'],
+  crystalpalace: ['Crystal Palace', '水晶宫'],
+  everton: ['Everton', '埃弗顿'],
+  fulham: ['Fulham', '富勒姆'],
+  hullcity: ['Hull City', 'Hull', '赫尔城'],
+  ipswichtown: ['Ipswich Town', 'Ipswich', '伊普斯维奇', '伊普斯维奇镇'],
+  leedsunited: ['Leeds United', 'Leeds', '利兹', '利兹联'],
+  liverpool: ['Liverpool', '利物浦'],
+  manchestercity: ['Manchester City', 'Man City', 'Man. City', 'MCI', '曼城', '曼彻斯特城'],
+  manchesterunited: ['Manchester United', 'Man United', 'Man Utd', '曼联', '曼彻斯特联'],
+  newcastleunited: ['Newcastle United', 'Newcastle', 'Newcastle Utd', '纽卡斯尔', '纽卡斯尔联'],
+  nottinghamforest: ['Nottingham Forest', 'Nottm Forest', 'Forest', '诺丁汉森林', '森林'],
+  sunderland: ['Sunderland', '桑德兰'],
+  tottenhamhotspur: ['Tottenham Hotspur', 'Tottenham', 'Spurs', '热刺', '托特纳姆热刺'],
+
+  // La Liga
+  alaves: ['Deportivo Alaves', 'Deportivo Alavés', 'Alaves', 'Alavés', '阿拉维斯'],
+  athleticclub: ['Athletic Club', 'Athletic Bilbao', 'Athletic de Bilbao', '毕尔巴鄂', '毕尔巴鄂竞技'],
+  atleticomadrid: ['Atletico Madrid', 'Atlético Madrid', 'Atletico de Madrid', 'Atlético de Madrid', '马竞', '马德里竞技'],
+  osasuna: ['CA Osasuna', 'Osasuna', '奥萨苏纳'],
+  celtavigo: ['Celta', 'Celta Vigo', 'RC Celta', '塞尔塔', '维戈塞尔塔'],
+  elche: ['Elche CF', 'Elche', '埃尔切'],
+  barcelona: ['FC Barcelona', 'Barcelona', 'Barça', '巴萨', '巴塞罗那'],
+  getafe: ['Getafe CF', 'Getafe', '赫塔费', '赫塔菲'],
+  levante: ['Levante UD', 'Levante', '莱万特'],
+  malaga: ['Malaga CF', 'Málaga CF', 'Malaga', 'Málaga', '马拉加'],
+  racingsantander: ['Racing Santander', 'Real Racing Club', 'R. Racing Club', '桑坦德竞技', '桑坦德'],
+  rayovallecano: ['Rayo Vallecano', '巴列卡诺'],
+  deportivolacoruna: ['Deportivo', 'Deportivo La Coruna', 'Deportivo La Coruña', 'Deportivo de La Coruna', 'RC Deportivo', '拉科鲁尼亚'],
+  espanyol: ['RCD Espanyol', 'RCD Espanyol de Barcelona', 'Espanyol', '西班牙人'],
+  realbetis: ['Real Betis', 'Betis', '皇家贝蒂斯', '贝蒂斯'],
+  realmadrid: ['Real Madrid', '皇马', '皇家马德里'],
+  realsociedad: ['Real Sociedad', '皇家社会'],
+  sevilla: ['Sevilla FC', 'Sevilla', '塞维利亚'],
+  valencia: ['Valencia CF', 'Valencia', '瓦伦西亚'],
+  villarreal: ['Villarreal CF', 'Villarreal', '比利亚雷亚尔'],
+
+  // Serie A
+  milan: ['AC Milan', 'Milan', 'AC米兰', '米兰'],
+  roma: ['AS Roma', 'Roma', '罗马'],
+  atalanta: ['Atalanta BC', 'Atalanta', '亚特兰大'],
+  bologna: ['Bologna FC 1909', 'Bologna', '博洛尼亚'],
+  cagliari: ['Cagliari Calcio', 'Cagliari', '卡利亚里'],
+  como: ['Como 1907', 'Como', '科莫'],
+  fiorentina: ['ACF Fiorentina', 'Fiorentina', '佛罗伦萨'],
+  frosinone: ['Frosinone Calcio', 'Frosinone', '弗罗西诺内'],
+  genoa: ['Genoa CFC', 'Genoa', '热那亚'],
+  inter: ['Internazionale', 'Inter Milan', 'Inter Milano', 'FC Internazionale Milano', 'Inter', '国米', '国际米兰'],
+  juventus: ['Juventus FC', 'Juventus', '尤文', '尤文图斯'],
+  lazio: ['SS Lazio', 'Lazio', '拉齐奥'],
+  lecce: ['US Lecce', 'Lecce', '莱切'],
+  monza: ['AC Monza', 'Monza', '蒙扎'],
+  napoli: ['SSC Napoli', 'Napoli', '那不勒斯'],
+  parma: ['Parma Calcio 1913', 'Parma', '帕尔马'],
+  sassuolo: ['US Sassuolo Calcio', 'Sassuolo', '萨索洛'],
+  torino: ['Torino FC', 'Torino', '都灵'],
+  udinese: ['Udinese Calcio', 'Udinese', '乌迪内斯'],
+  venezia: ['Venezia FC', 'Venezia', '威尼斯'],
+
+  // Bundesliga
+  koln: ['1. FC Köln', '1 FC Koln', 'FC Köln', 'FC Koln', 'Cologne', '科隆'],
+  hoffenheim: ['TSG Hoffenheim', 'Hoffenheim', '霍芬海姆'],
+  bayerleverkusen: ['Bayer 04 Leverkusen', 'Bayer Leverkusen', 'Leverkusen', '勒沃库森'],
+  bayernmunich: ['Bayern Munich', 'Bayern München', 'Bayern Muenchen', '拜仁', '拜仁慕尼黑'],
+  borussiadortmund: ['Borussia Dortmund', 'Dortmund', 'BVB', '多特', '多特蒙德'],
+  borussiamonchengladbach: ['Borussia Mönchengladbach', 'Borussia Monchengladbach', "Borussia M'gladbach", 'Gladbach', '门兴', '门兴格拉德巴赫'],
+  eintrachtfrankfurt: ['Eintracht Frankfurt', 'Frankfurt', '法兰克福'],
+  augsburg: ['FC Augsburg', 'Augsburg', '奥格斯堡'],
+  schalke04: ['FC Schalke 04', 'Schalke 04', 'Schalke', '沙尔克04'],
+  mainz: ['FSV Mainz 05', 'Mainz 05', 'Mainz', '美因茨', '美因茨05'],
+  hamburg: ['Hamburger SV', 'Hamburg SV', 'Hamburg', '汉堡'],
+  rbleipzig: ['RB Leipzig', 'Leipzig', '莱比锡', '莱比锡红牛'],
+  freiburg: ['SC Freiburg', 'Freiburg', '弗赖堡'],
+  paderborn: ['SC Paderborn 07', 'Paderborn 07', 'Paderborn', '帕德博恩'],
+  elversberg: ['SV Elversberg', 'Elversberg', '埃尔弗斯贝格'],
+  unionberlin: ['1. FC Union Berlin', 'Union Berlin', '柏林联合'],
+  stuttgart: ['VfB Stuttgart', 'Stuttgart', '斯图加特'],
+  werderbremen: ['Werder Bremen', 'Bremen', '云达不来梅'],
+
+  // Ligue 1
+  angers: ['Angers SCO', 'Angers', '昂热'],
+  auxerre: ['AJ Auxerre', 'Auxerre', '欧塞尔'],
+  troyes: ['ESTAC Troyes', 'Troyes', '特鲁瓦'],
+  lehavre: ['Le Havre AC', 'Le Havre', '勒阿弗尔'],
+  lemans: ['Le Mans FC', 'Le Mans', '勒芒'],
+  lens: ['RC Lens', 'Lens', '朗斯'],
+  lille: ['LOSC Lille', 'Lille OSC', 'Lille', '里尔'],
+  lorient: ['FC Lorient', 'Lorient', '洛里昂'],
+  lyon: ['Olympique Lyonnais', 'Lyon', '里昂'],
+  marseille: ['Olympique de Marseille', 'Marseille', '马赛'],
+  monaco: ['AS Monaco', 'Monaco', '摩纳哥'],
+  nice: ['OGC Nice', 'Nice', '尼斯'],
+  parisfc: ['Paris FC', '巴黎FC'],
+  parissaintgermain: ['Paris Saint-Germain', 'Paris SG', 'PSG', '巴黎圣日耳曼', '大巴黎'],
+  rennes: ['Stade Rennais', 'Rennes', '雷恩'],
+  strasbourg: ['RC Strasbourg Alsace', 'Strasbourg Alsace', 'Strasbourg', '斯特拉斯堡'],
+  toulouse: ['Toulouse FC', 'Toulouse', '图卢兹'],
+  brest: ['Stade Brestois 29', 'Stade Brestois', 'Brest', '布雷斯特']
+};
+// 只写入无冲突或已有明确同义关系的别名；保留前面已有的人工高优先级映射。
+Object.keys(FIVE_LEAGUE_TEAM_NAME_ALIASES).forEach(function (canonical) {
+  FIVE_LEAGUE_TEAM_NAME_ALIASES[canonical].forEach(function (alias) {
+    const token = normalizedTeamToken(alias);
+    if (token && token !== canonical && !TEAM_MATCH_ALIASES[token]) {
+      TEAM_MATCH_ALIASES[token] = canonical;
+    }
+  });
+});
+
 function normalizeTeamName(value) {
   const normalized = normalizedTeamToken(value);
   if (TEAM_MATCH_ALIASES[normalized]) return TEAM_MATCH_ALIASES[normalized];
