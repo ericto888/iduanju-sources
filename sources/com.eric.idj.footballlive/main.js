@@ -2029,8 +2029,11 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
     const leagueNameExact = !!(apiLeague && sourceLeague && apiLeague === sourceLeague);
     const sourceHasScore = source.homeScore != null && source.awayScore != null;
     const scoreConsistent = !sourceHasScore ||
-      (Number(source.homeScore) === Number(apiMatch.homeScore) &&
-       Number(source.awayScore) === Number(apiMatch.awayScore));
+      (direct
+        ? Number(source.homeScore) === Number(apiMatch.homeScore) &&
+          Number(source.awayScore) === Number(apiMatch.awayScore)
+        : Number(source.homeScore) === Number(apiMatch.awayScore) &&
+          Number(source.awayScore) === Number(apiMatch.homeScore));
     timezoneDateFallback = dayDiff === 1 && !source.kickoff && !!earlyKickoff &&
       dualTeam && sameLiveStatus && (leagueIdExact || leagueNameExact) && scoreConsistent;
     if (timezoneDateFallback) {
