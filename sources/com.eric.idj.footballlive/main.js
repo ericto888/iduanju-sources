@@ -980,7 +980,7 @@ Object.assign(TEAM_MATCH_ALIASES, {
 // 成年男子国家队名称注册表：以国家/地区队为独立 canonical key。
 // 不把女足、U 系列、奥运队名称折叠到成年男足；这些名称保留各自 token。
 const NATIONAL_TEAM_CHINESE_NAMES = {
-  afghanistan:'阿富汗',albania:'阿尔巴尼亚',algeria:'阿尔及利亚',american_samoa:'美属萨摩亚',
+  afghanistan:'阿富汗',albania:'阿尔巴尼亚',algeria:'阿尔及利亚',americansamoa:'美属萨摩亚',
   andorra:'安道尔',angola:'安哥拉',anguilla:'安圭拉',antiguaandbarbuda:'安提瓜和巴布达',
   argentina:'阿根廷',armenia:'亚美尼亚',aruba:'阿鲁巴',australia:'澳大利亚',austria:'奥地利',
   azerbaijan:'阿塞拜疆',bahamas:'巴哈马',bahrain:'巴林',bangladesh:'孟加拉国',barbados:'巴巴多斯',
@@ -1045,7 +1045,7 @@ Object.assign(TEAM_MATCH_ALIASES, {
   '中国香港':'hongkong','中国澳门':'macau','美国':'unitedstates','美国队':'unitedstates',
   'usa':'unitedstates','usmnt':'unitedstates','unitedstatesmnt':'unitedstates',
   '韩国队':'southkorea','korearepublic':'southkorea','republicofkorea':'southkorea',
-  'iran':'iran','ir':'iran','cotedivoire':'ivorycoast','coted'+'ivoire':'ivorycoast',
+  'iran':'iran','ir':'iran','iriran':'iran','koreadpr':'northkorea','koreademocraticpeoplesrepublic':'northkorea','congodr':'drcongo','democraticrepublicofcongo':'drcongo','cotedivoire':'ivorycoast','coted'+'ivoire':'ivorycoast',
   'drcongo':'drcongo','congodemocraticrepublic':'drcongo','congokinshasa':'drcongo',
   'congobrazzaville':'congo','uae':'unitedarabemirates','unitedarabemirates':'unitedarabemirates',
   'turkiye':'turkey','czechrepublic':'czechia','ivorycoast':'ivorycoast',
