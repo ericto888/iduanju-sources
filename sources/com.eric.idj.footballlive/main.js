@@ -1683,32 +1683,28 @@ export default {
     const lines = [];
     if (sourceMatchId) {
       try {
-        // 同时采集 /source JSON 与 /play 公开页面中的线路入口；
-        // 两路独立失败隔离，合并去重后再按播放器支持情况筛选。
+        // /source JSON 返回的全部有效线路都展示；“已识别入口”与“已支持播放”
+        // 分开处理，不能因为解析器暂不认识某种 URL 就把线路从详情页隐藏。
         const sourceList = await sourceLinks(sourceMatchId);
-        const supported = [];
         sourceList.forEach(function (link, originalIndex) {
-          if (!isPotentiallyPlayableLink(link.url)) return;
-          supported.push({ link: link, index: originalIndex });
+          const accepted = isPotentiallyPlayableLink(link.url);
+          lines.push({ name: clean(link.name) || ('线路 ' + (originalIndex + 1)),
+            // 保留原始索引，play() 按 sourceList 原顺序重新取对应线路。
+            episodes: [{ id: sourceMatchId + '::' + originalIndex, name: '' }] });
+          const info = playerPageInfo(link.url);
+          // 每条线路单独输出，避免十条候选被一条长 JSON 日志截断。
+          host.log('足球直播线路候选：' + JSON.stringify({
+            matchId: sourceMatchId, index: originalIndex,
+            name: clean(link.name), recognized: accepted,
+            playerType: info ? info.type : '',
+            urlShape: safeUrlShape(link.url)
+          }));
         });
-        supported.forEach(function (entry, i) {
-          lines.push({ name: clean(entry.link.name) || ('线路 ' + (i + 1)),
-            // 直播线路本身就是播放入口，不伪装成名为“立即播放”的普通短剧集数。
-            episodes: [{ id: sourceMatchId + '::' + entry.index, name: '' }] });
-        });
-        host.log('足球直播可播放线路筛选：' + JSON.stringify({
-          matchId: sourceMatchId, total: sourceList.length, supported: supported.length,
-          skipped: sourceList.length - supported.length,
-          candidates: sourceList.map(function (link, index) {
-            const info = playerPageInfo(link.url);
-            return {
-              index: index,
-              name: clean(link.name),
-              accepted: isPotentiallyPlayableLink(link.url),
-              playerType: info ? info.type : '',
-              urlShape: safeUrlShape(link.url)
-            };
-          })
+        host.log('足球直播线路展示结果：' + JSON.stringify({
+          matchId: sourceMatchId, discovered: sourceList.length,
+          displayed: lines.length,
+          recognized: sourceList.filter(function (link) { return isPotentiallyPlayableLink(link.url); }).length,
+          pending: sourceList.filter(function (link) { return !isPotentiallyPlayableLink(link.url); }).length
         }));
       } catch (e) { host.log('足球直播：88播放线路暂不可用：' + clean(e && e.message ? e.message : e)); }
     }
