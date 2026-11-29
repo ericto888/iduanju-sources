@@ -87,7 +87,7 @@ test("does not mark unknown 88player media hosts as playable", () => {
 
 test("episode channel names are populated from the source line title", () => {
   const source = readFileSync(pluginPath, "utf8");
-  assert.match(source, /episodes:\s*\[\{\s*id:\s*sourceMatchId\s*\+\s*'::'\s*\+\s*originalIndex,\s*name:\s*lineName\s*\}\]/);
+  assert.match(source, /episodes:\s*\[\{\s*id:\s*lineEpisodeId\(sourceMatchId,\s*link\),\s*name:\s*lineName\s*\}\]/);
   assert.doesNotMatch(source, /episodes:\s*\[\{[^}]*name:\s*''/);
 });
 
