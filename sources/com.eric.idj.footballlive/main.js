@@ -740,6 +740,14 @@ async function jrsDetailLines(steamId) {
   }
   return [];
 }
+/// 插件设置里的「直播来源」：auto（jrs 优先，88 回退）/ jrs（仅 jrs）/ 88（仅 88）。
+/// 仅用于测试 jrs 链路，默认 auto 不影响其他分支。
+function sourceMode() {
+  const value = clean(host.settings && host.settings.source);
+  if (value === '仅 jrs') return 'jrs';
+  if (value === '仅 88') return '88';
+  return 'auto';
+}
 
 
 // worldcup26.ir 免费比分 API。只用于赛事数据；88看球 ID 仍是唯一播放线路 ID。
@@ -2104,6 +2112,8 @@ export default {
   },
   async search({ keyword = '', page = 1 } = {}) {
     const q = clean(keyword).toLowerCase(), p = Math.max(1, Math.floor(Number(page) || 1));
+    // 测试开关「仅 jrs」时，不再返回 88 搜索条目，避免 App 回退到 88。
+    if (sourceMode() === 'jrs') return { items: [], page: p, hasMore: false };
     if (!q) return { items: [], page: p, hasMore: false };
     const matches = await loadApiMatches('all');
     const filtered = matches.filter(function (m) {
@@ -2117,6 +2127,7 @@ export default {
     const value = clean(id), parts = value.split(':');
     // jrs 赛程直连：`jrs:<steamId>` 直接解析 sportsteam 赛事页，不依赖 88 的队名匹配。
     if (parts.length === 2 && parts[0] === 'jrs' && /^\d{4,12}$/.test(parts[1])) {
+      if (sourceMode() === '88') fail('E_UNSUPPORTED', '插件已设置为仅 88，jrs 线路已停用');
       const channels = await jrsDetailLines(parts[1]);
       if (!channels.length) fail('E_NOT_FOUND', 'jrs 直播线路暂不可用');
       const jrsLines = channels.map(function (channel, index) {
@@ -2127,6 +2138,8 @@ export default {
       return { title: '足球赛事', isLive: true,
         desc: '直播线路：' + jrsLines.length, lines: jrsLines };
     }
+    // 测试开关「仅 jrs」时禁用 88 赛事详情，让 App 只可能显示 jrs 线路。
+    if (sourceMode() === 'jrs') fail('E_NOT_FOUND', '插件已设置为仅 jrs，88 线路已停用');
     if (parts.length !== 3 || parts[0] !== 'api' || !/^[a-z0-9.-]+$/i.test(parts[1]) || !/^[A-Za-z0-9._-]{1,128}$/.test(parts[2])) {
       fail('E_PARSE', 'API 比赛编号无效');
     }

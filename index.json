@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.7.17",
-      "description": "足球赛事中心：详情页打开时强制刷新比分与比赛状态，保持首页和详情数据同步。",
+      "version": "0.7.18",
+      "description": "足球赛事中心：新增「直播来源」设置（自动 / 仅 jrs / 仅 88），默认 jrs 优先、88 回退，便于测试 jrs 直连。",
       "category": "live",
       "author": "Eric"
     }

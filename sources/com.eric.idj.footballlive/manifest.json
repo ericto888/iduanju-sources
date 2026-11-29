@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.17",
+  "version": "0.7.18",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "修复赛事详情页比分与状态刷新不同步；详情打开时强制刷新当前赛事比分。",
+  "description": "新增「直播来源」设置：自动（jrs 优先，88 回退）/ 仅 jrs / 仅 88，便于测试 jrs 直连；默认仍为自动。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
@@ -45,6 +45,19 @@
     "search",
     "detail",
     "play"
+  ],
+  "settings": [
+    {
+      "key": "source",
+      "name": "直播来源（测试用）",
+      "type": "select",
+      "default": "自动（jrs 优先，88 回退）",
+      "options": [
+        "自动（jrs 优先，88 回退）",
+        "仅 jrs",
+        "仅 88"
+      ]
+    }
   ],
   "update": {
     "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",

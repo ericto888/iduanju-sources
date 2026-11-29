@@ -7,15 +7,16 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode },"
 );
 
-function loadPlugin() {
+function loadPlugin(settings = {}) {
   const context = {
     module: { exports: {} },
     host: {
       error: (code, message) => Object.assign(new Error(message), { code }),
       http: { request: async () => ({ status: 200, body: "" }) },
+      settings,
       log: () => {}
     }
   };
@@ -397,4 +398,10 @@ test("orders home fixtures as live, upcoming, postponed, then finished", () => {
   assert.deepEqual(input.map(match => match.id), [
     "finished", "upcoming-late", "cancelled", "live-late", "upcoming-early", "upcoming-middle", "live-early"
   ]);
+});
+
+test("supports a test-only live source switch", () => {
+  assert.equal(loadPlugin().sourceMode(), "auto");
+  assert.equal(loadPlugin({ source: "仅 jrs" }).sourceMode(), "jrs");
+  assert.equal(loadPlugin({ source: "仅 88" }).sourceMode(), "88");
 });
