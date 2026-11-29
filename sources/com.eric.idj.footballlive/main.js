@@ -26,7 +26,11 @@ const LEAGUE_CHINESE_NAMES = {
   'la liga':'西甲','spanish la liga':'西甲','serie a':'意甲',
   'bundesliga':'德甲','ligue 1':'法甲','eredivisie':'荷甲',
   'primeira liga':'葡超','scottish premiership':'苏超',
-  'major league soccer':'美职联','mls':'美职联'
+  'major league soccer':'美职联','mls':'美职联',
+  'uefa champions league':'欧冠','champions league':'欧冠',
+  'uefa europa league':'欧联','europa league':'欧联',
+  'uefa europa conference league':'欧协联','uefa conference league':'欧协联',
+  'fifa world cup':'世界杯','world cup':'世界杯'
 };
 function leagueChineseName(league) {
   if (league == null) return '';
