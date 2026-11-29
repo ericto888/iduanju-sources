@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.11",
+  "version": "0.7.12",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "接入主程序动态联赛分类货架；增强88赛事索引球队样本与日本J1候选诊断。",
+  "description": "日职联已确认赛事直连映射；保留严格球队/联赛/日期校验，并继续增强88赛事索引诊断。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
