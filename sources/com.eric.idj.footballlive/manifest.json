@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "足球直播：修复88赛事日期分组解析，补充美职联球队别名，提升直播线路匹配准确率。",
+  "description": "修复88看球国内线路④⑤解密后媒体域名未授权导致无法播放的问题。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
@@ -28,7 +28,9 @@
       "www.rtmpcdn.com",
       "spl.tiyucdn.com",
       "hls.szsummer.cn",
-      "hlsz.yjjcfw.com"
+      "hlsz.yjjcfw.com",
+      "play.aarray.cn",
+      "pul-tenm.gkykp.com"
     ],
     "storage": false,
     "login": false
