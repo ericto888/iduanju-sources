@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, explicit88SourceId, jrsChannelLines, playerPageInfo },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus },"
 );
 
 function loadPlugin() {
@@ -348,4 +348,23 @@ test("covers promoted and newly registered 2026/27 top-flight clubs", () => {
     assert.equal(api.sameTeamName(espn, source), true, espn + " should map to " + source);
     assert.equal(api.teamChineseName(espn), source, espn + " should display in Chinese");
   }
+});
+
+test("orders home fixtures as live, upcoming, postponed, then finished", () => {
+  const api = loadPlugin();
+  const input = [
+    { id: "finished", status: "finished", date: "2026-11-29", kickoff: "12:00" },
+    { id: "upcoming-late", status: "upcoming", date: "2026-11-30", kickoff: "20:00" },
+    { id: "cancelled", status: "cancelled", date: "2026-11-29", kickoff: "11:00" },
+    { id: "live-late", status: "live", date: "2026-11-29", kickoff: "19:00" },
+    { id: "upcoming-early", status: "upcoming", date: "2026-11-29", kickoff: "18:00" },
+    { id: "live-early", status: "live", date: "2026-11-29", kickoff: "15:00" }
+  ];
+  assert.deepEqual(
+    api.sortMatchesByStatus(input).map(match => match.id),
+    ["live-early", "live-late", "upcoming-early", "upcoming-late", "cancelled", "finished"]
+  );
+  assert.deepEqual(input.map(match => match.id), [
+    "finished", "upcoming-late", "cancelled", "live-late", "upcoming-early", "live-early"
+  ]);
 });
