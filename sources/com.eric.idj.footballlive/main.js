@@ -101,7 +101,7 @@ function classTexts(html, className) {
   while ((m = open.exec(source)) !== null) {
     const attr = /\bclass\s*=\s*(['"])(.*?)\1/i.exec(m[2]);
     if (!attr || attr[2].split(/\s+/).indexOf(className) < 0) continue;
-    const close = new RegExp('</' + m[1] + '\\s*>', 'ig');
+    const close = new RegExp('</' + m[1] + '\s*>', 'ig');
     close.lastIndex = open.lastIndex;
     const end = close.exec(source);
     if (!end) continue;
@@ -696,7 +696,7 @@ async function resolveSportsTeam(rawUrl) {
     } catch (_) {}
     if (!media) {
       const normalized = decoded.replace(/\\\//g, '/');
-      const urls = normalized.match(/https?:\/\/[^"'\\\s<>]+/ig) || [];
+      const urls = normalized.match(/https?:\/\/[^"'\\s<>]+/ig) || [];
       for (let j = 0; j < urls.length; j++) {
         const candidate = urls[j].replace(/[),;]+$/g, '');
         if (/\.m3u8(?:[?#]|$)/i.test(candidate)) { media = candidate; break; }
@@ -1118,7 +1118,7 @@ Object.keys(TEAM_CHINESE_NAMES).forEach(function (key) {
 function normalizedTeamToken(value) {
   const raw = clean(value).toLowerCase();
   // Paris FC 与巴黎圣日耳曼是两家俱乐部；不要因 FC 后缀清理而合并。
-  if (/^paris\\s+(?:fc|football\\s+club)$/.test(raw) || /^巴黎\\s*fc$/.test(raw)) return 'parisfc';
+  if (/^paris\s+(?:fc|football\s+club)$/.test(raw) || /^巴黎\s*fc$/.test(raw)) return 'parisfc';
   if (raw.normalize) return raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/&/g, 'and')
     .replace(/\b(kvc|ksv|kv|sv|fk|bk|sk|nk|rc|krc|fc|cf|afc|sc|club|football|soccer|the)\b/g, '')
