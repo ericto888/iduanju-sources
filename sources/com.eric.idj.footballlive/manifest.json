@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "增加88看球十条线路逐条类型诊断，定位未识别的线路格式。",
+  "description": "显示88看球接口返回的全部10条有效线路，未识别线路保留展示并逐条输出安全诊断。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
