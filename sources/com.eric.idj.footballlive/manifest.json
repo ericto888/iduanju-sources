@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.9",
+  "version": "0.7.10",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "修复88赛事索引数字赛事ID过滤错误，恢复首页及联赛页赛事候选；保留日本J1联赛映射。",
+  "description": "修复日本J1球队英文名与88中文队名匹配，增加球队样本诊断与回归测试。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
