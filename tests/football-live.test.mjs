@@ -189,12 +189,12 @@ test("builds native dynamic league categories from the live ESPN league catalog"
     { slug: "jpn.1", name: "J1 League" },
     { slug: "usa.1", name: "Major League Soccer" }
   ]);
-  assert.deepEqual(categories.map(({ id, name }) => ({ id, name })), [
+  assert.equal(JSON.stringify(categories.map(({ id, name }) => ({ id, name }))), JSON.stringify([
     { id: "all", name: "全部足球" },
     { id: "eng.1", name: "英超" },
     { id: "jpn.1", name: "日职联" },
     { id: "usa.1", name: "美职联" }
-  ]);
+  ]));
 });
 
 test("maps Japanese J League aliases and the 88 J1 league page to ESPN jpn.1", () => {
