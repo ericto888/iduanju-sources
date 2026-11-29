@@ -395,6 +395,6 @@ test("orders home fixtures as live, upcoming, postponed, then finished", () => {
     ["live-early", "live-late", "upcoming-early", "upcoming-middle", "upcoming-late", "cancelled", "finished"]
   );
   assert.deepEqual(input.map(match => match.id), [
-    "finished", "upcoming-late", "cancelled", "live-late", "upcoming-early", "live-early"
+    "finished", "upcoming-late", "cancelled", "live-late", "upcoming-early", "upcoming-middle", "live-early"
   ]);
 });
