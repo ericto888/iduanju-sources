@@ -1430,6 +1430,95 @@ async function loadApiMatches(leagueSlug, scoreWindow) {
   try { return await task; }
   finally { if (isAll) apiAllMatchesInflight = null; }
 }
+function mergeApiMatchSnapshot(target, fresh) {
+  if (!target || !fresh || target.apiEventId !== fresh.apiEventId ||
+      target.apiLeague !== fresh.apiLeague) return target;
+  const sourceMatchId = target.sourceMatchId || fresh.sourceMatchId || '';
+  Object.keys(fresh).forEach(function (key) {
+    if (key === 'sourceMatchId' && sourceMatchId) return;
+    target[key] = fresh[key];
+  });
+  target.sourceMatchId = sourceMatchId;
+  apiMatchCache[target.id] = target;
+  // Keep every in-memory view coherent: fixture cache, all-matches cache and
+  // the detail lookup must point at the same refreshed event snapshot.
+  Object.keys(apiFixtureCache).forEach(function (key) {
+    const entry = apiFixtureCache[key];
+    if (!entry || !Array.isArray(entry.matches)) return;
+    entry.matches.forEach(function (item) {
+      if (item && item.apiLeague === target.apiLeague && item.apiEventId === target.apiEventId) {
+        Object.assign(item, target);
+      }
+    });
+  });
+  if (Array.isArray(apiAllMatchesCache.items)) {
+    apiAllMatchesCache.items.forEach(function (item) {
+      if (item && item.apiLeague === target.apiLeague && item.apiEventId === target.apiEventId) {
+        Object.assign(item, target);
+      }
+    });
+  }
+  return target;
+}
+async function refreshApiMatchForDetail(match, league) {
+  if (!match || !league || !match.apiEventId) return match;
+  const date = scoreDate(match.date), cacheKey = league.slug + '|' + date;
+  let refreshed = false;
+  // Detail must not trust the 10-minute fixture cache or 30-second scoreboard
+  // cache: a match can change from pre-game to live while its detail is open.
+  try {
+    const data = await scoreJson(SCORE_API + '/' + encodeURIComponent(league.slug) +
+      '/scoreboard?dates=' + date);
+    const events = scoreboardEvents(data);
+    const found = findApiEvent(match, events);
+    if (found) {
+      const fresh = apiMatchFromEvent(found.event, league);
+      if (fresh) {
+        mergeApiMatchSnapshot(match, fresh);
+        scoreBoardCache[cacheKey] = { at: Date.now(), events: events };
+        refreshed = true;
+        host.log('足球直播详情比分强制刷新：' + JSON.stringify({
+          eventId: match.apiEventId, status: match.status,
+          score: [match.homeScore, match.awayScore], source: 'scoreboard'
+        }));
+      }
+    }
+  } catch (e) {
+    host.log('足球直播详情比分刷新失败：' + clean(e && e.message ? e.message : e));
+  }
+  // Scoreboard may omit an event during API transitions. The event summary is
+  // an exact-ID fallback; validate its teams before allowing it to overwrite.
+  if (!refreshed) {
+    try {
+      const summary = await scoreJson(SCORE_API + '/' + encodeURIComponent(league.slug) +
+        '/summary?event=' + encodeURIComponent(match.apiEventId));
+      const source = summary && (summary.header || summary);
+      if (source && typeof source === 'object') {
+        const eventLike = {};
+        Object.keys(source).forEach(function (key) { eventLike[key] = source[key]; });
+        if (!eventLike.id) eventLike.id = match.apiEventId;
+        const verified = findApiEvent(match, [eventLike]);
+        if (verified) {
+          const fresh = apiMatchFromEvent(eventLike, league);
+          if (fresh) {
+            mergeApiMatchSnapshot(match, fresh);
+            refreshed = true;
+            host.log('足球直播详情比分强制刷新：' + JSON.stringify({
+              eventId: match.apiEventId, status: match.status,
+              score: [match.homeScore, match.awayScore], source: 'summary'
+            }));
+          }
+        }
+      }
+    } catch (e) {
+      host.log('足球直播详情赛事摘要刷新失败：' + clean(e && e.message ? e.message : e));
+    }
+  }
+  if (!refreshed) host.log('足球直播详情比分未取得新快照：' + JSON.stringify({
+    eventId: match.apiEventId, league: league.slug, date: date
+  }));
+  return match;
+}
 function validSourceMatchId(value) { return /^\d+$/.test(clean(value)); }
 function standardLeagueId(value) {
   const raw = clean(value);
@@ -2066,6 +2155,9 @@ export default {
       } catch (_) {}
     }
     if (!match) fail('E_NOT_FOUND', '比分 API 暂无该场比赛详情');
+    // Always refresh the exact event before rendering the detail score/status.
+    // This bypasses stale fixture/scoreboard caches and updates shared snapshots.
+    await refreshApiMatchForDetail(match, league);
     let sourceMatchId = match.sourceMatchId || explicit88SourceId(match) || '';
     if (sourceMatchId && !match.sourceMatchId) {
       match.sourceMatchId = sourceMatchId;
