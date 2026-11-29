@@ -1235,12 +1235,12 @@ function standardLeagueId(value) {
   const raw = clean(value);
   if (!raw) return '';
   const canonical = leagueChineseName(raw);
-  return clean(canonical || raw).toLowerCase().replace(/[^a-z0-9\\u4e00-\\u9fff]/g, '');
+  return clean(canonical || raw).toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
 }
 function build88LeagueMapping(paths, scoreLeagueRecords) {
   const records = Array.isArray(scoreLeagueRecords) ? scoreLeagueRecords : [];
   return (paths || []).map(function (entry) {
-    const idMatch = /\\/match\\/(\\d+)\\/live/.exec(clean(entry && entry.path));
+    const idMatch = /\/match\/(\d+)\/live/.exec(clean(entry && entry.path));
     const espnLeagueId = leagueForMatch(entry && entry.name, records);
     const espnLeague = records.find(function (league) { return league.slug === espnLeagueId; });
     return {
@@ -1273,7 +1273,7 @@ async function get88SourceIndex() {
       const pages = await Promise.all(batch.map(async function (entry) {
         try {
           const html = await requestText(ORIGIN + entry.path, ORIGIN + '/');
-          const pageIdMatch = /\\/match\\/(\\d+)\\/live/.exec(entry.path);
+          const pageIdMatch = /\/match\/(\d+)\/live/.exec(entry.path);
           const mapping = pageIdMatch && mappingByPathId[pageIdMatch[1]];
           return parseMatches(html, entry.name, true).map(function (match) {
             match.sourceLeagueId = mapping ? mapping.sourceLeagueId : (pageIdMatch ? pageIdMatch[1] : '');
