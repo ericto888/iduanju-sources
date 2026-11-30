@@ -56,11 +56,11 @@ function coverBaseFor(base, id) {
   const hosts = [];
   if (Array.isArray(saved)) {
     for (let i = 0; i < saved.length; i++) {
-      const h = clean(saved[i]).replace(/\\/+$/, '');
-      if (/^https:\\/\\/[a-z0-9.-]+$/i.test(h) && hosts.indexOf(h) < 0) hosts.push(h);
+      const h = clean(saved[i]).replace(/\/+$/, '');
+      if (/^https:\/\/[a-z0-9.-]+$/i.test(h) && hosts.indexOf(h) < 0) hosts.push(h);
     }
   }
-  const current = clean(base).replace(/\\/+$/, '');
+  const current = clean(base).replace(/\/+$/, '');
   if (current && hosts.indexOf(current) < 0) hosts.unshift(current);
   if (!hosts.length) return current;
   let hash = 0;
