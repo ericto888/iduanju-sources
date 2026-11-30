@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.27",
+  "version": "0.7.26",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "纯直播线路提供器：由原生赛事中心传入比赛信息，仅匹配 JRS / 88 看球线路，不提供比分、赛程或联赛数据。",
+  "description": "修复88来源仅提供日期时，严格识别跨午夜时区导致的相邻日期赛事；保留双队、联赛、状态及比分校验。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
@@ -21,7 +21,8 @@
       "m.sportsteam53.com",
       "m.jw1104.com",
       "play.jgdhds.com",
-      "im-imgs-bucket.oss-accelerate.aliyuncs.com"
+      "im-imgs-bucket.oss-accelerate.aliyuncs.com",
+      "worldcup26.ir"
     ],
     "media": [
       "*.ooo0ooo.top",
@@ -40,21 +41,11 @@
     "login": false
   },
   "capabilities": [
-    "home",
+    "search",
     "detail",
     "play"
   ],
   "settings": [
-    {
-      "key": "showInHome",
-      "name": "显示在首页分类导航",
-      "type": "select",
-      "default": "隐藏",
-      "options": [
-        "隐藏",
-        "显示"
-      ]
-    },
     {
       "key": "source",
       "name": "直播来源（测试用）",
@@ -70,8 +61,5 @@
   "update": {
     "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
     "channel": "stable"
-  },
-  "homeFeatures": [
-    "categoryShelves"
-  ]
+  }
 }
