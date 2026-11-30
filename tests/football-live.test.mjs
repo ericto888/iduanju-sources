@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues },"
 );
 
 function loadPlugin(settings = {}) {
@@ -589,4 +589,47 @@ test("prefers an 88 dual-team match over a single-team candidate", () => {
     { id: "1002", home: "雷恩", away: "图卢兹", league: "法甲", date: "2026-11-30", kickoff: "00:15" }
   ]);
   assert.equal(selected && selected.id, "1002");
+});
+
+
+test("builds the league catalog from ESPN mappings without requesting the remote leagues endpoint", async () => {
+  let requests = 0;
+  const context = {
+    module: { exports: {} },
+    host: {
+      error: (code, message) => Object.assign(new Error(message), { code }),
+      http: { request: async () => { requests++; return { status: 200, body: "" }; } },
+      settings: {},
+      log: () => {}
+    }
+  };
+  vm.runInNewContext(pluginSource, context, { filename: "football-live-main.js" });
+  const leagues = await context.module.exports.__test.scoreLeagues();
+  assert.ok(leagues.some((league) => league.slug === "fifa.world.u17" && league.name === "U17世界杯"));
+  assert.ok(leagues.some((league) => league.slug === "fifa.world.u20" && league.name === "U20世界杯"));
+  assert.equal(requests, 0);
+});
+
+test("accepts an 88 fixture when at least one reliable dimension matches (date only)", () => {
+  const api = loadPlugin();
+  const diagnostics = {};
+  const selected = api.find88SourceMatch(
+    { home: "Mexico U17", away: "Argentina U17", date: "2026-12-01", kickoff: "18:00" },
+    [{ id: "7001", home: "Japan U17", away: "Korea Republic U17", date: "2026-12-01", kickoff: "20:30" }],
+    diagnostics
+  );
+  assert.equal(selected && selected.id, "7001");
+  assert.equal(diagnostics.matchedDimensions, 1);
+});
+
+test("accepts an 88 fixture when kickoff time is the only matching dimension", () => {
+  const api = loadPlugin();
+  const diagnostics = {};
+  const selected = api.find88SourceMatch(
+    { home: "Mexico U17", away: "Argentina U17", date: "2026-11-28", kickoff: "18:00" },
+    [{ id: "7002", home: "Japan U17", away: "Korea Republic U17", date: "2026-12-01", kickoff: "18:00" }],
+    diagnostics
+  );
+  assert.equal(selected && selected.id, "7002");
+  assert.equal(diagnostics.matchedDimensions, 1);
 });
