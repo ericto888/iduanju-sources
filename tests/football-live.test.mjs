@@ -311,6 +311,27 @@ test("maps senior men's national teams between ESPN English names and 88 Chinese
   assert.equal(api.sameTeamName("Argentina U20", "阿根廷"), false);
 });
 
+test("maps youth national teams U15-U23 in English and Chinese without merging age groups", () => {
+  const api = loadPlugin();
+  const ages = [15, 16, 17, 18, 19, 20, 21, 22, 23];
+  for (const age of ages) {
+    const suffix = "U" + age;
+    for (const [english, chinese] of [["Mexico", "墨西哥"], ["Argentina", "阿根廷"], ["Brazil", "巴西"], ["Japan", "日本"], ["Korea Republic", "韩国"]]) {
+      assert.equal(api.sameTeamName(english + " " + suffix, chinese + suffix), true, english + " " + suffix);
+      assert.equal(api.teamChineseName(english + " " + suffix), chinese + suffix);
+      assert.equal(api.sameTeamName(english + " U-" + age, chinese + "U" + age), true);
+      assert.equal(api.sameTeamName(english + " Under " + age, chinese + " U" + age), true);
+    }
+  }
+  assert.equal(api.sameTeamName("Mexico U17", "墨西哥"), false);
+  assert.equal(api.sameTeamName("Mexico U17", "墨西哥U20"), false);
+  assert.equal(api.sameTeamName("Argentina U17", "阿根廷U17"), true);
+  assert.equal(api.teamChineseName("Mexico U17"), "墨西哥U17");
+  assert.equal(api.teamChineseName("Argentina U-17"), "阿根廷U17");
+  assert.equal(api.sameTeamName("Argentina U17 Women", "阿根廷U17"), false);
+  assert.equal(api.sameTeamName("Argentina Women", "阿根廷"), false);
+});
+
 test("maps common 2026 Chinese Super League club names without conflating national teams", () => {
   const api = loadPlugin();
   const pairs = [
