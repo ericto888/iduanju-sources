@@ -50,15 +50,24 @@ function absolute(url) {
   return '';
 }
 
-// 封面只跟随本次成功返回页面的入口域名。发布页发现的备用域名仅代表网页入口可用，不能据此推断其封面接口可用。
-function coverFor(base, id) {
-  const coverBase = clean(base).replace(/\/+$/, '') || ORIGIN;
-  const url = coverBase + '/share/video/' + id + '/cover';
-  host.log('封面地址：id=' + String(id || '') + ' base=' + coverBase + ' url=' + url);
-  return url;
+// share 接口返回服务端解密后的普通图片。镜像站共用封面接口，按剧集 ID 将图片请求分散到已发现的镜像，避免首页/分类同时加载时全部压到单一 503 节点。
+function coverBaseFor(base, id) {
+  const hosts = candidateHosts();
+  const current = clean(base).replace(/\/+$/, '');
+  if (current && hosts.indexOf(current) < 0) hosts.unshift(current);
+  if (!hosts.length) return current;
+  let hash = 0;
+  const key = String(id || '');
+  for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  return hosts[hash % hosts.length];
 }
-function coverHeadersFor(base) {
-  const coverBase = clean(base).replace(/\/+$/, '') || ORIGIN;
+
+function coverFor(base, id) {
+  const coverBase = coverBaseFor(base, id);
+  return coverBase + '/share/video/' + id + '/cover';
+}
+function coverHeadersFor(base, id) {
+  const coverBase = coverBaseFor(base, id);
   return { Referer: coverBase + '/', Origin: coverBase };
 }
 
@@ -106,10 +115,7 @@ async function requestPage(base, path, timeout) {
   }
   const body = String(res.body || '');
   if (!isSitePage(body)) throw host.error('E_PARSE', base + ' 不是可用的站点页面');
-  const finalUrl = res.url || url;
-  const finalBaseMatch = /^https:\/\/[^/]+/i.exec(finalUrl);
-  const finalBase = finalBaseMatch ? finalBaseMatch[0] : base;
-  return { body: body, url: finalUrl, base: finalBase };
+  return { body: body, url: res.url || url, base: base };
 }
 
 /** 从发布页 HTML 里收集声明过权限的站点域名。 */
@@ -175,7 +181,7 @@ async function fetchPage(path) {
       tried[base] = 1;
       try {
         const r = await requestPage(base, path, timeout);
-        host.storage.set(HOST_KEY, r.base);
+        host.storage.set(HOST_KEY, base);
         return r;
       } catch (e) {
         if (e && e.code === 'E_NOT_FOUND') throw e;
