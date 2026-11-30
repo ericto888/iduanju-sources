@@ -33,7 +33,10 @@ const LEAGUE_CHINESE_NAMES = {
   'uefa champions league':'欧冠','champions league':'欧冠',
   'uefa europa league':'欧联','europa league':'欧联',
   'uefa europa conference league':'欧协联','uefa conference league':'欧协联',
-  'fifa world cup':'世界杯','world cup':'世界杯'
+  'fifa world cup':'世界杯','world cup':'世界杯',
+  'fifa.world.u17':'U17世界杯','fifa.world.u20':'U20世界杯','fifa.world.u23':'U23国际赛事',
+  'fifa.womens.world':'女足世界杯','fifa.womens.world.u17':'U17女足世界杯',
+  'fifa.womens.world.u20':'U20女足世界杯','fifa.world.cup':'世界杯'
 };
 function leagueChineseName(league) {
   if (league == null) return '';
@@ -1002,24 +1005,18 @@ function collectScoreLeagues(value, output, depth) {
   });
 }
 async function scoreLeagues() {
-  if (Date.now() - scoreLeagueCache.at < 600000) return scoreLeagueCache.items;
-  if (scoreLeagueInflight) return scoreLeagueInflight;
-  scoreLeagueInflight = (async function () {
-    const data = await scoreJson(SCORE_API + '/leagues?kind=all&available=true');
-    const rows = [];
-    collectScoreLeagues(data, rows, 0);
-    const seen = Object.create(null), items = [];
-    rows.forEach(function (row) {
-      if (seen[row.slug]) return;
-      seen[row.slug] = true;
-      items.push(row);
-    });
-    scoreLeagueCache = { at: Date.now(), items: items };
-    host.log('足球直播比分联赛目录：' + JSON.stringify({ parsedCount: items.length }));
-    return items;
-  })();
-  try { return await scoreLeagueInflight; }
-  finally { scoreLeagueInflight = null; }
+  // 联赛目录直接由 ESPN league slug → 中文名称映射表生成。
+  // 不再请求 worldcup26.ir/leagues，避免第三方目录缺项导致 FIFA 青年赛事被拦截。
+  if (Date.now() - scoreLeagueCache.at < 600000 && scoreLeagueCache.items.length) return scoreLeagueCache.items;
+  const items = Object.keys(LEAGUE_CHINESE_NAMES).map(function (slug) {
+    return { slug: slug, name: LEAGUE_CHINESE_NAMES[slug], abbreviation: '', country: '', kind: 'soccer' };
+  });
+  scoreLeagueCache = { at: Date.now(), items: items };
+  host.log('足球直播 ESPN 联赛映射表：' + JSON.stringify({
+    mappedCount: items.length,
+    youth: items.filter(function (item) { return /^fifa\\.world\\.u(17|20|23)$/.test(item.slug); }).map(function (item) { return item.slug; })
+  }));
+  return items;
 }
 async function loadScoreboardEvents(slug, date) {
   const key = slug + '|' + date;
@@ -2013,9 +2010,13 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
       dayDiff = isFinite(sourceDay) && isFinite(apiDay)
         ? Math.round((apiDay - sourceDay) / 86400000) : 99;
       // 正常情况日期必须相同；跨午夜仅允许后续的严格时区例外。
-      if (Math.abs(dayDiff) > 1) { diag.dateMismatch++; return; }
-      score += dayDiff === 0 ? 18 : 3;
-      hasTimeEvidence = true;
+      if (Math.abs(dayDiff) > 1) {
+        diag.dateMismatch++;
+        score -= 18;
+      } else {
+        score += dayDiff === 0 ? 18 : 3;
+        hasTimeEvidence = true;
+      }
     }
     if (source.kickoff && apiMatch.kickoff) {
       const a = /^(\d{1,2}):(\d{2})$/.exec(source.kickoff);
@@ -2024,9 +2025,13 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
         const am = Number(a[1]) * 60 + Number(a[2]), bm = Number(b[1]) * 60 + Number(b[2]);
         const rawDiff = Math.abs(am - bm);
         kickoffDiff = Math.min(rawDiff, 1440 - rawDiff);
-        if (kickoffDiff > 15) { diag.kickoffMismatch++; return; }
-        score += Math.max(0, 15 - kickoffDiff);
-        hasTimeEvidence = true;
+        if (kickoffDiff > 15) {
+          diag.kickoffMismatch++;
+          score -= Math.min(30, kickoffDiff);
+        } else {
+          score += Math.max(0, 15 - kickoffDiff);
+          hasTimeEvidence = true;
+        }
       }
     }
     const sourceLeague = normalizedLeagueToken(source.sourceLeagueName || source.league);
