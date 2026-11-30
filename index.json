@@ -38,8 +38,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.hgaihub/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.3.8",
-      "description": "黄瓜 AI 短剧：封面地址跟随成功返回页面的入口域名，避免将未验证的备用入口随机用于封面。",
+      "version": "1.3.7",
+      "description": "黄瓜 AI 短剧：恢复原有动态镜像封面地址与匹配请求头，修复封面图片无法显示。",
       "category": "shortdrama",
       "author": "Eric"
     },
