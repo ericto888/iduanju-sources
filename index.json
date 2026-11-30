@@ -71,8 +71,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "0.7.26",
-      "description": "足球赛事直播线路：提供 JRS 与 88 看球双来源，供赛事中心匹配并调用播放。",
+      "version": "0.7.27",
+      "description": "足球赛事直播线路：JRS 与 88 双来源匹配；支持 U15-U23 青年国家队名称映射并严格区分年龄组。",
       "category": "live",
       "author": "Eric"
     }
