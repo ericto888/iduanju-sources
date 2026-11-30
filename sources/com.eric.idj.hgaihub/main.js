@@ -62,12 +62,13 @@ function coverBaseFor(base, id) {
   return hosts[hash % hosts.length];
 }
 
-const COVER_ORIGIN = 'https://pic.mmgbaa.cn';
 function coverFor(base, id) {
-  return COVER_ORIGIN + '/share/video/' + id + '/cover';
+  const coverBase = coverBaseFor(base, id);
+  return coverBase + '/share/video/' + id + '/cover';
 }
 function coverHeadersFor(base, id) {
-  return { Referer: COVER_ORIGIN + '/', Origin: COVER_ORIGIN };
+  const coverBase = coverBaseFor(base, id);
+  return { Referer: coverBase + '/', Origin: coverBase };
 }
 
 
@@ -247,7 +248,7 @@ function parseCategoryTiles(doc, selector, base) {
     const title = clean(attrOf(img, 'alt') || textOf(a.selectFirst('.hg-category-item__title')));
     if (!title) continue;
     seen[m[1]] = 1;
-    items.push({ id: m[1], title: title, cover: coverFor(base, m[1]), coverHeaders: { Referer: base + '/', Origin: base }, orientation: 'portrait' });
+    items.push({ id: m[1], title: title, cover: coverFor(base, m[1]), coverHeaders: coverHeadersFor(base, m[1]), orientation: 'portrait' });
   }
   return items;
 }
