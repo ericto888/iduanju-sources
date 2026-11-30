@@ -67,7 +67,7 @@ function coverBaseFor(base, id) {
     }
   }
   const current = clean(base).replace(/\/+$/, '');
-  if (current && hosts.indexOf(current) < 0) hosts.unshift(current);
+  if (!healthy && current && hosts.indexOf(current) < 0) hosts.unshift(current);
   if (!hosts.length) return current;
   let hash = 0;
   const key = String(id || '');
