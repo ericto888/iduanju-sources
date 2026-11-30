@@ -64,6 +64,17 @@
       "description": "野果短剧：支持 AES 封面解密，修正竖版海报显示比例。",
       "category": "shortdrama",
       "author": "Eric"
+    },
+    {
+      "id": "com.eric.idj.footballlive",
+      "name": "足球直播",
+      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
+      "type": "video",
+      "adult": false,
+      "version": "0.7.26",
+      "description": "足球赛事直播线路：提供 JRS 与 88 看球双来源，供赛事中心匹配并调用播放。",
+      "category": "live",
+      "author": "Eric"
     }
   ]
 }
