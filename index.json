@@ -38,8 +38,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.hgaihub/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.3.3",
-      "description": "黄瓜 AI 短剧：封面镜像健康探测，优先分配可用备用域名；异常节点短缓存隔离，保留全量备用域名分流。",
+      "version": "1.3.4",
+      "description": "黄瓜 AI 短剧：按每部剧集的真实封面地址逐镜像探测，成功节点按剧集 ID 缓存 5 分钟。",
       "category": "shortdrama",
       "author": "Eric"
     },
