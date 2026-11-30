@@ -71,84 +71,6 @@ function coverHeadersFor(base, id) {
 }
 
 
-/**
- * 按每张封面的真实 URL 探测镜像。成功结果按剧集 ID 缓存 5 分钟，
- * 最多并发探测 3 张；同一张封面按顺序尝试候选镜像，遇到首个 2xx 即停止。
- */
-const COVER_ITEM_CACHE_KEY = 'coverItemMirrorCache';
-const COVER_ITEM_CACHE_TTL = 5 * 60 * 1000;
-
-async function resolveCoverHost(id, base, cache) {
-  const key = clean(id);
-  const now = Date.now();
-  const cached = cache[key];
-  if (cached && now - Number(cached.at || 0) < COVER_ITEM_CACHE_TTL
-      && cached.host && /^https:\/\/[a-z0-9.-]+$/i.test(cached.host)) return cached.host;
-
-  const hosts = candidateHosts();
-  const preferred = coverBaseFor(base, key);
-  const ordered = [];
-  if (preferred) ordered.push(preferred);
-  for (let i = 0; i < hosts.length; i++) if (hosts[i] !== preferred) ordered.push(hosts[i]);
-
-  for (let i = 0; i < ordered.length; i++) {
-    const mirror = ordered[i];
-    try {
-      const res = await host.http.request({
-        url: mirror + '/share/video/' + key + '/cover',
-        headers: {
-          'User-Agent': USER_AGENT,
-          Referer: mirror + '/',
-          Origin: mirror,
-          Range: 'bytes=0-0'
-        },
-        timeout: 4500
-      });
-      if (res && res.status >= 200 && res.status < 300) {
-        cache[key] = { host: mirror, at: now };
-        host.log('封面镜像匹配成功：id=' + key + ' host=' + mirror + ' status=' + res.status);
-        return mirror;
-      }
-      host.log('封面镜像不可用：id=' + key + ' host=' + mirror + ' status=' + (res ? res.status : 0));
-    } catch (e) {
-      host.log('封面镜像探测异常：id=' + key + ' host=' + mirror);
-    }
-  }
-  const fallback = preferred || clean(base).replace(/\/+$/, '');
-  host.log('该封面所有镜像均不可用：id=' + key + '，暂用=' + fallback);
-  return fallback;
-}
-
-async function assignCoverMirrors(items, base) {
-  if (!Array.isArray(items) || !items.length) return;
-  const cache = host.storage.get(COVER_ITEM_CACHE_KEY) || {};
-  const seen = {};
-  const unique = [];
-  for (let i = 0; i < items.length; i++) {
-    const id = clean(items[i].id);
-    if (id && !seen[id]) { seen[id] = true; unique.push(id); }
-  }
-  let cursor = 0;
-  async function worker() {
-    while (cursor < unique.length) {
-      const id = unique[cursor++];
-      const mirror = await resolveCoverHost(id, base, cache);
-      for (let i = 0; i < items.length; i++) {
-        if (clean(items[i].id) !== id) continue;
-        items[i].cover = mirror + '/share/video/' + id + '/cover';
-        items[i].coverHeaders = { Referer: mirror + '/', Origin: mirror };
-      }
-    }
-  }
-  const workers = [];
-  for (let i = 0; i < Math.min(3, unique.length); i++) workers.push(worker());
-  await Promise.all(workers);
-  const now = Date.now();
-  Object.keys(cache).forEach(function (id) {
-    if (!cache[id] || now - Number(cache[id].at || 0) >= COVER_ITEM_CACHE_TTL) delete cache[id];
-  });
-  host.storage.set(COVER_ITEM_CACHE_KEY, cache);
-}
 
 function remarksOf(node) {
   const m = /(更新至\s*\d+\s*集|全\s*\d+\s*集)/.exec(textOf(node));
@@ -449,7 +371,7 @@ export default {
       }
     }
     items = items.slice(0, 5);
-    await assignCoverMirrors(items, res.base);
+
     return { categories: CATEGORIES, items: items };
   },
 
@@ -469,7 +391,7 @@ export default {
     // 回退到站点通用卡片节点，避免请求成功但因外层容器变化而返回空列表。
     if (!items.length) items = parseDramaCards(doc, 'div.hg-drama-card', res.base);
     if (!items.length) host.log('分类列表解析为空：id=' + clean(id) + ' path=' + path + ' page=' + p);
-    await assignCoverMirrors(items, res.base);
+
     return { items: items, page: p, hasMore: items.length > 0 && hasNext(res.body) };
   },
 
@@ -481,7 +403,7 @@ export default {
     const doc = docOf(res);
     // 只取搜索结果区，排除页面顶部的搜索联想和底部「猜你喜欢」。
     const items = parseDramaCards(doc, 'div.hg-search-results div.hg-drama-card', res.base);
-    await assignCoverMirrors(items, res.base);
+
     return { items: items, page: p, hasMore: items.length > 0 && hasNext(res.body) };
   },
 
