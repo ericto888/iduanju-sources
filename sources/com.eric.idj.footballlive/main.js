@@ -1008,9 +1008,14 @@ async function scoreLeagues() {
   // 联赛目录直接由 ESPN league slug → 中文名称映射表生成。
   // 不再请求 worldcup26.ir/leagues，避免第三方目录缺项导致 FIFA 青年赛事被拦截。
   if (Date.now() - scoreLeagueCache.at < 600000 && scoreLeagueCache.items.length) return scoreLeagueCache.items;
-  const items = Object.keys(LEAGUE_CHINESE_NAMES).map(function (slug) {
-    return { slug: slug, name: LEAGUE_CHINESE_NAMES[slug], abbreviation: '', country: '', kind: 'soccer' };
-  });
+  const items = Object.keys(LEAGUE_CHINESE_NAMES)
+    .filter(function (slug) {
+      // 只把 ESPN 实际 league slug 当作接口路径；英文/中文别名仅用于展示匹配。
+      return /^[a-z0-9]+(?:\\.[a-z0-9]+)+$/i.test(slug) && slug !== 'j.league';
+    })
+    .map(function (slug) {
+      return { slug: slug, name: LEAGUE_CHINESE_NAMES[slug], abbreviation: '', country: '', kind: 'soccer' };
+    });
   scoreLeagueCache = { at: Date.now(), items: items };
   host.log('足球直播 ESPN 联赛映射表：' + JSON.stringify({
     mappedCount: items.length,
