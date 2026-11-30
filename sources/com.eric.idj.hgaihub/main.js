@@ -7,6 +7,8 @@ const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
 // 只有主站和地址发布页是固定的；aaa.hzeqbmes.cc 这类镜像会轮换，必须从发布页现取。
 const MIRRORS_KEY = 'mirrors';
 const HOST_KEY = 'host';
+const COVER_HEALTH_KEY = 'coverMirrorHealth';
+const COVER_HEALTH_TTL = 45 * 1000;
 const RELEASE_PAGES = [
   // hgdja4 的 go-home 支持 Range，域名在页面末尾，只取尾部可省流量。
   { url: 'https://hgdja4.com/go-home/', tail: 65536 },
@@ -53,10 +55,14 @@ function absolute(url) {
 // share 接口返回服务端解密后的普通图片。镜像站共用封面接口，按剧集 ID 将图片请求分散到已发现的镜像，避免首页/分类同时加载时全部压到单一 503 节点。
 function coverBaseFor(base, id) {
   const saved = host.storage.get(MIRRORS_KEY);
+  const health = host.storage.get(COVER_HEALTH_KEY);
+  const healthy = health && Date.now() - Number(health.at || 0) < COVER_HEALTH_TTL
+    && Array.isArray(health.hosts) && health.hosts.length ? health.hosts : null;
+  const source = healthy || saved;
   const hosts = [];
-  if (Array.isArray(saved)) {
-    for (let i = 0; i < saved.length; i++) {
-      const h = clean(saved[i]).replace(/\/+$/, '');
+  if (Array.isArray(source)) {
+    for (let i = 0; i < source.length; i++) {
+      const h = clean(source[i]).replace(/\/+$/, '');
       if (/^https:\/\/[a-z0-9.-]+$/i.test(h) && hosts.indexOf(h) < 0) hosts.push(h);
     }
   }
@@ -74,6 +80,59 @@ function coverFor(base, id) {
 function coverHeadersFor(base, id) {
   const coverBase = coverBaseFor(base, id);
   return { Referer: coverBase + '/', Origin: coverBase };
+}
+
+
+/**
+ * 用当前页面的一张真实封面探测镜像，优先选择返回 2xx 的备用域名。
+ * Range 请求尽量只取首字节；健康结果缓存 45 秒，避免列表每张图都探测。
+ * 全部失败时不伪造健康状态，保留原始备用域名池并继续按剧集 ID 分流。
+ */
+async function prepareCoverMirrors(sampleId) {
+  const now = Date.now();
+  const cached = host.storage.get(COVER_HEALTH_KEY);
+  if (cached && now - Number(cached.at || 0) < COVER_HEALTH_TTL
+      && Array.isArray(cached.hosts)) return cached.hosts;
+
+  const hosts = candidateHosts().filter(function (base) { return base !== ORIGIN; });
+  const id = clean(sampleId);
+  if (!hosts.length || !/^\d+$/.test(id)) return [];
+  const results = await Promise.all(hosts.map(async function (base) {
+    try {
+      const res = await host.http.request({
+        url: base + '/share/video/' + id + '/cover',
+        headers: {
+          'User-Agent': USER_AGENT,
+          Referer: base + '/',
+          Origin: base,
+          Range: 'bytes=0-0'
+        },
+        timeout: 4500
+      });
+      if (res && res.status >= 200 && res.status < 300) return base;
+      host.log('封面镜像探测失败：' + base + ' HTTP ' + (res ? res.status : 0));
+    } catch (e) {
+      host.log('封面镜像探测异常：' + base);
+    }
+    return null;
+  }));
+  const healthy = results.filter(Boolean);
+  host.storage.set(COVER_HEALTH_KEY, { at: now, hosts: healthy });
+  if (healthy.length) {
+    host.log('封面可用备用域名：' + healthy.join(', '));
+  } else {
+    host.log('封面备用域名全部探测失败，保留全量镜像池继续分流：' + hosts.join(', '));
+  }
+  return healthy;
+}
+
+async function assignCoverMirrors(items, base) {
+  if (!Array.isArray(items) || !items.length) return;
+  await prepareCoverMirrors(items[0].id);
+  for (let i = 0; i < items.length; i++) {
+    items[i].cover = coverFor(base, items[i].id);
+    items[i].coverHeaders = coverHeadersFor(base, items[i].id);
+  }
 }
 
 function remarksOf(node) {
@@ -374,7 +433,9 @@ export default {
         host.log('首页精选回退最新频道失败：' + (e && e.message ? e.message : e));
       }
     }
-    return { categories: CATEGORIES, items: items.slice(0, 5) };
+    items = items.slice(0, 5);
+    await assignCoverMirrors(items, res.base);
+    return { categories: CATEGORIES, items: items };
   },
 
   async category({ id, page }) {
@@ -393,6 +454,7 @@ export default {
     // 回退到站点通用卡片节点，避免请求成功但因外层容器变化而返回空列表。
     if (!items.length) items = parseDramaCards(doc, 'div.hg-drama-card', res.base);
     if (!items.length) host.log('分类列表解析为空：id=' + clean(id) + ' path=' + path + ' page=' + p);
+    await assignCoverMirrors(items, res.base);
     return { items: items, page: p, hasMore: items.length > 0 && hasNext(res.body) };
   },
 
@@ -404,6 +466,7 @@ export default {
     const doc = docOf(res);
     // 只取搜索结果区，排除页面顶部的搜索联想和底部「猜你喜欢」。
     const items = parseDramaCards(doc, 'div.hg-search-results div.hg-drama-card', res.base);
+    await assignCoverMirrors(items, res.base);
     return { items: items, page: p, hasMore: items.length > 0 && hasNext(res.body) };
   },
 
@@ -413,6 +476,7 @@ export default {
     const res = await fetchPage('/video/' + vid + '/');
     const data = initialData(res.body);
     if (!data) throw host.error('E_PARSE', '详情页数据解析失败，站点结构可能已更新');
+    await prepareCoverMirrors(vid);
     const total = episodeTotal(data, res.body);
     const episodes = [];
     for (let n = 1; n <= total; n++) episodes.push({ id: vid + ':' + n, name: '第' + n + '集' });
