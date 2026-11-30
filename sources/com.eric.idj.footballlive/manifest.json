@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.27",
+  "version": "0.7.28",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "批量映射 U15-U23 青年国家队名称，保留年龄组隔离，避免青年队与成年国家队误匹配。",
+  "description": "直接使用 ESPN 联赛 ID 与中文映射，不依赖第三方联赛目录；88 赛事按球队、日期、开赛时间任一有效维度匹配。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
