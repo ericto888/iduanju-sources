@@ -101,7 +101,7 @@ function classTexts(html, className) {
   while ((m = open.exec(source)) !== null) {
     const attr = /\bclass\s*=\s*(['"])(.*?)\1/i.exec(m[2]);
     if (!attr || attr[2].split(/\s+/).indexOf(className) < 0) continue;
-    const close = new RegExp('</' + m[1] + '\\s*>', 'ig');
+    const close = new RegExp('</' + m[1] + '\s*>', 'ig');
     close.lastIndex = open.lastIndex;
     const end = close.exec(source);
     if (!end) continue;
@@ -695,7 +695,7 @@ async function resolveSportsTeam(rawUrl) {
     } catch (_) {}
     if (!media) {
       const normalized = decoded.replace(/\\\//g, '/');
-      const urls = normalized.match(/https?:\/\/[^"'\\\s<>]+/ig) || [];
+      const urls = normalized.match(/https?:\/\/[^"'\\s<>]+/ig) || [];
       for (let j = 0; j < urls.length; j++) {
         const candidate = urls[j].replace(/[),;]+$/g, '');
         if (/\.m3u8(?:[?#]|$)/i.test(candidate)) { media = candidate; break; }
@@ -1412,7 +1412,7 @@ Object.keys(FIVE_LEAGUE_TEAM_NAME_ALIASES).forEach(function (canonical) {
 // 识别青年国家队年龄组。年龄组作为名称的一部分参与匹配，绝不折叠到成年队。
 function teamAgeGroup(value) {
   const raw = clean(value);
-  const match = /(?:^|[\\s_-]+|(?<=[\\u4e00-\\u9fff]))(?:u|under[\\s_-]*)(15|16|17|18|19|20|21|22|23)$/i.exec(raw);
+  const match = /(?:^|[\s_-]+|(?<=[\u4e00-\u9fff]))(?:u|under[\s_-]*)(15|16|17|18|19|20|21|22|23)$/i.exec(raw);
   return match ? { age: match[1], base: raw.slice(0, match.index).trim() } : { age: '', base: raw };
 }
 function canonicalTeamBase(value) {
@@ -1420,8 +1420,8 @@ function canonicalTeamBase(value) {
   if (TEAM_MATCH_ALIASES[normalized]) return TEAM_MATCH_ALIASES[normalized];
   if (TEAM_CHINESE_TO_KEY[normalized]) return TEAM_CHINESE_TO_KEY[normalized];
   let chineseOnly = normalized;
-  if (/^[a-z]+[\\u4e00-\\u9fff]/.test(chineseOnly)) chineseOnly = chineseOnly.replace(/^[a-z]+/, '');
-  if (/[\\u4e00-\\u9fff][a-z]+$/.test(chineseOnly)) chineseOnly = chineseOnly.replace(/[a-z]+$/, '');
+  if (/^[a-z]+[\u4e00-\u9fff]/.test(chineseOnly)) chineseOnly = chineseOnly.replace(/^[a-z]+/, '');
+  if (/[\u4e00-\u9fff][a-z]+$/.test(chineseOnly)) chineseOnly = chineseOnly.replace(/[a-z]+$/, '');
   if (chineseOnly && chineseOnly !== normalized) {
     return TEAM_MATCH_ALIASES[chineseOnly] || TEAM_CHINESE_TO_KEY[chineseOnly] || normalized;
   }
@@ -1444,7 +1444,7 @@ function teamChineseName(value) {
   const key = canonicalTeamBase(base);
   const chinese = TEAM_CHINESE_NAMES[key];
   if (chinese) return chinese + (group.age ? 'U' + group.age : '');
-  if (/[\\u4e00-\\u9fff]/.test(base)) return base + (group.age ? 'U' + group.age : '');
+  if (/[\u4e00-\u9fff]/.test(base)) return base + (group.age ? 'U' + group.age : '');
   return raw;
 }
 function scoreboardEvents(payload, depth) {
@@ -2297,7 +2297,7 @@ const SOURCE_LINK_CACHE_MS = 60000;
 const sourceLinksCache = Object.create(null);
 const sourceLinksInflight = Object.create(null);
 function parsePlayPageLinks(html) {
-  const source = String(html || '').replace(/\\\//g, '/').replace(/\\u0026/gi, '&');
+  const source = String(html || '').replace(/\\\//g, '/').replace(/\u0026/gi, '&');
   const found = [];
   function add(raw, name) {
     let url = decodeHTML(String(raw || '')).trim();
