@@ -69,6 +69,29 @@ function imageSrc(node, base) {
   return '';
 }
 
+// 站点图床返回的是 AES-128-CBC NoPadding 整包密文（与黄果 AI / 野果同一套媒体密钥），
+// 浏览器靠 crypto-worker 解密。插件把同一组参数交给宿主原生解密，避免拿到密文直接解码失败。
+const MEDIA_KEY = 'f5d965df75336270';
+const MEDIA_IV = '97b60394abc2fbe1';
+
+function coverTransform() {
+  return { type: 'aes', key: MEDIA_KEY, iv: MEDIA_IV, keyEncoding: 'utf8', mode: 'cbc', padding: 'none' };
+}
+
+/** 写入真实封面并附带解密参数；找不到真实封面时才退回分享接口（该接口已 503）。 */
+function applyCover(target, node, base, id) {
+  const cover = imageSrc(node, base);
+  if (!cover) {
+    target.cover = coverFor(base, id || target.id);
+    return;
+  }
+  target.cover = cover;
+  target.coverHeaders = { Referer: (clean(base) || ORIGIN).replace(/\/+$/, '') + '/' };
+  target.coverTransform = coverTransform();
+  // 兼容只读取通用 transform 字段的旧版宿主。
+  target.transform = coverTransform();
+}
+
 function remarksOf(node) {
   const m = /(更新至\s*\d+\s*集|全\s*\d+\s*集)/.exec(textOf(node));
   return m ? m[1].replace(/\s+/g, '') : '';
@@ -223,7 +246,8 @@ function parseDramaCards(doc, selector, base) {
     const title = clean(attrOf(img, 'alt') || textOf(card.selectFirst('.hg-drama-card__title')) || textOf(card.selectFirst('h3')));
     if (!title) continue;
     seen[m[1]] = 1;
-    const item = { id: m[1], title: title, cover: imageSrc(img, base) || coverFor(base, m[1]), orientation: 'portrait' };
+    const item = { id: m[1], title: title, orientation: 'portrait' };
+    applyCover(item, img, base);
     const remarks = remarksOf(card.selectFirst('.hg-drama-card__episode'));
     if (remarks) item.remarks = remarks;
     items.push(item);
@@ -244,7 +268,9 @@ function parseCategoryTiles(doc, selector, base) {
     const title = clean(attrOf(img, 'alt') || textOf(a.selectFirst('.hg-category-item__title')));
     if (!title) continue;
     seen[m[1]] = 1;
-    items.push({ id: m[1], title: title, cover: imageSrc(img, base) || coverFor(base, m[1]), orientation: 'portrait' });
+    const item = { id: m[1], title: title, orientation: 'portrait' };
+    applyCover(item, img, base);
+    items.push(item);
   }
   return items;
 }
@@ -423,16 +449,16 @@ export default {
       if (facts[i].label === '上线日期') onlineTime = epochOf(facts[i].value);
     }
     // 详情页海报同样是懒加载的 data-src，缺失时才退回分享封面接口。
-    const cover = imageSrc(doc.selectFirst('.hg-web-play__poster img'), res.base) || coverFor(res.base, vid);
-    return {
+    const detail = {
       title: clean(data.title) || ('短剧 ' + vid),
-      cover: cover,
       desc: withFacts(facts, clean(data.description)),
       tags: tags,
       onlineTime: onlineTime,
       facts: facts,
       lines: [{ name: '默认线路', episodes: episodes }]
     };
+    applyCover(detail, doc.selectFirst('.hg-web-play__poster img'), res.base, vid);
+    return detail;
   },
 
   async play({ episodeId }) {
