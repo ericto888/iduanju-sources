@@ -27,8 +27,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.huanggua/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.4.12",
-      "description": "黄瓜短剧：保留官网分类、首页 TOP5 轮播及播放功能，修正竖版海报显示比例。",
+      "version": "1.4.13",
+      "description": "封面 CDN 试验切换至 pic.mmgbaa.cn；内容接口与播放逻辑保持不变。",
       "category": "shortdrama",
       "author": "Eric"
     },
