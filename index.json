@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Eric的站源商店",
-  "updatedAt": "2026-11-28",
+  "updatedAt": "2026-11-30",
   "categories": [
     {
       "id": "video",
@@ -38,7 +38,7 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.hgaihub/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.3.0",
+      "version": "1.3.9",
       "description": "黄瓜 AI 短剧：恢复都市、熟女、乱伦、绿帽、逆袭热门标签，保留 TOP5 精选、分类货架及竖版海报。",
       "category": "shortdrama",
       "author": "Eric"
