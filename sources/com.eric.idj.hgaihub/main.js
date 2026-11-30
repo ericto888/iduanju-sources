@@ -50,9 +50,30 @@ function absolute(url) {
   return '';
 }
 
-// 站点的封面在 CDN 上是加密的；share 接口返回服务端解密后的普通图片，且不依赖 hgdju 是否有该剧。
+// share 接口返回服务端解密后的普通图片。镜像站共用封面接口，按剧集 ID 将图片请求分散到已发现的镜像，避免首页/分类同时加载时全部压到单一 503 节点。
+function coverBaseFor(base, id) {
+  const saved = host.storage.get(MIRRORS_KEY);
+  const hosts = [];
+  if (Array.isArray(saved)) {
+    for (let i = 0; i < saved.length; i++) {
+      const h = clean(saved[i]).replace(/\\/+$/, '');
+      if (/^https:\\/\\/[a-z0-9.-]+$/i.test(h) && hosts.indexOf(h) < 0) hosts.push(h);
+    }
+  }
+  const current = clean(base).replace(/\\/+$/, '');
+  if (current && hosts.indexOf(current) < 0) hosts.unshift(current);
+  if (!hosts.length) return current;
+  let hash = 0;
+  const key = String(id || '');
+  for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  return hosts[hash % hosts.length];
+}
 function coverFor(base, id) {
-  return base + '/share/video/' + id + '/cover';
+  return coverBaseFor(base, id) + '/share/video/' + id + '/cover';
+}
+function coverHeadersFor(base, id) {
+  const coverBase = coverBaseFor(base, id);
+  return { Referer: coverBase + '/', Origin: coverBase };
 }
 
 function remarksOf(node) {
@@ -209,7 +230,7 @@ function parseDramaCards(doc, selector, base) {
     const title = clean(attrOf(img, 'alt') || textOf(card.selectFirst('.hg-drama-card__title')) || textOf(card.selectFirst('h3')));
     if (!title) continue;
     seen[m[1]] = 1;
-    const item = { id: m[1], title: title, cover: coverFor(base, m[1]), coverHeaders: { Referer: base + '/', Origin: base }, orientation: 'portrait' };
+    const item = { id: m[1], title: title, cover: coverFor(base, m[1]), coverHeaders: coverHeadersFor(base, m[1]), orientation: 'portrait' };
     const remarks = remarksOf(card.selectFirst('.hg-drama-card__episode'));
     if (remarks) item.remarks = remarks;
     items.push(item);
@@ -410,7 +431,7 @@ export default {
     return {
       title: clean(data.title) || ('短剧 ' + vid),
       cover: coverFor(res.base, vid),
-      coverHeaders: { Referer: res.base + '/', Origin: res.base },
+      coverHeaders: coverHeadersFor(res.base, vid),
       desc: withFacts(facts, clean(data.description)),
       tags: tags,
       onlineTime: onlineTime,
