@@ -53,7 +53,7 @@ function absolute(url) {
 // share 接口返回服务端解密后的普通图片。镜像站共用封面接口，按剧集 ID 将图片请求分散到已发现的镜像，避免首页/分类同时加载时全部压到单一 503 节点。
 function coverBaseFor(base, id) {
   const hosts = candidateHosts();
-  const current = clean(base).replace(/\\/+$/, '');
+  const current = clean(base).replace(/\/+$/, '');
   if (current && hosts.indexOf(current) < 0) hosts.unshift(current);
   if (!hosts.length) return current;
   let hash = 0;
@@ -114,7 +114,7 @@ async function resolveCoverHost(id, base, cache) {
       host.log('封面镜像探测异常：id=' + key + ' host=' + mirror);
     }
   }
-  const fallback = preferred || clean(base).replace(/\\/+$/, '');
+  const fallback = preferred || clean(base).replace(/\/+$/, '');
   host.log('该封面所有镜像均不可用：id=' + key + '，暂用=' + fallback);
   return fallback;
 }
