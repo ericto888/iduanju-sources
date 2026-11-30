@@ -2055,18 +2055,17 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
       hasTimeEvidence = true;
       diag.timezoneDateFallback = (diag.timezoneDateFallback || 0) + 1;
     }
-    // 无法同时确认日期和开赛时间时不接受单队匹配，避免仅凭球队名误配。
-    if (dayDiff == null || kickoffDiff == null || !hasTimeEvidence) {
+    // 匹配维度：球队、日期、开赛时间任意一项有可靠命中即可进入候选；
+    // 但已提供且明确冲突的球队/日期/时间仍作为否决条件，避免跨赛事误配。
+    const matchedDimensions = (dualTeam ? 2 : (homeHit || awayHit ? 1 : 0)) +
+      (dayDiff === 0 ? 1 : 0) + (kickoffDiff != null && kickoffDiff <= 15 ? 1 : 0);
+    if (!matchedDimensions) {
       diag.dateMismatch++; return;
     }
     let leagueRelation = 'unknown';
-    if (apiMatch.apiLeague && sourceLeagueSlug) {
-      if (clean(apiMatch.apiLeague) !== sourceLeagueSlug) {
-        diag.leagueConflict++; diag.leagueIdMismatch = (diag.leagueIdMismatch || 0) + 1;
-        return;
-      }
-      score += 14; leagueRelation = 'mapped-id'; diag.leagueMatched++;
-    } else if (apiLeague && sourceLeague && sourceLeague !== normalizedLeagueToken('88直播源')) {
+    // ESPN league slug 与 88 自身联赛 slug 并非同一命名空间，禁止直接比较并否决。
+    // 联赛名称仅作为候选排序的辅助信息，不作为硬性门槛。
+    if (apiLeague && sourceLeague && sourceLeague !== normalizedLeagueToken('88直播源')) {
       if (apiLeague === sourceLeague) {
         score += 8; leagueRelation = 'same-name'; diag.leagueMatched++;
       } else {
@@ -2074,7 +2073,8 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
         score -= 5; leagueRelation = 'different-name'; diag.leagueConflict++;
       }
     }
-    candidates.push({ source: source, score: score, hasTimeEvidence: hasTimeEvidence,
+    candidates.push({ source: source, score: score + matchedDimensions * 4,
+      matchedDimensions: matchedDimensions, hasTimeEvidence: hasTimeEvidence,
       direct: direct, dualTeam: dualTeam, direction: direction,
       dayDiff: dayDiff, kickoffDiff: kickoffDiff, timezoneDateFallback: timezoneDateFallback,
       leagueRelation: leagueRelation });
@@ -2102,6 +2102,7 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   }
   diag.reason = 'matched'; diag.selectedSourceId = best.source.id;
   diag.matchScore = best.score; diag.matchDirection = best.direction;
+  diag.matchedDimensions = best.matchedDimensions;
   diag.matchType = best.dualTeam ? 'both-teams' : 'one-team';
   diag.leagueRelation = best.leagueRelation;
   diag.timeDeltaMinutes = best.timezoneDateFallback ? null : best.kickoffDiff;
@@ -2528,10 +2529,16 @@ export default {
     }
     // 测试开关「仅 jrs」时禁用 88 赛事详情，让 App 只可能显示 jrs 线路。
     if (sourceMode() === 'jrs') fail('E_NOT_FOUND', '插件已设置为仅 jrs，未匹配到 jrs 线路');
-    const leagues = await scoreLeagues();
-    const league = leagues.find(function (item) { return item.slug === slug; });
-    if (!league) fail('E_NOT_FOUND', '找不到该场比赛所属联赛');
-    let match = apiMatchCache[value] || null;
+    // ESPN 比赛 ID 中的 league slug 就是权威赛事标识；不再依赖 88 的 /leagues 目录。
+    // 88 的联赛目录只描述其自身分类，不能作为 ESPN/FIFA 赛事是否存在的前置条件。
+    const cachedMatch = apiMatchCache[value] || null;
+    const league = {
+      slug: slug,
+      name: clean(matchInfo && (matchInfo.league || matchInfo.competition)) ||
+        clean(cachedMatch && cachedMatch.league) || slug,
+      abbreviation: ''
+    };
+    let match = cachedMatch;
     if (!match) {
       try {
         const fixtures = await apiFixturesForLeague(league);
@@ -2551,7 +2558,24 @@ export default {
         }
       } catch (_) {}
     }
-    if (!match) fail('E_NOT_FOUND', '比分 API 暂无该场比赛详情');
+    if (!match && matchInfo && matchInfo.home && matchInfo.away) {
+      // 列表页已传入 ESPN 赛事资料时，目录缓存缺失不应阻断详情页。
+      match = {
+        id: value, apiEventId: eventId, apiLeague: slug,
+        league: league.name, home: clean(matchInfo.home.name || matchInfo.home),
+        away: clean(matchInfo.away.name || matchInfo.away),
+        date: clean(matchInfo.matchDate || matchInfo.date),
+        kickoff: clean(matchInfo.kickoff || ''),
+        status: clean(matchInfo.status || 'scheduled'),
+        homeScore: matchInfo.home.score, awayScore: matchInfo.away.score,
+        homeLogo: clean(matchInfo.home.logo || ''), awayLogo: clean(matchInfo.away.logo || '')
+      };
+      apiMatchCache[value] = match;
+      host.log('足球直播详情使用列表页 ESPN 赛事资料：' + JSON.stringify({
+        id: value, league: slug, teams: [match.home, match.away], date: match.date, kickoff: match.kickoff
+      }));
+    }
+    if (!match) fail('E_NOT_FOUND', 'ESPN 暂无该场比赛详情');
     // Always refresh the exact event before rendering the detail score/status.
     // This bypasses stale fixture/scoreboard caches and updates shared snapshots.
     await refreshApiMatchForDetail(match, league);
