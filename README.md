@@ -1,6 +1,4 @@
-# iDuanJu 站源商店
-
-这是 iDuanJu（i短剧）的社区站源目录仓库，**只分发符合 idj1 规范的 JavaScript 插件**。
+社区站源目录仓库，**只分发符合 idj1 规范的 JavaScript 插件**。
 
 - 客户端目录：[`index.json`](./index.json)
 - 插件规范：[iDuanJu idj1 插件规范](https://github.com/ericto888/iDuanJu/blob/main/docs/plugins/SPEC_ZH.md)
