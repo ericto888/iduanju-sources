@@ -62,12 +62,12 @@ function coverBaseFor(base, id) {
   return hosts[hash % hosts.length];
 }
 
+const COVER_ORIGIN = 'https://pic.mmgbaa.cn';
 function coverFor(base, id) {
-  return coverBaseFor(base, id) + '/share/video/' + id + '/cover';
+  return COVER_ORIGIN + '/share/video/' + id + '/cover';
 }
 function coverHeadersFor(base, id) {
-  const coverBase = coverBaseFor(base, id);
-  return { Referer: coverBase + '/', Origin: coverBase };
+  return { Referer: COVER_ORIGIN + '/', Origin: COVER_ORIGIN };
 }
 
 
