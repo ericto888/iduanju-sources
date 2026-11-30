@@ -27,8 +27,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.huanggua/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.4.13",
-      "description": "封面 CDN 试验切换至 pic.mmgbaa.cn；内容接口与播放逻辑保持不变。",
+      "version": "1.4.12",
+      "description": "黄瓜短剧：保留官网分类、首页 TOP5 轮播及播放功能，修正竖版海报显示比例。",
       "category": "shortdrama",
       "author": "Eric"
     },
@@ -38,8 +38,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.hgaihub/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.3.5",
-      "description": "黄瓜 AI 短剧：列表加载不等待封面探测，按剧集 ID 分散封面镜像请求，避免图片故障阻塞剧集数据。",
+      "version": "1.3.6",
+      "description": "黄瓜 AI 短剧：封面图片域名试验切换至 pic.mmgbaa.cn；列表与播放逻辑保持不变。",
       "category": "shortdrama",
       "author": "Eric"
     },
