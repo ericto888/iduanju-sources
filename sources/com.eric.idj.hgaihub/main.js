@@ -50,28 +50,10 @@ function absolute(url) {
   return '';
 }
 
-// share 接口返回服务端解密后的普通图片。镜像站共用封面接口，按剧集 ID 将图片请求分散到已发现的镜像，避免首页/分类同时加载时全部压到单一 503 节点。
-function coverBaseFor(base, id) {
-  const hosts = candidateHosts();
-  const current = clean(base).replace(/\/+$/, '');
-  if (current && hosts.indexOf(current) < 0) hosts.unshift(current);
-  if (!hosts.length) return current;
-  let hash = 0;
-  const key = String(id || '');
-  for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
-  return hosts[hash % hosts.length];
-}
-
+// 站点的封面在 CDN 上是加密的；share 接口返回服务端解密后的普通图片，且不依赖 hgdju 是否有该剧。
 function coverFor(base, id) {
-  const coverBase = coverBaseFor(base, id);
-  return coverBase + '/share/video/' + id + '/cover';
+  return base + '/share/video/' + id + '/cover';
 }
-function coverHeadersFor(base, id) {
-  const coverBase = coverBaseFor(base, id);
-  return { Referer: coverBase + '/', Origin: coverBase };
-}
-
-
 
 function remarksOf(node) {
   const m = /(更新至\s*\d+\s*集|全\s*\d+\s*集)/.exec(textOf(node));
@@ -227,7 +209,7 @@ function parseDramaCards(doc, selector, base) {
     const title = clean(attrOf(img, 'alt') || textOf(card.selectFirst('.hg-drama-card__title')) || textOf(card.selectFirst('h3')));
     if (!title) continue;
     seen[m[1]] = 1;
-    const item = { id: m[1], title: title, cover: coverFor(base, m[1]), coverHeaders: coverHeadersFor(base, m[1]), orientation: 'portrait' };
+    const item = { id: m[1], title: title, cover: coverFor(base, m[1]), orientation: 'portrait' };
     const remarks = remarksOf(card.selectFirst('.hg-drama-card__episode'));
     if (remarks) item.remarks = remarks;
     items.push(item);
@@ -248,7 +230,7 @@ function parseCategoryTiles(doc, selector, base) {
     const title = clean(attrOf(img, 'alt') || textOf(a.selectFirst('.hg-category-item__title')));
     if (!title) continue;
     seen[m[1]] = 1;
-    items.push({ id: m[1], title: title, cover: coverFor(base, m[1]), coverHeaders: coverHeadersFor(base, m[1]), orientation: 'portrait' });
+    items.push({ id: m[1], title: title, cover: coverFor(base, m[1]), orientation: 'portrait' });
   }
   return items;
 }
@@ -371,9 +353,7 @@ export default {
         host.log('首页精选回退最新频道失败：' + (e && e.message ? e.message : e));
       }
     }
-    items = items.slice(0, 5);
-
-    return { categories: CATEGORIES, items: items };
+    return { categories: CATEGORIES, items: items.slice(0, 5) };
   },
 
   async category({ id, page }) {
@@ -392,7 +372,6 @@ export default {
     // 回退到站点通用卡片节点，避免请求成功但因外层容器变化而返回空列表。
     if (!items.length) items = parseDramaCards(doc, 'div.hg-drama-card', res.base);
     if (!items.length) host.log('分类列表解析为空：id=' + clean(id) + ' path=' + path + ' page=' + p);
-
     return { items: items, page: p, hasMore: items.length > 0 && hasNext(res.body) };
   },
 
@@ -404,7 +383,6 @@ export default {
     const doc = docOf(res);
     // 只取搜索结果区，排除页面顶部的搜索联想和底部「猜你喜欢」。
     const items = parseDramaCards(doc, 'div.hg-search-results div.hg-drama-card', res.base);
-
     return { items: items, page: p, hasMore: items.length > 0 && hasNext(res.body) };
   },
 
@@ -414,7 +392,6 @@ export default {
     const res = await fetchPage('/video/' + vid + '/');
     const data = initialData(res.body);
     if (!data) throw host.error('E_PARSE', '详情页数据解析失败，站点结构可能已更新');
-
     const total = episodeTotal(data, res.body);
     const episodes = [];
     for (let n = 1; n <= total; n++) episodes.push({ id: vid + ':' + n, name: '第' + n + '集' });
@@ -433,7 +410,6 @@ export default {
     return {
       title: clean(data.title) || ('短剧 ' + vid),
       cover: coverFor(res.base, vid),
-      coverHeaders: coverHeadersFor(res.base, vid),
       desc: withFacts(facts, clean(data.description)),
       tags: tags,
       onlineTime: onlineTime,
