@@ -1412,7 +1412,7 @@ Object.keys(FIVE_LEAGUE_TEAM_NAME_ALIASES).forEach(function (canonical) {
 // 识别青年国家队年龄组。年龄组作为名称的一部分参与匹配，绝不折叠到成年队。
 function teamAgeGroup(value) {
   const raw = clean(value);
-  const match = /(?:^|[\s_-]+|(?<=[\u4e00-\u9fff]))(?:u|under[\s_-]*)(15|16|17|18|19|20|21|22|23)$/i.exec(raw);
+  const match = /(?:^|[\s_-]+|(?<=[\u4e00-\u9fff]))(?:u|under)[\s_-]*(15|16|17|18|19|20|21|22|23)$/i.exec(raw);
   return match ? { age: match[1], base: raw.slice(0, match.index).trim() } : { age: '', base: raw };
 }
 function canonicalTeamBase(value) {
