@@ -1409,18 +1409,28 @@ Object.keys(FIVE_LEAGUE_TEAM_NAME_ALIASES).forEach(function (canonical) {
   });
 });
 
-function normalizeTeamName(value) {
+// 识别青年国家队年龄组。年龄组作为名称的一部分参与匹配，绝不折叠到成年队。
+function teamAgeGroup(value) {
+  const raw = clean(value);
+  const match = /(?:^|[\\s_-]+)(?:u|under[\\s_-]*)(15|16|17|18|19|20|21|22|23)$/i.exec(raw);
+  return match ? { age: match[1], base: raw.slice(0, match.index).trim() } : { age: '', base: raw };
+}
+function canonicalTeamBase(value) {
   const normalized = normalizedTeamToken(value);
   if (TEAM_MATCH_ALIASES[normalized]) return TEAM_MATCH_ALIASES[normalized];
   if (TEAM_CHINESE_TO_KEY[normalized]) return TEAM_CHINESE_TO_KEY[normalized];
-  // jrs 常用「RB莱比锡」「AC米兰」这类拉丁前缀 + 中文的写法：去掉前后缀后再查一次。
   let chineseOnly = normalized;
-  if (/^[a-z]+[\u4e00-\u9fff]/.test(chineseOnly)) chineseOnly = chineseOnly.replace(/^[a-z]+/, '');
-  if (/[\u4e00-\u9fff][a-z]+$/.test(chineseOnly)) chineseOnly = chineseOnly.replace(/[a-z]+$/, '');
+  if (/^[a-z]+[\\u4e00-\\u9fff]/.test(chineseOnly)) chineseOnly = chineseOnly.replace(/^[a-z]+/, '');
+  if (/[\\u4e00-\\u9fff][a-z]+$/.test(chineseOnly)) chineseOnly = chineseOnly.replace(/[a-z]+$/, '');
   if (chineseOnly && chineseOnly !== normalized) {
     return TEAM_MATCH_ALIASES[chineseOnly] || TEAM_CHINESE_TO_KEY[chineseOnly] || normalized;
   }
   return normalized;
+}
+function normalizeTeamName(value) {
+  const group = teamAgeGroup(value);
+  const base = canonicalTeamBase(group.base);
+  return base ? base + (group.age ? 'u' + group.age : '') : '';
 }
 function sameTeamName(a, b) {
   const x = normalizeTeamName(a), y = normalizeTeamName(b);
@@ -1429,10 +1439,13 @@ function sameTeamName(a, b) {
 function teamChineseName(value) {
   const raw = clean(value);
   if (!raw) return '';
-  if (/[\u4e00-\u9fff]/.test(raw)) return raw;
-  const token = normalizedTeamToken(raw);
-  const key = TEAM_MATCH_ALIASES[token] || token;
-  return TEAM_CHINESE_NAMES[key] || raw;
+  const group = teamAgeGroup(raw);
+  const base = group.base;
+  const key = canonicalTeamBase(base);
+  const chinese = TEAM_CHINESE_NAMES[key];
+  if (chinese) return chinese + (group.age ? 'U' + group.age : '');
+  if (/[\\u4e00-\\u9fff]/.test(base)) return base + (group.age ? 'U' + group.age : '');
+  return raw;
 }
 function scoreboardEvents(payload, depth) {
   const level = Number(depth) || 0;
