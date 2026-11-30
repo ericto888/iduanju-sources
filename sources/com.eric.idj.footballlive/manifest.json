@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.26",
+  "version": "0.7.27",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "修复88来源仅提供日期时，严格识别跨午夜时区导致的相邻日期赛事；保留双队、联赛、状态及比分校验。",
+  "description": "批量映射 U15-U23 青年国家队名称，保留年龄组隔离，避免青年队与成年国家队误匹配。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
