@@ -50,9 +50,23 @@ function absolute(url) {
   return '';
 }
 
-// 站点的封面在 CDN 上是加密的；share 接口返回服务端解密后的普通图片，且不依赖 hgdju 是否有该剧。
+// 站点已把封面迁到 R2/CDN 图床：列表卡片 img 的 data-src 才是真实封面，
+// 旧的 /share/video/<id>/cover 分享接口现在会直接返回 503，只能作为最后兜底。
 function coverFor(base, id) {
   return base + '/share/video/' + id + '/cover';
+}
+
+const IMAGE_PLACEHOLDER_RE = /(?:^data:|^blob:|cover-placeholder|\/static\/web\/images\/)/i;
+
+/** 把 img 的懒加载真实地址（data-src > data-original > src）转成绝对 URL。 */
+function imageSrc(node, base) {
+  if (!node) return '';
+  const raw = clean(attrOf(node, 'data-src') || attrOf(node, 'data-original') || attrOf(node, 'src'));
+  if (!raw || IMAGE_PLACEHOLDER_RE.test(raw)) return '';
+  if (raw.indexOf('//') === 0) return 'https:' + raw;
+  if (/^https?:\/\//i.test(raw)) return raw.replace(/^http:\/\//i, 'https://');
+  if (raw.charAt(0) === '/') return (clean(base) || ORIGIN).replace(/\/+$/, '') + raw;
+  return '';
 }
 
 function remarksOf(node) {
@@ -209,7 +223,7 @@ function parseDramaCards(doc, selector, base) {
     const title = clean(attrOf(img, 'alt') || textOf(card.selectFirst('.hg-drama-card__title')) || textOf(card.selectFirst('h3')));
     if (!title) continue;
     seen[m[1]] = 1;
-    const item = { id: m[1], title: title, cover: coverFor(base, m[1]), orientation: 'portrait' };
+    const item = { id: m[1], title: title, cover: imageSrc(img, base) || coverFor(base, m[1]), orientation: 'portrait' };
     const remarks = remarksOf(card.selectFirst('.hg-drama-card__episode'));
     if (remarks) item.remarks = remarks;
     items.push(item);
@@ -230,7 +244,7 @@ function parseCategoryTiles(doc, selector, base) {
     const title = clean(attrOf(img, 'alt') || textOf(a.selectFirst('.hg-category-item__title')));
     if (!title) continue;
     seen[m[1]] = 1;
-    items.push({ id: m[1], title: title, cover: coverFor(base, m[1]), orientation: 'portrait' });
+    items.push({ id: m[1], title: title, cover: imageSrc(img, base) || coverFor(base, m[1]), orientation: 'portrait' });
   }
   return items;
 }
@@ -402,14 +416,17 @@ export default {
         if (t) tags.push(t);
       }
     }
-    const facts = parseFacts(docOf(res));
+    const doc = docOf(res);
+    const facts = parseFacts(doc);
     let onlineTime = 0;
     for (let i = 0; i < facts.length; i++) {
       if (facts[i].label === '上线日期') onlineTime = epochOf(facts[i].value);
     }
+    // 详情页海报同样是懒加载的 data-src，缺失时才退回分享封面接口。
+    const cover = imageSrc(doc.selectFirst('.hg-web-play__poster img'), res.base) || coverFor(res.base, vid);
     return {
       title: clean(data.title) || ('短剧 ' + vid),
-      cover: coverFor(res.base, vid),
+      cover: cover,
       desc: withFacts(facts, clean(data.description)),
       tags: tags,
       onlineTime: onlineTime,
