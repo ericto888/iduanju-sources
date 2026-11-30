@@ -114,12 +114,15 @@ function parsePayload(body) {
   }
   return out;
 }
+const COVER_ORIGIN = "https://pic.mmgbaa.cn";
 function coverAddress(siteHost,raw,fallback) {
   const v=str(raw);
-  if(v.startsWith("/_img/"))return siteHost+v;
-  if(v.startsWith("/")&&!v.startsWith("//"))return siteHost+v;
-  if(/^https?:\/\//i.test(v)&&!/\s/.test(v)){let ext=v.split(/[?#]/)[0].split(".").pop();if(!/^(jpeg|jpg|png|webp)$/i.test(ext))ext="jpeg";return siteHost+"/_img/"+base64Raw(v)+"."+ext;}
-  const f=str(fallback);if(f.startsWith("/")&&!f.startsWith("//"))return siteHost+f;if(/^https?:\/\//i.test(f))return f;return "";
+  // 封面 CDN 试验：保留官网返回的原始路径/现有 _img 编码规则，只切换图片域名。
+  // 列表、详情和播放请求仍然只访问 hgdju.com。
+  if(v.startsWith("/_img/"))return COVER_ORIGIN+v;
+  if(v.startsWith("/")&&!v.startsWith("//"))return COVER_ORIGIN+v;
+  if(/^https?:\/\//i.test(v)&&!/\s/.test(v)){let ext=v.split(/[?#]/)[0].split(".").pop();if(!/^(jpeg|jpg|png|webp)$/i.test(ext))ext="jpeg";return COVER_ORIGIN+"/_img/"+base64Raw(v)+"."+ext;}
+  const f=str(fallback);if(f.startsWith("/")&&!f.startsWith("//"))return COVER_ORIGIN+f;if(/^https?:\/\//i.test(f))return f;return "";
 }
 function cardImage(segment) {
   const tags=segment.match(IMG_TAG_RE)||[];
