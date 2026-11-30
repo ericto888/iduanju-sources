@@ -2061,9 +2061,9 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
       diag.timezoneDateFallback = (diag.timezoneDateFallback || 0) + 1;
     }
     // 匹配维度：球队、日期、开赛时间任意一项有可靠命中即可进入候选；
-    // 但已提供且明确冲突的球队/日期/时间仍作为否决条件，避免跨赛事误配。
+    // 其他维度即使不一致也只降低候选分数；最终按命中维度和综合分排序，并拦截歧义结果。
     const matchedDimensions = (dualTeam ? 2 : (homeHit || awayHit ? 1 : 0)) +
-      (dayDiff === 0 ? 1 : 0) + (kickoffDiff != null && kickoffDiff <= 15 ? 1 : 0);
+      (dayDiff != null && Math.abs(dayDiff) <= 1 ? 1 : 0) + (kickoffDiff != null && kickoffDiff <= 15 ? 1 : 0);
     if (!matchedDimensions) {
       diag.dateMismatch++; return;
     }
