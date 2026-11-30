@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Eric的站源商店",
-  "updatedAt": "2026-11-30",
+  "updatedAt": "2026-11-28",
   "categories": [
     {
       "id": "video",
@@ -38,8 +38,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.hgaihub/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.3.7",
-      "description": "黄瓜 AI 短剧：恢复原有动态镜像封面地址与匹配请求头，修复封面图片无法显示。",
+      "version": "1.3.0",
+      "description": "黄瓜 AI 短剧：恢复都市、熟女、乱伦、绿帽、逆袭热门标签，保留 TOP5 精选、分类货架及竖版海报。",
       "category": "shortdrama",
       "author": "Eric"
     },
@@ -49,10 +49,10 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.xvideos/manifest.json",
       "type": "video",
       "adult": true,
-      "description": "XVideos：接入新版首页滚动轮播与分类货架/抽屉导航；保留最新、上月最佳、分类分页及多清晰度线路解析。",
+      "description": "XVideos：新增分类浏览，分类置于上月最佳之后；保留多清晰度线路解析。",
       "category": "video",
       "author": "Eric",
-      "version": "1.0.12"
+      "version": "1.0.11"
     },
     {
       "id": "com.eric.idj.yeguodj",
@@ -60,20 +60,9 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.yeguodj/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "0.4.13",
-      "description": "野果短剧：支持竖版海报、AES 封面解密及封面 CDN 诊断日志。",
+      "version": "0.4.8",
+      "description": "野果短剧：支持 AES 封面解密，修正竖版海报显示比例。",
       "category": "shortdrama",
-      "author": "Eric"
-    },
-    {
-      "id": "com.eric.idj.footballlive",
-      "name": "足球直播",
-      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
-      "type": "video",
-      "adult": false,
-      "version": "0.7.26",
-      "description": "修复88来源仅提供日期时，严格识别跨午夜时区导致的相邻日期赛事；保留双队、联赛、状态及比分校验。",
-      "category": "live",
       "author": "Eric"
     }
   ]
