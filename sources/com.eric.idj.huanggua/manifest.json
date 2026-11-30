@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.huanggua",
   "name": "黄瓜短剧",
-  "version": "1.4.12",
+  "version": "1.4.13",
   "author": {
     "name": "iDuanJu 社区移植",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "黄瓜短剧官方主站固定为 hgdju.com；支持内容线与官网题材标签分类的完整列表及分页，保留真实分类与 TOP5 轮播，竖版海报按 portrait 显示。",
+  "description": "黄瓜短剧：封面 CDN 试验切换至 pic.mmgbaa.cn；保留 hgdju.com 内容接口、分类、详情与播放逻辑。",
   "type": "shortdrama",
   "adult": true,
   "minAppVersion": "1.5",
@@ -18,7 +18,8 @@
     ],
     "media": [
       "hgdju.com",
-      "hls.ohjzmm.cn"
+      "hls.ohjzmm.cn",
+      "pic.mmgbaa.cn"
     ],
     "storage": true
   },
