@@ -2402,131 +2402,233 @@ function findMatch(id, items) {
   return null;
 }
 export default {
-  async init() {
-    host.log('足球直播线路提供器已加载：仅提供 JRS / 88 直播线路，不提供赛事数据');
-  },
+  async init() { host.log('足球直播：API 赛事列表 + 88 看球播放源架构已加载'); },
   async home() {
-    const visible = clean(host.settings && host.settings.showInHome) === '显示';
-    return {
-      categories: visible ? [{ id: 'football-live-lines', name: '足球直播' }] : [],
-      items: []
-    };
-  },
-  async category() {
-    return { items: [], page: 1, hasMore: false };
-  },
-  async detail({ liveMatch: matchInfo } = {}) {
-    if (!matchInfo || !matchInfo.home || !matchInfo.away) {
-      fail('E_PARSE', '原生赛事未提供完整的主客队信息');
+    // 测试开关「仅 jrs」时不再请求 88 的比分 API（worldcup26.ir）。
+    if (sourceMode() === 'jrs') {
+      host.log('足球直播首页：已设置为仅 jrs，跳过 88 比分 API');
+      return { categories: [], items: [] };
     }
-    const home = clean(matchInfo.home.name);
-    const away = clean(matchInfo.away.name);
-    const league = clean(matchInfo.league);
-    const date = clean(matchInfo.matchDate);
-    const kickoff = clean(matchInfo.kickoff);
-    if (!home || !away || !date) {
-      fail('E_PARSE', '赛事缺少主客队或比赛日期，无法匹配直播线路');
+    const leagues = await scoreLeagues();
+    // 首页只请求赛程和比分；88看球播放源延迟到用户打开赛事详情时再匹配。
+    const matches = await loadApiMatches('all', { offset: 0, limit: 30 });
+    return { categories: apiLeagueCategories(leagues), items: matches.slice(0, 30).map(matchItem) };
+  },
+  async category({ id = 'all', page = 1 } = {}) {
+    const p = Math.max(1, Math.floor(Number(page) || 1));
+    // 测试开关「仅 jrs」时分类页也不请求 88 的比分 API。
+    if (sourceMode() === 'jrs') return { items: [], page: p, hasMore: false };
+    const leagueId = clean(id || 'all');
+    if (leagueId === 'all') {
+      const size = 30, start = (p - 1) * size;
+      const all = await loadApiMatches('all', { offset: start, limit: size });
+      return { items: all.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < all.length };
     }
-
-    // 赛事信息完全由原生赛事中心传入；插件只用这些字段匹配 JRS / 88。
-    const match = {
-      home: home,
-      away: away,
-      league: league,
-      apiLeague: league,
-      date: date,
-      kickoff: kickoff,
-      status: clean(matchInfo.status),
-      sourceMatchId: ''
-    };
-    const lines = [];
-    let sourceMatchId = '';
-
+    // Resolve both the stable API slug (eng.1) and category labels/aliases
+    // in case the host passes a displayed label instead of the category id.
+    const leagues = await scoreLeagues();
+    let selected = leagues.find(function (league) { return league.slug === leagueId; }) || null;
+    if (!selected) {
+      const resolvedSlug = leagueForMatch(leagueId, leagues);
+      selected = leagues.find(function (league) { return league.slug === resolvedSlug; }) || null;
+    }
+    if (!selected) {
+      host.log('足球直播分类无法识别：' + JSON.stringify({
+        categoryId: leagueId,
+        catalogSample: leagues.slice(0, 12).map(function (league) {
+          return { slug: league.slug, name: league.name, abbreviation: league.abbreviation };
+        })
+      }));
+      return { items: [], page: p, hasMore: false };
+    }
+    // 分类页只加载当前联赛，复用该联赛赛程缓存并独立刷新本联赛实时比分。
+    const size = 30, start = (p - 1) * size;
+    const matches = await loadApiMatches(selected.slug, { offset: start, limit: size });
+    host.log('足球直播分类按需加载：' + JSON.stringify({
+      categoryId: leagueId, resolvedSlug: selected.slug, leagueName: selected.name,
+      categoryCount: matches.length
+    }));
+    return { items: matches.slice(start, start + size).map(matchItem), page: p,
+      hasMore: start + size < matches.length };
+  },
+  async search({ keyword = '', page = 1 } = {}) {
+    const q = clean(keyword).toLowerCase(), p = Math.max(1, Math.floor(Number(page) || 1));
+    // 测试开关「仅 jrs」时，不再返回 88 搜索条目，避免 App 回退到 88。
+    if (sourceMode() === 'jrs') return { items: [], page: p, hasMore: false };
+    if (!q) return { items: [], page: p, hasMore: false };
+    const matches = await loadApiMatches('all');
+    const filtered = matches.filter(function (m) {
+      return [m.league, leagueChineseName({ slug: m.apiLeague, name: m.league }),
+        m.home, m.away, teamChineseName(m.home), teamChineseName(m.away)].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    const size = 30, start = (p - 1) * size;
+    return { items: filtered.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < filtered.length };
+  },
+  async detail({ id, liveMatch: matchInfo } = {}) {
+    const value = clean(id), parts = value.split(':');
+    host.log('足球直播详情来源：' + JSON.stringify({
+      id: value, source: parts[0] === 'jrs' ? 'jrs' : '88', mode: sourceMode()
+    }));
+    // jrs 赛程直连：`jrs:<steamId>` 直接解析 sportsteam 赛事页，不依赖 88 的队名匹配。
+    if (parts.length === 2 && parts[0] === 'jrs' && /^\d{4,12}$/.test(parts[1])) {
+      if (sourceMode() === '88') fail('E_UNSUPPORTED', '插件已设置为仅 88，jrs 线路已停用');
+      const channels = await jrsDetailLines(parts[1]);
+      if (!channels.length) {
+        host.log('足球直播 jrs 直连失败：sportsteam 赛事页未返回线路');
+        fail('E_NOT_FOUND', 'jrs 直播线路暂不可用');
+      }
+      const jrsLines = jrsLinesFromChannels(channels);
+      host.log('足球直播 jrs 直连线路：' + JSON.stringify({ steamId: parts[1], lines: jrsLines.length }));
+      return { title: jrsTitle(matchInfo), isLive: true,
+        desc: '直播线路：' + jrsLines.length, lines: jrsLines };
+    }
+    if (parts.length !== 3 || parts[0] !== 'api' || !/^[a-z0-9.-]+$/i.test(parts[1]) || !/^[A-Za-z0-9._-]{1,128}$/.test(parts[2])) {
+      fail('E_PARSE', 'API 比赛编号无效');
+    }
+    const slug = parts[1], eventId = parts[2];
+    // ESPN / API 比赛也先尝试 jrs：按队名 + 联赛 + 日期在 jrs 赛程里匹配 steamId。
     if (sourceMode() !== '88') {
       try {
         const items = await jrsIndex();
-        const diagnostics = {};
-        const found = jrsFindMatch(items, matchInfo, league, diagnostics);
+        const found = jrsFindMatch(items, matchInfo, slug);
         if (found && found.steamId) {
           const channels = await jrsDetailLines(found.steamId);
           if (channels.length) {
             const jrsLines = jrsLinesFromChannels(channels);
-            host.log('足球直播 JRS 匹配成功：' + JSON.stringify({
-              steamId: found.steamId, teams: [found.home, found.away],
-              date: date, kickoff: kickoff, lines: jrsLines.length
+            host.log('足球直播 jrs(API) 匹配成功：' + JSON.stringify({
+              api: value, jrsId: found.id, steamId: found.steamId, league: found.league, time: found.time,
+              teams: [found.home, found.away], lines: jrsLines.length
             }));
-            return {
-              title: jrsTitle(matchInfo),
-              isLive: true,
-              desc: '直播线路：' + jrsLines.length,
-              lines: jrsLines
-            };
+            return { title: jrsTitle(matchInfo), isLive: true,
+              desc: '直播线路：' + jrsLines.length, lines: jrsLines };
           }
+        } else {
+          host.log('足球直播 jrs(API) 未匹配：' + JSON.stringify({
+            api: value,
+            teams: matchInfo ? [matchInfo.home && matchInfo.home.name, matchInfo.away && matchInfo.away.name] : [],
+            league: matchInfo && matchInfo.league, date: matchInfo && matchInfo.matchDate, kickoff: matchInfo && matchInfo.kickoff
+          }));
         }
-        host.log('足球直播 JRS 未匹配：' + JSON.stringify({
-          teams: [home, away], league: league, date: date, kickoff: kickoff,
-          diagnostics: diagnostics
-        }));
       } catch (e) {
-        host.log('足球直播 JRS 匹配失败：' + clean(e && e.message ? e.message : e));
+        host.log('足球直播 jrs(API) 匹配失败：' + clean(e && e.message ? e.message : e).slice(0, 160));
       }
     }
-
-    if (sourceMode() === 'jrs') {
-      fail('E_NOT_FOUND', '未找到对应的 JRS 直播线路');
+    // 测试开关「仅 jrs」时禁用 88 赛事详情，让 App 只可能显示 jrs 线路。
+    if (sourceMode() === 'jrs') fail('E_NOT_FOUND', '插件已设置为仅 jrs，未匹配到 jrs 线路');
+    const leagues = await scoreLeagues();
+    const league = leagues.find(function (item) { return item.slug === slug; });
+    if (!league) fail('E_NOT_FOUND', '找不到该场比赛所属联赛');
+    let match = apiMatchCache[value] || null;
+    if (!match) {
+      try {
+        const fixtures = await apiFixturesForLeague(league);
+        match = fixtures.find(function (item) { return item.apiEventId === eventId; }) || null;
+      } catch (_) {}
     }
-
-    try {
-      const sourceMatches = await get88SourceIndex();
-      const diagnostics = {};
-      const found = find88SourceMatch(match, sourceMatches, diagnostics);
-      if (found) {
-        sourceMatchId = found.id;
-        host.log('足球直播 88 匹配成功：' + JSON.stringify({
-          sourceMatchId: sourceMatchId, teams: [home, away],
-          sourceTeams: [found.home, found.away], date: date, kickoff: kickoff
-        }));
-      } else {
-        host.log('足球直播 88 未找到唯一匹配：' + JSON.stringify({
-          teams: [home, away], league: league, date: date, kickoff: kickoff,
-          diagnostics: diagnostics
-        }));
-      }
-    } catch (e) {
-      host.log('足球直播 88 匹配失败：' + clean(e && e.message ? e.message : e));
+    if (!match) {
+      try {
+        const summary = await scoreJson(SCORE_API + '/' + encodeURIComponent(slug) + '/summary?event=' + encodeURIComponent(eventId));
+        const source = summary && (summary.header || summary);
+        if (source) {
+          const eventLike = {};
+          Object.keys(source).forEach(function (key) { eventLike[key] = source[key]; });
+          if (!eventLike.id) eventLike.id = eventId;
+          if (!eventLike.competitions && source.competitions) eventLike.competitions = source.competitions;
+          match = apiMatchFromEvent(eventLike, league);
+        }
+      } catch (_) {}
     }
-
+    if (!match) fail('E_NOT_FOUND', '比分 API 暂无该场比赛详情');
+    // Always refresh the exact event before rendering the detail score/status.
+    // This bypasses stale fixture/scoreboard caches and updates shared snapshots.
+    await refreshApiMatchForDetail(match, league);
+    let sourceMatchId = match.sourceMatchId || explicit88SourceId(match) || '';
+    if (sourceMatchId && !match.sourceMatchId) {
+      match.sourceMatchId = sourceMatchId;
+      apiMatchCache[value] = match;
+      host.log('足球直播 API→88赛事使用已确认直连映射：' + JSON.stringify({
+        apiEventId: eventId, sourceMatchId: sourceMatchId,
+        teams: [match.home, match.away], league: match.apiLeague, date: match.date
+      }));
+    }
     if (!sourceMatchId) {
-      fail('E_NOT_FOUND', '暂未找到对应的 88 看球直播线路');
+      try {
+        const sourceMatches = await get88SourceIndex();
+        const matchDiagnostics = {};
+        const found = find88SourceMatch(match, sourceMatches, matchDiagnostics);
+        if (found) {
+          sourceMatchId = found.id;
+          // 将已确认的映射写回赛事缓存，避免同一场比赛重复匹配。
+          match.sourceMatchId = sourceMatchId;
+          apiMatchCache[value] = match;
+          host.log('足球直播 API→88赛事匹配成功：' + JSON.stringify({
+            apiEventId: eventId, sourceMatchId: sourceMatchId,
+            apiTeams: [match.home, match.away], sourceTeams: [found.home, found.away],
+            apiDate: match.date, sourceDate: found.date,
+            apiKickoff: match.kickoff, sourceKickoff: found.kickoff
+          }));
+        } else {
+          host.log('足球直播 API→88赛事未找到唯一匹配：' + JSON.stringify({
+            apiEventId: eventId, league: match.league,
+            teams: [match.home, match.away], date: match.date, kickoff: match.kickoff,
+            diagnostics: matchDiagnostics
+          }));
+        }
+      } catch (e) { host.log('足球直播：匹配88播放源失败：' + clean(e && e.message ? e.message : e)); }
     }
-
-    try {
-      const sourceList = await sourceLinks(sourceMatchId);
-      sourceList.forEach(function (link, index) {
-        const lineName = clean(link.name) || ('线路 ' + (index + 1));
-        lines.push({
-          name: lineName,
-          episodes: [{ id: lineEpisodeId(sourceMatchId, link), name: lineName }]
+    const lines = [];
+    if (sourceMatchId) {
+      try {
+        // /source JSON 返回的全部有效线路都展示；“已识别入口”与“已支持播放”
+        // 分开处理，不能因为解析器暂不认识某种 URL 就把线路从详情页隐藏。
+        const sourceList = await sourceLinks(sourceMatchId);
+        sourceList.forEach(function (link, originalIndex) {
+          const accepted = isPotentiallyPlayableLink(link.url);
+          const lineName = clean(link.name) || ('线路 ' + (originalIndex + 1));
+          lines.push({ name: lineName,
+            // 原生播放器以 episode.name 作为频道名称；不可留空，否则全部回退成“频道1”。
+            // 保留原始索引，play() 按 sourceList 原顺序重新取对应线路。
+            episodes: [{ id: lineEpisodeId(sourceMatchId, link), name: lineName }] });
+          const info = playerPageInfo(link.url);
+          // 每条线路单独输出，避免十条候选被一条长 JSON 日志截断。
+          host.log('足球直播线路候选：' + JSON.stringify({
+            matchId: sourceMatchId, index: originalIndex,
+            name: clean(link.name), recognized: accepted,
+            playerType: info ? info.type : '',
+            urlShape: safeUrlShape(link.url)
+          }));
         });
-        const info = playerPageInfo(link.url);
-        host.log('足球直播线路候选：' + JSON.stringify({
-          matchId: sourceMatchId, index: index, name: lineName,
-          recognized: isPotentiallyPlayableLink(link.url),
-          playerType: info ? info.type : '',
-          urlShape: safeUrlShape(link.url)
+        host.log('足球直播线路展示结果：' + JSON.stringify({
+          matchId: sourceMatchId, discovered: sourceList.length,
+          displayed: lines.length,
+          recognized: sourceList.filter(function (link) { return isPotentiallyPlayableLink(link.url); }).length,
+          pending: sourceList.filter(function (link) { return !isPotentiallyPlayableLink(link.url); }).length
         }));
-      });
-    } catch (e) {
-      host.log('足球直播 88 线路读取失败：' + clean(e && e.message ? e.message : e));
+      } catch (e) { host.log('足球直播：88播放线路暂不可用：' + clean(e && e.message ? e.message : e)); }
     }
-
-    const status = clean(matchInfo.statusText) || '赛事';
-    return {
-      title: jrsTitle(matchInfo) || '足球直播',
+    const liveMatch = matchItem(match).liveMatch;
+    liveMatch.sourceMatchId = sourceMatchId || undefined;
+    const scoreVisible = match.status === 'live' || match.status === 'finished';
+    const hasScore = scoreVisible && Number.isInteger(match.homeScore) && Number.isInteger(match.awayScore);
+    const displayHome = teamChineseName(match.home), displayAway = teamChineseName(match.away);
+    const displayLeague = leagueChineseName({ slug: match.apiLeague || slug, name: match.league });
+    const teamsLine = hasScore
+      ? (displayHome + '  ' + match.homeScore + ' - ' + match.awayScore + '  ' + displayAway)
+      : (displayHome + ' vs ' + displayAway);
+    const detailTitle = [teamsLine, displayLeague].filter(Boolean).join(' · ');
+    // 详情页导航标题采用“主客队 · 联赛”，由原生导航栏居中展示。
+    const statusLine = match.status === 'live'
+      ? ('进行中' + (match.elapsedTime ? ' · ' + match.elapsedTime : ''))
+      : match.status === 'finished' ? '已结束'
+      : match.status === 'postponed' ? '延期'
+      : match.status === 'cancelled' ? '已取消'
+      : match.status === 'abandoned' ? '腰斩'
+      : '未开始';
+    return { title: detailTitle || '足球赛事',
       isLive: true,
-      desc: status + ' · 直播线路：' + lines.length,
-      lines: lines
-    };
+      desc: [statusLine, '直播线路：' + lines.length,
+        lines.length ? '播放地址将在选择线路后实时解析' : '暂无匹配的88看球直播线路'].filter(Boolean).join('\\n'),
+      lines: lines };
   },
   async play({ episodeId } = {}) {
     const value = clean(episodeId);
