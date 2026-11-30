@@ -324,6 +324,8 @@ test("maps youth national teams U15-U23 in English and Chinese without merging a
     }
   }
   assert.equal(api.sameTeamName("Mexico U17", "墨西哥"), false);
+  assert.equal(api.sameTeamName("墨西哥U17", "墨西哥U17"), true);
+  assert.equal(api.sameTeamName("墨西哥U17", "墨西哥U20"), false);
   assert.equal(api.sameTeamName("Mexico U17", "墨西哥U20"), false);
   assert.equal(api.sameTeamName("Argentina U17", "阿根廷U17"), true);
   assert.equal(api.teamChineseName("Mexico U17"), "墨西哥U17");
