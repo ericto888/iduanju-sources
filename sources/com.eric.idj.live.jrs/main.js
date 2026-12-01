@@ -531,7 +531,10 @@ function xxtea(encoded) {
   var out=[];for(var q=0;q<v.length;q++){var w=v[q];out.push(w&255,w>>>8&255,w>>>16&255,w>>>24&255);}return utf8(out).replace(/\0+$/g,"").trim();
 }
 function mediaAllowed(url) {
-  try { var u=new URL(url),h=u.hostname.toLowerCase();return u.protocol==="https:"&&MEDIA_HOSTS.some(function(x){return h===x||h.endsWith("."+x);})&&/\.m3u8(?:[?#]|$)/i.test(url); } catch(_){return false;}
+  var raw=clean(url),m=/^https:\/\/([^/:?#]+)/i.exec(raw);
+  if(!m || !/\.m3u8(?:[?#]|$)/i.test(raw)) return false;
+  var h=m[1].toLowerCase();
+  return MEDIA_HOSTS.some(function(x){return h===x||h.endsWith("."+x);});
 }
 async function resolve(args) {
   var key=String(args.eventId), meta=lineCache[key], channel=String(args.channelId||"").split("|");
