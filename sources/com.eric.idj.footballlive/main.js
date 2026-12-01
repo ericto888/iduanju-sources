@@ -1438,6 +1438,24 @@ function sameTeamName(a, b) {
   const x = normalizeTeamName(a), y = normalizeTeamName(b);
   return !!x && !!y && x === y;
 }
+// 从赛事联赛上下文提取年龄组；只识别明确标注的 U15-U23。
+function leagueAgeGroup(value) {
+  const raw = clean(value).toLowerCase();
+  const match = /(?:^|[^a-z0-9])(?:u|under)[\\s._-]*(15|16|17|18|19|20|21|22|23)(?=$|[^0-9])/i.exec(raw);
+  return match ? match[1] : '';
+}
+function sameTeamNameInCompetition(apiName, sourceName, apiLeague, sourceLeague) {
+  const apiAge = teamAgeGroup(apiName).age || leagueAgeGroup(apiLeague);
+  const sourceAge = teamAgeGroup(sourceName).age || leagueAgeGroup(sourceLeague);
+  // 年龄组必须由球队名称或双方各自的联赛上下文明确确认，绝不把青年队折叠为成年队。
+  if (apiAge || sourceAge) {
+    if (!apiAge || !sourceAge || apiAge !== sourceAge) return false;
+    const apiBase = teamAgeGroup(apiName).base;
+    const sourceBase = teamAgeGroup(sourceName).base;
+    return sameTeamName(apiBase, sourceBase);
+  }
+  return sameTeamName(apiName, sourceName);
+}
 function teamChineseName(value) {
   const raw = clean(value);
   if (!raw) return '';
@@ -1987,6 +2005,11 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   diag.invalidSource = 0; diag.teamMismatch = 0; diag.dateMismatch = 0;
   diag.kickoffMismatch = 0; diag.teamCandidates = 0; diag.ambiguous = false;
   diag.leagueMatched = 0; diag.leagueConflict = 0;
+  diag.apiAgeGroup = leagueAgeGroup(apiMatch && (apiMatch.apiLeague || apiMatch.league));
+  diag.apiNormalizedTeams = apiMatch ? [
+    normalizeTeamName(apiMatch.home) + (diag.apiAgeGroup && !teamAgeGroup(apiMatch.home).age ? 'u' + diag.apiAgeGroup : ''),
+    normalizeTeamName(apiMatch.away) + (diag.apiAgeGroup && !teamAgeGroup(apiMatch.away).age ? 'u' + diag.apiAgeGroup : '')
+  ] : [];
   if (!apiMatch || !apiMatch.home || !apiMatch.away) {
     diag.reason = 'invalid-api-teams'; return null;
   }
@@ -1994,10 +2017,27 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   const candidates = [];
   (sourceMatches || []).forEach(function (source) {
     if (!source || !/^\d+$/.test(clean(source.id))) { diag.invalidSource++; return; }
-    const apiHomeToHome = sameTeamName(apiMatch.home, source.home);
-    const apiHomeToAway = sameTeamName(apiMatch.home, source.away);
-    const apiAwayToHome = sameTeamName(apiMatch.away, source.home);
-    const apiAwayToAway = sameTeamName(apiMatch.away, source.away);
+    const apiCompetition = clean(apiMatch.apiLeague || apiMatch.league);
+    const sourceCompetition = clean(source.sourceLeagueName || source.sourceLeagueSlug || source.league);
+    if (diag.sourceTeamSamples && diag.sourceTeamSamples.length < 8) {
+      diag.sourceTeamSamples.push({
+        league: sourceCompetition,
+        home: clean(source.home), away: clean(source.away),
+        normalizedHome: normalizeTeamName(source.home), normalizedAway: normalizeTeamName(source.away),
+        ageGroup: leagueAgeGroup(sourceCompetition) || teamAgeGroup(source.home).age || teamAgeGroup(source.away).age || ''
+      });
+    } else if (!diag.sourceTeamSamples) {
+      diag.sourceTeamSamples = [];
+      diag.sourceTeamSamples.push({
+        league: sourceCompetition, home: clean(source.home), away: clean(source.away),
+        normalizedHome: normalizeTeamName(source.home), normalizedAway: normalizeTeamName(source.away),
+        ageGroup: leagueAgeGroup(sourceCompetition) || teamAgeGroup(source.home).age || teamAgeGroup(source.away).age || ''
+      });
+    }
+    const apiHomeToHome = sameTeamNameInCompetition(apiMatch.home, source.home, apiCompetition, sourceCompetition);
+    const apiHomeToAway = sameTeamNameInCompetition(apiMatch.home, source.away, apiCompetition, sourceCompetition);
+    const apiAwayToHome = sameTeamNameInCompetition(apiMatch.away, source.home, apiCompetition, sourceCompetition);
+    const apiAwayToAway = sameTeamNameInCompetition(apiMatch.away, source.away, apiCompetition, sourceCompetition);
     const homeHit = apiHomeToHome || apiHomeToAway;
     const awayHit = apiAwayToHome || apiAwayToAway;
     if (!homeHit && !awayHit) { diag.teamMismatch++; return; }
