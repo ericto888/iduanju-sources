@@ -1207,7 +1207,10 @@ async function getChannels(args){
   return {title:source.home+" vs "+source.away,lines:channels.length?[{id:"88-main",name:"88看球线路",channels:channels}]:[]};
 }
 function allowedMedia(url){
-  try{const u=new URL(url),h=u.hostname.toLowerCase();return u.protocol==="https:"&&MEDIA_DOMAINS.some(function(d){return h===d||h.endsWith("."+d);})&&/\\.m3u8(?:[?#]|$)/i.test(url);}catch(_){return false;}
+  const raw=clean(url),m=/^https:\/\/([^/:?#]+)/i.exec(raw);
+  if(!m||!/\.m3u8(?:[?#]|$)/i.test(raw))return false;
+  const h=m[1].toLowerCase();
+  return MEDIA_DOMAINS.some(function(d){return h===d||h.endsWith("."+d);});
 }
 async function resolve(args){
   const id=clean(args.eventId),parts=clean(args.channelId).split("|"),index=Number(parts[0]);
