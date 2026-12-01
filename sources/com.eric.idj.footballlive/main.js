@@ -1011,7 +1011,7 @@ async function scoreLeagues() {
   const items = Object.keys(LEAGUE_CHINESE_NAMES)
     .filter(function (slug) {
       // 只把 ESPN 实际 league slug 当作接口路径；英文/中文别名仅用于展示匹配。
-      return /^[a-z0-9]+(?:\\.[a-z0-9]+)+$/i.test(slug) && slug !== 'j.league';
+      return /^[a-z0-9]+(?:\.[a-z0-9]+)+$/i.test(slug) && slug !== 'j.league';
     })
     .map(function (slug) {
       return { slug: slug, name: LEAGUE_CHINESE_NAMES[slug], abbreviation: '', country: '', kind: 'soccer' };
@@ -1019,7 +1019,7 @@ async function scoreLeagues() {
   scoreLeagueCache = { at: Date.now(), items: items };
   host.log('足球直播 ESPN 联赛映射表：' + JSON.stringify({
     mappedCount: items.length,
-    youth: items.filter(function (item) { return /^fifa\\.world\\.u(17|20|23)$/.test(item.slug); }).map(function (item) { return item.slug; })
+    youth: items.filter(function (item) { return /^fifa\.world\.u(17|20|23)$/.test(item.slug); }).map(function (item) { return item.slug; })
   }));
   return items;
 }
@@ -2001,15 +2001,13 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   diag.sourceCount = Array.isArray(sourceMatches) ? sourceMatches.length : 0;
   diag.invalidSource = 0; diag.teamMismatch = 0; diag.dateMismatch = 0;
   diag.kickoffMismatch = 0; diag.teamCandidates = 0; diag.ambiguous = false;
-  diag.leagueMatched = 0; diag.leagueConflict = 0;
+  diag.leagueMatched = 0; diag.leagueConflict = 0; diag.leagueIdMismatch = 0;
   diag.apiAgeGroup = leagueAgeGroup(apiMatch && (apiMatch.apiLeague || apiMatch.league));
   diag.apiNormalizedTeams = apiMatch ? [
     normalizeTeamName(apiMatch.home) + (diag.apiAgeGroup && !teamAgeGroup(apiMatch.home).age ? 'u' + diag.apiAgeGroup : ''),
     normalizeTeamName(apiMatch.away) + (diag.apiAgeGroup && !teamAgeGroup(apiMatch.away).age ? 'u' + diag.apiAgeGroup : '')
   ] : [];
-  if (!apiMatch || !apiMatch.home || !apiMatch.away) {
-    diag.reason = 'invalid-api-teams'; return null;
-  }
+  if (!apiMatch || !apiMatch.home || !apiMatch.away) { diag.reason = 'invalid-api-teams'; return null; }
   const apiLeague = normalizedLeagueToken(apiMatch.league || apiMatch.apiLeague);
   const candidates = [];
   (sourceMatches || []).forEach(function (source) {
@@ -2026,30 +2024,20 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
     const apiHomeToAway = sameTeamNameInCompetition(apiMatch.home, source.away, apiCompetition, sourceCompetition);
     const apiAwayToHome = sameTeamNameInCompetition(apiMatch.away, source.home, apiCompetition, sourceCompetition);
     const apiAwayToAway = sameTeamNameInCompetition(apiMatch.away, source.away, apiCompetition, sourceCompetition);
-    const homeHit = apiHomeToHome || apiHomeToAway;
-    const awayHit = apiAwayToHome || apiAwayToAway;
-    if (!homeHit && !awayHit) { diag.teamMismatch++; return; }
-    diag.teamCandidates++;
-    const dualTeam = homeHit && awayHit;
-    const direct = dualTeam && apiHomeToHome && apiAwayToAway;
-    const direction = dualTeam ? (direct ? 'home-away' : 'reversed') :
-      (homeHit ? 'home-team-only' : 'away-team-only');
-    let score = (dualTeam ? 100 : 50) + (dualTeam && direct ? 8 : 0);
-    let hasTimeEvidence = false;
+    const homeHit = apiHomeToHome || apiHomeToAway, awayHit = apiAwayToHome || apiAwayToAway;
+    const dualTeam = homeHit && awayHit, direct = dualTeam && apiHomeToHome && apiAwayToAway;
+    const teamHitCount = dualTeam ? 2 : (homeHit || awayHit ? 1 : 0);
+    const direction = dualTeam ? (direct ? 'home-away' : 'away-home') :
+      (homeHit ? 'home-team-only' : awayHit ? 'away-team-only' : 'no-team-match');
+    if (teamHitCount) diag.teamCandidates++; else diag.teamMismatch++;
+    let score = (dualTeam ? 100 : teamHitCount ? 50 : 0) + (dualTeam && direct ? 8 : 0);
     let dayDiff = null, kickoffDiff = null, timezoneDateFallback = false;
     if (source.date && apiMatch.date) {
       const sourceDay = Date.parse(source.date.slice(0, 10) + 'T00:00:00Z');
       const apiDay = Date.parse(apiMatch.date.slice(0, 10) + 'T00:00:00Z');
-      dayDiff = isFinite(sourceDay) && isFinite(apiDay)
-        ? Math.round((apiDay - sourceDay) / 86400000) : 99;
-      // 正常情况日期必须相同；跨午夜仅允许后续的严格时区例外。
-      if (Math.abs(dayDiff) > 1) {
-        diag.dateMismatch++;
-        score -= 18;
-      } else {
-        score += dayDiff === 0 ? 18 : 3;
-        hasTimeEvidence = true;
-      }
+      dayDiff = isFinite(sourceDay) && isFinite(apiDay) ? Math.round((apiDay - sourceDay) / 86400000) : null;
+      if (dayDiff === 0) score += 18;
+      else if (dayDiff !== null) diag.dateMismatch++;
     }
     if (source.kickoff && apiMatch.kickoff) {
       const a = /^(\d{1,2}):(\d{2})$/.exec(source.kickoff);
@@ -2058,69 +2046,53 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
         const am = Number(a[1]) * 60 + Number(a[2]), bm = Number(b[1]) * 60 + Number(b[2]);
         const rawDiff = Math.abs(am - bm);
         kickoffDiff = Math.min(rawDiff, 1440 - rawDiff);
-        if (kickoffDiff > 15) {
-          diag.kickoffMismatch++;
-          score -= Math.min(30, kickoffDiff);
-        } else {
-          score += Math.max(0, 15 - kickoffDiff);
-          hasTimeEvidence = true;
-        }
+        if (kickoffDiff <= 15) score += Math.max(0, 15 - kickoffDiff);
+        else diag.kickoffMismatch++;
       }
     }
     const sourceLeague = normalizedLeagueToken(source.sourceLeagueName || source.league);
     const sourceLeagueSlug = clean(source.sourceLeagueSlug);
-    // 88部分页面只给出日期、不提供开赛时间。对“前一日 + 中国时间凌晨”
-    // 只开放极窄例外：两队均命中、比赛状态一致且正在进行、联赛能确认一致；
-    // 若88已有比分，还必须与ESPN比分一致。单队命中仍绝不允许走此例外。
+    let leagueRelation = 'unknown';
+    if (apiMatch.apiLeague && sourceLeagueSlug) {
+      if (clean(apiMatch.apiLeague) !== sourceLeagueSlug) { diag.leagueIdMismatch++; return; }
+      score += 24; leagueRelation = 'mapped-id'; diag.leagueMatched++;
+    } else if (apiLeague && sourceLeague && sourceLeague !== normalizedLeagueToken('88直播源')) {
+      if (apiLeague === sourceLeague) { score += 8; leagueRelation = 'same-name'; diag.leagueMatched++; }
+      else { score -= 5; leagueRelation = 'different-name'; diag.leagueConflict++; }
+    }
     const apiKickoff = /^(\d{1,2}):(\d{2})$/.exec(clean(apiMatch.kickoff));
     const earlyKickoff = apiKickoff && Number(apiKickoff[1]) < 6;
     const sameLiveStatus = clean(apiMatch.status) === 'live' && clean(source.status) === 'live';
-    const leagueIdExact = !!(apiMatch.apiLeague && sourceLeagueSlug &&
-      clean(apiMatch.apiLeague) === sourceLeagueSlug);
     const leagueNameExact = !!(apiLeague && sourceLeague && apiLeague === sourceLeague);
     const sourceHasScore = source.homeScore != null && source.awayScore != null;
     const scoreConsistent = !sourceHasScore ||
       (direct
-        ? Number(source.homeScore) === Number(apiMatch.homeScore) &&
-          Number(source.awayScore) === Number(apiMatch.awayScore)
-        : Number(source.homeScore) === Number(apiMatch.awayScore) &&
-          Number(source.awayScore) === Number(apiMatch.homeScore));
+        ? Number(source.homeScore) === Number(apiMatch.homeScore) && Number(source.awayScore) === Number(apiMatch.awayScore)
+        : Number(source.homeScore) === Number(apiMatch.awayScore) && Number(source.awayScore) === Number(apiMatch.homeScore));
     timezoneDateFallback = dayDiff === 1 && !source.kickoff && !!earlyKickoff &&
-      dualTeam && sameLiveStatus && (leagueIdExact || leagueNameExact) && scoreConsistent;
-    if (timezoneDateFallback) {
-      kickoffDiff = 0;
-      score += 6;
-      hasTimeEvidence = true;
-      diag.timezoneDateFallback = (diag.timezoneDateFallback || 0) + 1;
-    }
-    // 匹配维度：球队、日期、开赛时间任意一项有可靠命中即可进入候选；
-    // 其他维度即使不一致也只降低候选分数；最终按命中维度和综合分排序，并拦截歧义结果。
-    const matchedDimensions = (dualTeam ? 2 : (homeHit || awayHit ? 1 : 0)) +
-      (dayDiff != null && Math.abs(dayDiff) <= 1 ? 1 : 0) + (kickoffDiff != null && kickoffDiff <= 15 ? 1 : 0);
-    if (!matchedDimensions) {
-      diag.dateMismatch++; return;
-    }
-    let leagueRelation = 'unknown';
-    // ESPN league slug 与 88 自身联赛 slug 并非同一命名空间，禁止直接比较并否决。
-    // 联赛名称仅作为候选排序的辅助信息，不作为硬性门槛。
-    if (apiLeague && sourceLeague && sourceLeague !== normalizedLeagueToken('88直播源')) {
-      if (apiLeague === sourceLeague) {
-        score += 8; leagueRelation = 'same-name'; diag.leagueMatched++;
-      } else {
-        // 联赛名不同不直接排除：赛事名称翻译不一致很常见，作为较低优先级候选。
-        score -= 5; leagueRelation = 'different-name'; diag.leagueConflict++;
-      }
-    }
+      dualTeam && sameLiveStatus && (leagueRelation === 'mapped-id' || leagueNameExact) && scoreConsistent;
+    if (timezoneDateFallback) { score += 6; diag.timezoneDateFallback = (diag.timezoneDateFallback || 0) + 1; }
+    const dateExact = dayDiff === 0;
+    const dateAdjacent = dayDiff !== null && Math.abs(dayDiff) === 1;
+    const kickoffExact = kickoffDiff !== null && kickoffDiff <= 15;
+    // 任一可靠维度可建立候选；单队命中同时伴随明显开球时间冲突时拒绝串场。
+    if (!teamHitCount && !dateExact && !kickoffExact) return;
+    if (teamHitCount && dateAdjacent && !kickoffExact && !timezoneDateFallback) return;
+    if (teamHitCount === 1 && dateExact && kickoffDiff !== null && kickoffDiff > 15) return;
+    const matchedDimensions = (dualTeam ? 2 : teamHitCount ? 1 : 0) + (dateExact ? 1 : 0) + (kickoffExact ? 1 : 0);
+    if (!matchedDimensions) return;
+    if (dateExact) score += 12;
+    if (kickoffExact) score += Math.max(0, 15 - kickoffDiff);
     candidates.push({ source: source, score: score + matchedDimensions * 4,
-      matchedDimensions: matchedDimensions, hasTimeEvidence: hasTimeEvidence,
-      direct: direct, dualTeam: dualTeam, direction: direction,
-      dayDiff: dayDiff, kickoffDiff: kickoffDiff, timezoneDateFallback: timezoneDateFallback,
-      leagueRelation: leagueRelation });
+      matchedDimensions: matchedDimensions, direct: direct, dualTeam: dualTeam,
+      direction: direction, dayDiff: dayDiff, kickoffDiff: kickoffDiff,
+      timezoneDateFallback: timezoneDateFallback, leagueRelation: leagueRelation });
   });
   if (!candidates.length) {
-    diag.reason = diag.teamCandidates === 0 ? 'team-not-found' :
-      diag.dateMismatch > 0 && diag.kickoffMismatch === 0 ? 'date-mismatch' :
-      diag.kickoffMismatch > 0 ? 'kickoff-mismatch' : 'no-valid-candidate';
+    diag.reason = diag.leagueIdMismatch > 0 ? 'league-id-mismatch' :
+      diag.kickoffMismatch > 0 ? 'kickoff-mismatch' :
+      diag.dateMismatch > 0 ? 'date-mismatch' :
+      diag.teamCandidates === 0 ? 'team-not-found' : 'no-valid-candidate';
     return null;
   }
   candidates.sort(function (a, b) {
@@ -2141,7 +2113,8 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   diag.reason = 'matched'; diag.selectedSourceId = best.source.id;
   diag.matchScore = best.score; diag.matchDirection = best.direction;
   diag.matchedDimensions = best.matchedDimensions;
-  diag.matchType = best.dualTeam ? 'both-teams' : 'one-team';
+  diag.matchType = best.dualTeam ? 'both-teams' :
+    best.direction === 'no-team-match' ? (best.dayDiff === 0 ? 'date-only' : 'kickoff-only') : 'one-team';
   diag.leagueRelation = best.leagueRelation;
   diag.timeDeltaMinutes = best.timezoneDateFallback ? null : best.kickoffDiff;
   diag.timezoneDateFallback = !!best.timezoneDateFallback;
