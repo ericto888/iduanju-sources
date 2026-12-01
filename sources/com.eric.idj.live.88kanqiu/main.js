@@ -756,8 +756,7 @@ async function get88Index(force) {
   try{return await indexTask;}finally{indexTask=null;}
 }
 function teamEqual(a,b){return sameTeamName(a,b);}
-const x=normalized(a),y=normalized(b);return !!x&&!!y&&(x===y||(x.length>=4&&y.indexOf(x)>=0)||(y.length>=4&&x.indexOf(y)>=0));}
-}
+
 // 统一球队字典：展示和 88 看球赛事匹配共用同一份标准名称。
 const TEAM_CHINESE_NAMES = {
   arsenal:'阿森纳',astonvilla:'阿斯顿维拉',bournemouth:'伯恩茅斯',brentford:'布伦特福德',
