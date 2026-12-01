@@ -799,7 +799,10 @@ function allowedMedia(url){
 async function resolve(args){
   const id=clean(args.eventId),parts=clean(args.channelId).split("|"),index=Number(parts[0]);
   if(!Number.isInteger(index)||!parts[1])throw new Error("88 频道标识无效");
-  const links=await sourceLinks(id),item=links[index];
+  const links=await sourceLinks(id);
+  let originalURL="";
+  try{originalURL=decodeURIComponent(parts.slice(1).join("|"));}catch(_){throw new Error("88 频道地址编码无效");}
+  const item=links.find(function(x){return clean(x.url)===clean(originalURL);});
   if(!item)throw new Error("88 线路已变化，请刷新频道列表");
   const result=await hlsFromLink(item.url);
   if(!result||!allowedMedia(result.url))throw new Error("88 线路未解析到已授权的 HTTPS HLS 媒体地址");
