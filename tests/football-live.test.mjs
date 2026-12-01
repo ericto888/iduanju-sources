@@ -665,13 +665,13 @@ test("accepts an 88 fixture when kickoff time is the only matching dimension", (
 
 
 test("migrates the legacy source selector and allows independent JRS/88 switches", () => {
-  assert.deepEqual(loadPlugin({}).sourceProvidersEnabled(), { jrs: true, source88: true });
-  assert.deepEqual(loadPlugin({ source: "仅 jrs" }).sourceProvidersEnabled(), { jrs: true, source88: false });
-  assert.deepEqual(loadPlugin({ source: "仅 88" }).sourceProvidersEnabled(), { jrs: false, source88: true });
-  assert.deepEqual(loadPlugin({ jrsEnabled: "关闭", source88Enabled: "开启" }).sourceProvidersEnabled(),
-    { jrs: false, source88: true });
-  assert.deepEqual(loadPlugin({ jrsEnabled: "开启", source88Enabled: "关闭" }).sourceProvidersEnabled(),
-    { jrs: true, source88: false });
+  assert.equal(JSON.stringify(loadPlugin({}).sourceProvidersEnabled()), JSON.stringify({ jrs: true, source88: true }));
+  assert.equal(JSON.stringify(loadPlugin({ source: "仅 jrs" }).sourceProvidersEnabled()), JSON.stringify({ jrs: true, source88: false }));
+  assert.equal(JSON.stringify(loadPlugin({ source: "仅 88" }).sourceProvidersEnabled()), JSON.stringify({ jrs: false, source88: true }));
+  assert.equal(JSON.stringify(loadPlugin({ jrsEnabled: "关闭", source88Enabled: "开启" }).sourceProvidersEnabled()),
+    JSON.stringify({ jrs: false, source88: true }));
+  assert.equal(JSON.stringify(loadPlugin({ jrsEnabled: "开启", source88Enabled: "关闭" }).sourceProvidersEnabled()),
+    JSON.stringify({ jrs: true, source88: false }));
 });
 
 test("matches ESPN fixtures independently against JRS and 88 and returns both adapters", () => {
@@ -701,6 +701,6 @@ test("publishes the native live protocol manifest and all required entry points"
   assert.deepEqual(Array.from(manifest.capabilities).sort(),
     ["getChannels", "getMatches", "getStatus", "matchEvent", "resolve"].sort());
   for (const method of manifest.capabilities) {
-    assert.match(pluginSource, new RegExp("\\\\b" + method + "\\\\s*\\\\("));
+    assert.match(pluginSource, new RegExp(method + "\\s*\\\\("));
   }
 });

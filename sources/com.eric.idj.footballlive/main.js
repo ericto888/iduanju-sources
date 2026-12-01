@@ -2567,40 +2567,39 @@ export default {
     const value = clean(eventId);
     const jrsIdMatch = /(?:^|;)jrs:(\d{4,12})(?:;|$)/.exec(value);
     const source88IdMatch = /(?:^|;)88:(\d{1,12})(?:;|$)/.exec(value);
-    const lines = [];
     const title = jrsTitle(espnMatch);
-    const tasks = [];
-    if (jrsIdMatch) {
-      tasks.push(jrsDetailLines(jrsIdMatch[1]).then(function (channels) {
-        channels.forEach(function (channel, index) {
+    const tasks = [
+      jrsIdMatch ? jrsDetailLines(jrsIdMatch[1]).then(function (channels) {
+        return channels.map(function (channel, index) {
           const channelId = stableLineFingerprint({ url: channel.url });
-          if (!channelId) return;
-          lines.push({ id: 'jrs-' + (index + 1),
+          if (!channelId) return null;
+          return { id: 'jrs-' + (index + 1),
             name: clean(channel.name) || ('JRS 线路 ' + (index + 1)),
-            channels: [{ id: channelId, name: clean(channel.name) || ('频道 ' + (index + 1)) }] });
-        });
+            channels: [{ id: channelId, name: clean(channel.name) || ('频道 ' + (index + 1)) }] };
+        }).filter(Boolean);
       }).catch(function (error) {
         host.log('足球直播 JRS 频道读取独立失败：' + clean(error && error.message ? error.message : error));
-      }));
-    }
-    if (source88IdMatch) {
-      tasks.push(sourceLinks(source88IdMatch[1]).then(function (items) {
-        items.forEach(function (item, index) {
+        return [];
+      }) : Promise.resolve([]),
+      source88IdMatch ? sourceLinks(source88IdMatch[1]).then(function (items) {
+        return items.map(function (item, index) {
           const channelId = stableLineFingerprint(item);
-          if (!channelId) return;
-          lines.push({ id: '88-' + (index + 1),
+          if (!channelId) return null;
+          return { id: '88-' + (index + 1),
             name: clean(item.name) || ('88 线路 ' + (index + 1)),
-            channels: [{ id: channelId, name: clean(item.name) || ('频道 ' + (index + 1)) }] });
-        });
+            channels: [{ id: channelId, name: clean(item.name) || ('频道 ' + (index + 1)) }] };
+        }).filter(Boolean);
       }).catch(function (error) {
         host.log('足球直播 88 频道读取独立失败：' + clean(error && error.message ? error.message : error));
-      }));
-    }
-    await Promise.all(tasks);
+        return [];
+      }) : Promise.resolve([])
+    ];
+    const providerLines = await Promise.all(tasks);
+    // Keep provider ordering stable regardless of which network request finishes first.
+    const lines = providerLines[0].concat(providerLines[1]);
     if (!lines.length) fail('E_NOT_FOUND', 'JRS 与 88 均未返回可用直播频道');
     return { title: title,
-      description: 'JRS ' + lines.filter(function (line) { return line.id.indexOf('jrs-') === 0; }).length +
-        ' 条，88 ' + lines.filter(function (line) { return line.id.indexOf('88-') === 0; }).length + ' 条',
+      description: 'JRS ' + providerLines[0].length + ' 条，88 ' + providerLines[1].length + ' 条',
       lines: lines };
   },
   async resolve({ protocol, eventId, lineId, channelId } = {}) {
