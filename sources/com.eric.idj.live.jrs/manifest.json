@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "id": "com.eric.idj.live.jrs",
+  "name": "JRS 足球直播",
+  "version": "1.0.0",
+  "author": {
+    "name": "Eric",
+    "contact": "https://github.com/ericto888/iduanju-sources"
+  },
+  "description": "独立 JRS 足球赛事直播 Provider。赛事事实以 ESPN 为准；本 Provider 仅匹配赛事并提供直播频道和播放流。",
+  "type": "live",
+  "adult": false,
+  "language": [
+    "zh-CN"
+  ],
+  "minAppVersion": "1.6",
+  "entry": "main.js",
+  "permissions": {
+    "http": [
+      "im-imgs-bucket.oss-accelerate.aliyuncs.com",
+      "play.sportsteam356.com",
+      "play.sportsteam368.com",
+      "m.sportsteam53.com",
+      "m.jw1104.com"
+    ],
+    "media": [
+      "*.ooo0ooo.top",
+      "rtmpcdn.com",
+      "www.rtmpcdn.com",
+      "spl.tiyucdn.com",
+      "hls.szsummer.cn",
+      "hlsz.yjjcfw.com",
+      "play.aarray.cn",
+      "pul-tenm.gkykp.com",
+      "*.71edge.com",
+      "*.njscwh.com",
+      "*.hztx2020.com"
+    ],
+    "storage": false,
+    "login": false
+  },
+  "capabilities": [
+    "getMatches",
+    "matchEvent",
+    "getChannels",
+    "resolve",
+    "getStatus"
+  ],
+  "update": {
+    "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/feature/split-football-live-providers/sources/com.eric.idj.live.jrs/manifest.json",
+    "channel": "stable"
+  }
+}
