@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent },"
 );
 
 function loadPlugin(settings = {}) {
@@ -334,6 +334,9 @@ test("inherits an explicit youth age group from the ESPN and 88 competition cont
     id: "u20", home: "澳大利亚U20", away: "塞内加尔U20",
     sourceLeagueName: "U20世界杯", date: "2026-12-01", kickoff: "20:30"
   }]), null);
+  assert.equal(api.sameTeamNameInCompetition("Australia", "澳大利亚U17", "fifa.world.u17", "世界杯"), true);
+  assert.equal(api.teamAgeGroup("澳大利亚U17").age, "17");
+  assert.equal(api.leagueAgeGroup("fifa.world.u17"), "17");
   assert.equal(api.find88SourceMatch(match, [{
     id: "explicit-u17", home: "澳大利亚U17", away: "塞内加尔U17",
     sourceLeagueName: "世界杯", date: "2026-12-01", kickoff: "20:30"
