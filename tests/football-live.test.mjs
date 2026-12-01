@@ -701,6 +701,6 @@ test("publishes the native live protocol manifest and all required entry points"
   assert.deepEqual(Array.from(manifest.capabilities).sort(),
     ["getChannels", "getMatches", "getStatus", "matchEvent", "resolve"].sort());
   for (const method of manifest.capabilities) {
-    assert.match(pluginSource, new RegExp(method + "\\s*\\\\("));
+    assert.ok(pluginSource.includes(method + "("), method + " entry point missing");
   }
 });
