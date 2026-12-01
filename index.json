@@ -75,6 +75,28 @@
       "description": "足球赛事直播：直接使用 ESPN 联赛 ID 与中文映射，不依赖第三方联赛目录；88 赛事按球队、日期、开赛时间任一有效维度匹配。",
       "category": "live",
       "author": "Eric"
+    },
+    {
+      "id": "com.eric.idj.live.jrs",
+      "name": "JRS 足球直播",
+      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/feature/split-football-live-providers/sources/com.eric.idj.live.jrs/manifest.json",
+      "type": "live",
+      "adult": false,
+      "version": "1.0.0",
+      "description": "独立 JRS 足球直播 Provider；赛事事实以 ESPN 为准，仅提供比赛匹配与直播线路。",
+      "category": "live",
+      "author": "Eric"
+    },
+    {
+      "id": "com.eric.idj.live.88kanqiu",
+      "name": "88看球直播",
+      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/feature/split-football-live-providers/sources/com.eric.idj.live.88kanqiu/manifest.json",
+      "type": "live",
+      "adult": false,
+      "version": "1.0.0",
+      "description": "独立 88 看球足球直播 Provider；赛事事实以 ESPN 为准，仅提供比赛匹配与直播线路。",
+      "category": "live",
+      "author": "Eric"
     }
   ]
 }
