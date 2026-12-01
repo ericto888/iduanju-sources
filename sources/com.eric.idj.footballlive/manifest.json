@@ -2,13 +2,13 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.29",
+  "version": "0.8.0",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "ESPN 为唯一赛事来源；88 线路匹配支持 U 系列赛事年龄组上下文，并保留球队、日期、开赛时间匹配与歧义保护。",
-  "type": "video",
+  "description": "ESPN 为唯一赛事事实来源；JRS 与 88 作为独立线路适配器并行发现、匹配和解析，单一路线故障不影响另一来源。",
+  "type": "live",
   "adult": false,
   "minAppVersion": "1.6",
   "entry": "main.js",
@@ -41,20 +41,33 @@
     "login": false
   },
   "capabilities": [
-    "search",
-    "detail",
-    "play"
+    "getMatches",
+    "matchEvent",
+    "getChannels",
+    "resolve",
+    "getStatus"
   ],
   "settings": [
     {
-      "key": "source",
-      "name": "直播来源（测试用）",
+      "key": "jrsEnabled",
+      "name": "JRS 线路",
       "type": "select",
-      "default": "自动（jrs 优先，88 回退）",
+      "default": "跟随旧设置",
       "options": [
-        "自动（jrs 优先，88 回退）",
-        "仅 jrs",
-        "仅 88"
+        "跟随旧设置",
+        "开启",
+        "关闭"
+      ]
+    },
+    {
+      "key": "source88Enabled",
+      "name": "88 线路",
+      "type": "select",
+      "default": "跟随旧设置",
+      "options": [
+        "跟随旧设置",
+        "开启",
+        "关闭"
       ]
     }
   ],

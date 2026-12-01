@@ -52,7 +52,7 @@
       "description": "XVideos：新增分类浏览，分类置于上月最佳之后；保留多清晰度线路解析。",
       "category": "video",
       "author": "Eric",
-      "version": "1.0.11"
+      "version": "1.0.12"
     },
     {
       "id": "com.eric.idj.yeguodj",
@@ -69,10 +69,10 @@
       "id": "com.eric.idj.footballlive",
       "name": "足球直播",
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
-      "type": "video",
+      "type": "live",
       "adult": false,
-      "version": "0.7.28",
-      "description": "足球赛事直播：直接使用 ESPN 联赛 ID 与中文映射，不依赖第三方联赛目录；88 赛事按球队、日期、开赛时间任一有效维度匹配。",
+      "version": "0.8.0",
+      "description": "ESPN 赛事对应 JRS、88 双线路适配；两来源独立匹配与解析，支持单来源故障隔离。",
       "category": "live",
       "author": "Eric"
     }

@@ -1,57 +1,54 @@
-# 足球直播 JS 插件接入说明
+# 足球直播插件协议 v1
 
 插件目录：`sources/com.eric.idj.footballlive/`
 
-## 当前实现
+## 架构边界
 
-版本 0.2.0，接入 88 看球公开页面（`https://www.88kanqiu.cx/`）：
+- ESPN 是唯一赛事事实来源：联赛、赛事 ID、开球时间、球队、状态、比分、事件、阵容和统计由 App 的 ESPN 模块提供。
+- 本插件只负责将 ESPN 单场比赛匹配到 JRS / 88 的公开赛事入口，读取频道并解析播放地址。
+- JRS 与 88 是同一个 `.live` 插件内部的两个独立适配器。默认均启用；任一来源请求失败不应阻断另一来源。
+- 不将 JRS、88 注册成独立普通视频站源，也不在 App 中建立第二套线路安装器。
+- 赛事播放器由 App 现有播放器承载；插件只返回 HTTPS HLS 地址和必要请求头。
 
-- 首页：读取公开赛事列表，筛选足球项目，排除篮球、网球等非足球赛事。
-- 分类：英超、西甲、意甲、德甲、法甲、欧冠、欧联、中超、亚冠、足总杯、美职联等。
-- 搜索：在当前公开赛程中按联赛、主队、客队筛选。
-- 详情：读取 `/live/{matchId}/play` 和公开线路清单 `/live/{matchId}/source`。
-- 播放：识别 `88player.top/m3u8.html?url=...` 包装页，提取其中的 HTTPS HLS 地址，交给 iDuanJu 原生播放器。
+## 原生 live 协议
 
-## 线路解析约束
+`manifest.json` 必须声明 `type: "live"` 和以下能力：
 
-当前版本只接入以下已确认的公开格式：
+- `getStatus({ protocol: 1 })`：返回插件协议版本及各适配器启用状态。
+- `getMatches({ protocol: 1, date, league, status })`：返回 `{ matches, providers }`。每条来源赛事保留 `provider`、赛事 ID、球队、联赛、日期及开球时间。
+- `matchEvent({ protocol: 1, espnMatch, matches })`：按 ESPN 赛事上下文分别匹配 JRS 和 88；返回 `{ matched, eventId, providers, diagnostics }`。两来源均命中时保留两组来源 ID。
+- `getChannels({ protocol: 1, eventId, espnMatch })`：返回 `{ title, description, lines }`，每条线路含 `id`、`name` 和 `channels`。
+- `resolve({ protocol: 1, eventId, lineId, channelId, espnMatch })`：返回 App 播放器可消费的 `streams`。
 
-1. `https://play.88player.top/m3u8.html?url=<encoded-https-m3u8>`
-2. HLS 地址域名必须属于 `*.ooo0ooo.top`，路径以 `.m3u8` 结尾。
+## 匹配规则
 
-播放时传递线路包装页作为 Referer，并附带插件 User-Agent。不会请求或执行 88player 的网页脚本，不会代理媒体内容，也不会自动尝试其它未知播放器、第三方脚本或访问控制方案。遇到其它线路类型时会明确提示暂不支持，不会猜测播放地址。
+- JRS：使用赛事队名、日期和开球时间匹配赛程索引；只在明确命中时返回，不因同队名而跨日期串场。
+- 88：沿用当前赛事索引和匹配逻辑；球队、日期、开球时间任一可靠维度命中即可进入候选，综合排序并拦截歧义候选。
+- ESPN 的联赛 slug 与 88 自身联赛目录不属于同一命名空间，不把 slug 不同当成硬性否决。
+- U17 / U20 等年龄组上下文必须保留，不能把成年队或不同年龄组误判为同一队。
+- JRS 与 88 的发现、匹配、频道读取、解析分别隔离；某一路异常时继续展示另一路可用结果。
 
-用户提供的测试样本：
+## 来源开关迁移
 
-```
-https://play.88player.top/m3u8.html?url=https%3A%2F%2Fhello.ooo0ooo.top%2Flive%2F4672508.m3u8
-```
+新设置分别提供 JRS 与 88 开关，默认均为开启。旧版 `source` 设置继续兼容读取：
 
-预期提取结果：
+- 旧值 `自动（jrs 优先，88 回退）`：JRS 开启、88 开启。
+- 旧值 `仅 jrs`：JRS 开启、88 关闭。
+- 旧值 `仅 88`：JRS 关闭、88 开启。
+- 新开关一旦明确选择“开启”或“关闭”，优先于旧设置。
 
-```
-https://hello.ooo0ooo.top/live/4672508.m3u8
-```
+## 播放与安全
 
-## 权限
+- 插件只返回经 HTTPS 和 manifest `permissions.media` 白名单验证的 HLS 地址。
+- 不执行第三方播放器网页脚本，不访问未知播放器协议，不代理媒体内容，不绕过登录、付费、DRM、地域限制或其他访问控制。
+- 新发现 CDN 必须先核实来源，再最小化加入 `permissions.media`；不开放任意域名。
+- 线路 URL 解析成功不等于真机播放成功，必须在 iPhone 上验证画面、声音、Referer、分片请求及线路切换。
 
-- HTTP：`88kanqiu.cx`、`www.88kanqiu.cx`
-- Media：`*.ooo0ooo.top`
+## 验收
 
-若站点后续切换到其它媒体 CDN，需要先核实来源及许可，再将对应域名加入 manifest 的 `permissions.media`。不开放任意域名媒体权限。
-
-## 已知限制与验收
-
-- 站点首页使用动态页面结构；如果源站 HTML 不再包含 `group-game-item`、`game-type`、`team-name` 等字段，赛程解析会报结构变化，不会伪造空赛事。
-- 线路接口目前按公开响应的 JSON 包装/Base64 结构解析；源站结构变化时会给出解析错误。
-- 插件代码已做 JavaScript 语法检查，但尚未在 iDuanJu 真机插件沙箱中完成端到端验收。
-- m3u8 URL 被正确提取不等于直播一定可播放；仍需在 iPhone 上验证清单、分片、Referer 和播放器兼容性。
-- 本插件不提供直播信号，也不绕过登录、付费、DRM、地域限制或访问控制。只应在使用者具有相应授权时使用。
-
-## 测试步骤
-
-1. 在 iDuanJu 站源商店更新插件目录并安装「足球直播」。
-2. 打开首页，确认出现足球赛事且不混入 NBA/CBA 等篮球赛事。
-3. 进入比赛详情，确认线路名称与源站公开线路清单一致。
-4. 选择线路播放，确认解析出的媒体 URL 为 HTTPS HLS。
-5. 在 iPhone 真机验证画面、声音、切后台及线路刷新；记录无法播放的线路名称与错误信息。
+1. 目录校验通过，manifest 与 `index.json` 的 ID、类型、版本、成人标记一致。
+2. Node 语法检查与足球插件单元测试通过。
+3. App 安装后识别为 `.live`，并能读取 `getStatus`。
+4. ESPN 赛事详情可同时展示 JRS / 88 命中的频道；单一来源故障不影响另一来源。
+5. 频道解析结果进入现有赛事播放器；短剧和 TVBox 播放链路不变。
+6. 在 iPhone 真机验证 JRS、88 各至少一条真实线路；没有设备实测记录时不得标记端到端验收完成。

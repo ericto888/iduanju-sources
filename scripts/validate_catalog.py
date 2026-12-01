@@ -116,7 +116,7 @@ def main():
             if not isinstance(domain, str) or not DOMAIN_RE.fullmatch(domain):
                 fail(f"{pid}: invalid declared domain: {domain}")
         required_caps = {"video": {"detail", "play"}, "shortdrama": {"detail", "play"},
-                         "comic": {"detail", "pages"}, "live": {"play"}}[manifest["type"]]
+                         "comic": {"detail", "pages"}, "live": {"getMatches", "matchEvent", "getChannels", "resolve", "getStatus"}}[manifest["type"]]
         if not isinstance(manifest["capabilities"], list) or not required_caps.issubset(set(manifest["capabilities"])):
             fail(f"{pid}: missing required capabilities for type {manifest['type']}")
         if item.get("adult") is not None and item["adult"] != manifest["adult"]:

@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues },"
+  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent },"
 );
 
 function loadPlugin(settings = {}) {
@@ -661,4 +661,46 @@ test("accepts an 88 fixture when kickoff time is the only matching dimension", (
   );
   assert.equal(selected && selected.id, "7002");
   assert.equal(diagnostics.matchedDimensions, 1);
+});
+
+
+test("migrates the legacy source selector and allows independent JRS/88 switches", () => {
+  assert.deepEqual(loadPlugin({}).sourceProvidersEnabled(), { jrs: true, source88: true });
+  assert.deepEqual(loadPlugin({ source: "仅 jrs" }).sourceProvidersEnabled(), { jrs: true, source88: false });
+  assert.deepEqual(loadPlugin({ source: "仅 88" }).sourceProvidersEnabled(), { jrs: false, source88: true });
+  assert.deepEqual(loadPlugin({ jrsEnabled: "关闭", source88Enabled: "开启" }).sourceProvidersEnabled(),
+    { jrs: false, source88: true });
+  assert.deepEqual(loadPlugin({ jrsEnabled: "开启", source88Enabled: "关闭" }).sourceProvidersEnabled(),
+    { jrs: true, source88: false });
+});
+
+test("matches ESPN fixtures independently against JRS and 88 and returns both adapters", () => {
+  const api = loadPlugin();
+  const espnMatch = {
+    home: { name: "Everton" }, away: { name: "Liverpool" },
+    league: "英超", leagueSlug: "eng.1", date: "2026-11-29", kickoff: "20:00",
+    status: "live", homeScore: 1, awayScore: 0
+  };
+  const matches = [
+    { provider: "jrs", id: "827852", steamId: "827852", home: "埃弗顿", away: "利物浦", league: "英超", time: "11-29 20:00" },
+    { provider: "88", id: "4672508", home: "埃弗顿", away: "利物浦", league: "英超", date: "2026-11-29", kickoff: "20:00", sourceLeagueSlug: "eng.1" }
+  ];
+  const result = api.matchLiveEvent(espnMatch, matches, { jrs: true, source88: true });
+  assert.equal(result.matched, true);
+  assert.equal(result.eventId, "jrs:827852;88:4672508");
+  assert.deepEqual(Array.from(result.providers), ["jrs", "88"]);
+  const jrsOnly = api.matchLiveEvent(espnMatch, matches, { jrs: true, source88: false });
+  assert.equal(jrsOnly.eventId, "jrs:827852");
+  const source88Only = api.matchLiveEvent(espnMatch, matches, { jrs: false, source88: true });
+  assert.equal(source88Only.eventId, "88:4672508");
+});
+
+test("publishes the native live protocol manifest and all required entry points", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../sources/com.eric.idj.footballlive/manifest.json", import.meta.url), "utf8"));
+  assert.equal(manifest.type, "live");
+  assert.deepEqual(Array.from(manifest.capabilities).sort(),
+    ["getChannels", "getMatches", "getStatus", "matchEvent", "resolve"].sort());
+  for (const method of manifest.capabilities) {
+    assert.match(pluginSource, new RegExp("\\\\b" + method + "\\\\s*\\\\("));
+  }
 });
