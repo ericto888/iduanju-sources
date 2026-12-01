@@ -73,7 +73,7 @@ function matchEvent(args) {
   if(!ranked.length) return {matched:false,reason:"no-candidate"};
   var best=ranked[0], second=ranked[1];
   // Any one valid dimension may create a candidate; weak/ambiguous candidates are never auto-selected.
-  if(best.score<48 || (second && best.score-second.score<18)) {
+  if(best.score<24 || (second && best.score-second.score<18)) {
     log("匹配拒绝 "+JSON.stringify({count:ranked.length,top:best.score,second:second?second.score:null}));
     return {matched:false,reason:"ambiguous-or-weak",candidateCount:ranked.length};
   }
