@@ -1441,7 +1441,7 @@ function sameTeamName(a, b) {
 // 从赛事联赛上下文提取年龄组；只识别明确标注的 U15-U23。
 function leagueAgeGroup(value) {
   const raw = clean(value).toLowerCase();
-  const match = /(?:^|[^a-z0-9])(?:u|under)[\\s._-]*(15|16|17|18|19|20|21|22|23)(?=$|[^0-9])/i.exec(raw);
+  const match = /(?:^|[^a-z0-9])(?:u|under)[\s._-]*(15|16|17|18|19|20|21|22|23)(?=$|[^0-9])/i.exec(raw);
   return match ? match[1] : '';
 }
 function sameTeamNameInCompetition(apiName, sourceName, apiLeague, sourceLeague) {
