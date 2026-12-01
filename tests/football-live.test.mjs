@@ -338,9 +338,9 @@ test("inherits an explicit youth age group from the ESPN and 88 competition cont
   assert.equal(api.teamAgeGroup("澳大利亚U17").age, "17");
   assert.equal(api.leagueAgeGroup("fifa.world.u17"), "17");
   assert.equal(api.find88SourceMatch(match, [{
-    id: "explicit-u17", home: "澳大利亚U17", away: "塞内加尔U17",
+    id: "401936998", home: "澳大利亚U17", away: "塞内加尔U17",
     sourceLeagueName: "世界杯", date: "2026-12-01", kickoff: "20:30"
-  }])?.id, "explicit-u17");
+  }])?.id, "401936998");
 });
 
 test("maps youth national teams U15-U23 in English and Chinese without merging age groups", () => {
