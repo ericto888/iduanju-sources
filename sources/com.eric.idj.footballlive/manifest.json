@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.7.28",
+  "version": "0.7.29",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "直接使用 ESPN 联赛 ID 与中文映射，不依赖第三方联赛目录；88 赛事按球队、日期、开赛时间任一有效维度匹配。",
+  "description": "ESPN 为唯一赛事来源；88 线路匹配支持 U 系列赛事年龄组上下文，并保留球队、日期、开赛时间匹配与歧义保护。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.6",
