@@ -748,7 +748,7 @@ async function get88Index(force) {
       pages.forEach(function(items){merged.push.apply(merged,items);});
     }
     const byId=Object.create(null),items=[];
-    merged.forEach(function(m){if(!m||!/^\\d{1,12}$/.test(clean(m.id)))return;if(!byId[m.id]){byId[m.id]=m;items.push(m);}});
+    merged.forEach(function(m){if(!m||!/^\d{1,12}$/.test(clean(m.id)))return;if(!byId[m.id]){byId[m.id]=m;items.push(m);}});
     indexCache={at:Date.now(),items:items};
     host.log("[88] 赛事索引 "+JSON.stringify({home:parseMatches(home).length,leaguePages:paths.length,failed:failed,total:items.length}));
     return items;
@@ -1170,7 +1170,7 @@ function teamChineseName(value) {
   return raw;
 }
 
-function kickoffMinutes(v){const m=/^(\\d{1,2}):(\\d{2})$/.exec(clean(v));return m?+m[1]*60 + +m[2]:null;}
+function kickoffMinutes(v){const m=/^(\d{1,2}):(\d{2})$/.exec(clean(v));return m?+m[1]*60 + +m[2]:null;}
 function scoreMatch(espn,source){
   const eh=espn.home&&typeof espn.home==="object"?espn.home.name:espn.home;
   const ea=espn.away&&typeof espn.away==="object"?espn.away.name:espn.away;
@@ -1178,8 +1178,8 @@ function scoreMatch(espn,source){
   const reverse=teamEqual(eh,source.away)&&teamEqual(ea,source.home);
   const one=teamEqual(eh,source.home)||teamEqual(eh,source.away)||teamEqual(ea,source.home)||teamEqual(ea,source.away);
   let team=direct||reverse?100:one?48:0,date=0,time=0;
-  const d=/^(\\d{4})-(\\d{2})-(\\d{2})/.exec(clean(espn.date||espn.matchDate));
-  const sd=/^(\\d{4})-(\\d{2})-(\\d{2})/.exec(clean(source.date));
+  const d=/^(\d{4})-(\d{2})-(\d{2})/.exec(clean(espn.date||espn.matchDate));
+  const sd=/^(\d{4})-(\d{2})-(\d{2})/.exec(clean(source.date));
   if(d&&sd&&d[1]===sd[1]&&d[2]===sd[2]&&d[3]===sd[3])date=24;
   const a=kickoffMinutes(espn.kickoff),b=kickoffMinutes(source.kickoff);
   if(a!==null&&b!==null){const delta=Math.min(Math.abs(a-b),1440-Math.abs(a-b));if(delta<=15)time=24;else if(delta<=45)time=10;}
