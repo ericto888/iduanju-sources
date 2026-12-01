@@ -311,6 +311,35 @@ test("maps senior men's national teams between ESPN English names and 88 Chinese
   assert.equal(api.sameTeamName("Argentina U20", "阿根廷"), false);
 });
 
+test("inherits an explicit youth age group from the ESPN and 88 competition context", () => {
+  const api = loadPlugin();
+  const match = {
+    home: "Australia", away: "Senegal", apiLeague: "fifa.world.u17",
+    league: "U17世界杯", date: "2026-12-01", kickoff: "20:30"
+  };
+  const sources = [{
+    id: "401936999", home: "澳大利亚", away: "塞内加尔",
+    sourceLeagueName: "U17世界杯", date: "2026-12-01", kickoff: "20:30"
+  }];
+  const diagnostics = {};
+  const selected = api.find88SourceMatch(match, sources, diagnostics);
+  assert.equal(selected && selected.id, "401936999");
+  assert.equal(diagnostics.reason, "matched");
+  assert.equal(diagnostics.apiAgeGroup, "17");
+  assert.equal(api.find88SourceMatch(match, [{
+    id: "senior", home: "澳大利亚", away: "塞内加尔",
+    sourceLeagueName: "世界杯", date: "2026-12-01", kickoff: "20:30"
+  }]), null);
+  assert.equal(api.find88SourceMatch(match, [{
+    id: "u20", home: "澳大利亚U20", away: "塞内加尔U20",
+    sourceLeagueName: "U20世界杯", date: "2026-12-01", kickoff: "20:30"
+  }]), null);
+  assert.equal(api.find88SourceMatch(match, [{
+    id: "explicit-u17", home: "澳大利亚U17", away: "塞内加尔U17",
+    sourceLeagueName: "世界杯", date: "2026-12-01", kickoff: "20:30"
+  }])?.id, "explicit-u17");
+});
+
 test("maps youth national teams U15-U23 in English and Chinese without merging age groups", () => {
   const api = loadPlugin();
   const ages = [15, 16, 17, 18, 19, 20, 21, 22, 23];
