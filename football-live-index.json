@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "name": "Eric赛事直播线路",
+  "updatedAt": "2026-12-01",
+  "providers": [
+    {
+      "id": "com.eric.idj.live.jrs",
+      "name": "JRS 足球直播",
+      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/feature/split-football-live-providers/sources/com.eric.idj.live.jrs/manifest.json",
+      "type": "live",
+      "version": "1.0.0",
+      "description": "JRS 赛事直播线路 Provider；ESPN 为唯一赛事事实来源。"
+    },
+    {
+      "id": "com.eric.idj.live.88kanqiu",
+      "name": "88看球直播",
+      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/feature/split-football-live-providers/sources/com.eric.idj.live.88kanqiu/manifest.json",
+      "type": "live",
+      "version": "1.0.0",
+      "description": "88 看球赛事直播线路 Provider；ESPN 为唯一赛事事实来源。"
+    }
+  ]
+}
