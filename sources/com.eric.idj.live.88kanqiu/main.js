@@ -780,7 +780,7 @@ function matchEvent(args){
   if(!ranked.length)return {matched:false,reason:"no-candidate"};
   const best=ranked[0],second=ranked[1];
   // Date, kickoff or one team can seed a candidate. Ambiguous candidates are rejected, never guessed.
-  if(best.score<48||(second&&best.score-second.score<18))return {matched:false,reason:"ambiguous-or-weak",candidateCount:ranked.length};
+  if(best.score<24||(second&&best.score-second.score<18))return {matched:false,reason:"ambiguous-or-weak",candidateCount:ranked.length};
   if(best.team===0 && second && best.score-second.score<30)return {matched:false,reason:"date-time-collision"};
   selected[String(best.source.id)]=best.source;
   return {matched:true,eventId:String(best.source.id),confidence:best.score};
