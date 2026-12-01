@@ -7,7 +7,7 @@ var indexTask = null;
 var lineCache = Object.create(null);
 var MEDIA_HOSTS = ["ooo0ooo.top","rtmpcdn.com","www.rtmpcdn.com","spl.tiyucdn.com","hls.szsummer.cn","hlsz.yjjcfw.com","play.aarray.cn","pul-tenm.gkykp.com","71edge.com","njscwh.com","hztx2020.com"];
 
-function clean(v) { return String(v == null ? "" : v).replace(/\\s+/g, " ").trim(); }
+function clean(v) { return String(v == null ? "" : v).replace(/\s+/g, " ").trim(); }
 function log(m) { try { host.log("[JRS] " + String(m).slice(0, 900)); } catch (_) {} }
 function request(url, referer) {
   return host.http.request({url:url,headers:{"User-Agent":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Version/18.7 Mobile/15E148 Safari/604.1","Referer":referer || "https://im-imgs-bucket.oss-accelerate.aliyuncs.com/","Accept":"text/html,application/javascript,*/*","Accept-Language":"zh-CN,zh;q=0.9"},timeout:25000}).then(function(r){
@@ -15,22 +15,22 @@ function request(url, referer) {
     return String(r.body == null ? "" : r.body);
   });
 }
-function html(v) { return String(v || "").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&#(\\d+);/g,function(_,n){return String.fromCharCode(+n);}); }
+function html(v) { return String(v || "").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&#(\d+);/g,function(_,n){return String.fromCharCode(+n);}); }
 function decodeWrites(raw) {
-  var out="", re=/document\\.write\\('([\\s\\S]*?)'\\);/g, m;
-  while ((m=re.exec(raw)) !== null) out += m[1].replace(/\\\\'/g,"'").replace(/\\\\"/g,'"').replace(/\\\\\\\\/g,"\\\\");
+  var out="", re=/document\.write\('([\s\S]*?)'\);/g, m;
+  while ((m=re.exec(raw)) !== null) out += m[1].replace(/\\'/g,"'").replace(/\\"/g,'"').replace(/\\\\/g,"\\");
   return out;
 }
 function parseIndex(raw) {
-  var source=decodeWrites(raw), blocks=source.match(/<ul class="item play[^"]*"[^>]*data-lid="[^"]+"[\\s\\S]*?<\\/ul>/gi)||[], out=[];
+  var source=decodeWrites(raw), blocks=source.match(/<ul class="item play[^"]*"[^>]*data-lid="[^"]+"[\s\S]*?<\/ul>/gi)||[], out=[];
   blocks.forEach(function(block){
     var lid=(/data-lid="([^"]+)"/i.exec(block)||[])[1]||"", parts=lid.split(",");
-    if(parts.length<2 || parts[1]!=="1" || !/^\\d+$/.test(parts[0])) return;
-    var league=html((/<li class="lab_events"[^>]*>[\\s\\S]*?<span class="name">([^<]+)<\\/span>/i.exec(block)||[])[1]||"").trim();
-    var time=((/<li class="lab_time">([^<]+)<\\/li>/i.exec(block)||[])[1]||"").trim();
-    var home=html((/<li class="lab_team_home"[\\s\\S]*?<strong class="name">([^<]*)<\\/strong>/i.exec(block)||[])[1]||"").trim();
-    var away=html((/<li class="lab_team_away"[\\s\\S]*?<strong class="name">([^<]*)<\\/strong>/i.exec(block)||[])[1]||"").trim();
-    var steam=(/getPlayUrl\\("line\\d+",\\s*"([A-Za-z0-9_-]+)"\\)/i.exec(block)||[])[1]||"";
+    if(parts.length<2 || parts[1]!=="1" || !/^\d+$/.test(parts[0])) return;
+    var league=html((/<li class="lab_events"[^>]*>[\s\S]*?<span class="name">([^<]+)<\/span>/i.exec(block)||[])[1]||"").trim();
+    var time=((/<li class="lab_time">([^<]+)<\/li>/i.exec(block)||[])[1]||"").trim();
+    var home=html((/<li class="lab_team_home"[\s\S]*?<strong class="name">([^<]*)<\/strong>/i.exec(block)||[])[1]||"").trim();
+    var away=html((/<li class="lab_team_away"[\s\S]*?<strong class="name">([^<]*)<\/strong>/i.exec(block)||[])[1]||"").trim();
+    var steam=(/getPlayUrl\("line\d+",\s*"([A-Za-z0-9_-]+)"\)/i.exec(block)||[])[1]||"";
     if(home && away) out.push({id:parts[0],league:league,dateTime:time,home:home,away:away,steamId:steam});
   });
   return out;
@@ -47,19 +47,19 @@ async function getIndex(force) {
   try { return await indexTask; } finally { indexTask=null; }
 }
 function teamKey(v) {
-  return clean(v).toLowerCase().replace(/\\b(fc|cf|sc|afc|club)\\b/g,"").replace(/[^a-z0-9\\u4e00-\\u9fff]/g,"");
+  return clean(v).toLowerCase().replace(/\b(fc|cf|sc|afc|club)\b/g,"").replace(/[^a-z0-9\u4e00-\u9fff]/g,"");
 }
 function sameTeam(a,b) {
   var x=teamKey(a),y=teamKey(b);
   return !!x && !!y && (x===y || (x.length>=4 && y.indexOf(x)>=0) || (y.length>=4 && x.indexOf(y)>=0));
 }
-function minutes(v) { var m=/^(\\d{1,2}):(\\d{2})$/.exec(clean(v)); return m ? +m[1]*60 + +m[2] : null; }
-function dateParts(v) { var m=/^(\\d{4})-(\\d{2})-(\\d{2})/.exec(clean(v)); return m ? {year:+m[1],month:+m[2],day:+m[3]} : null; }
+function minutes(v) { var m=/^(\d{1,2}):(\d{2})$/.exec(clean(v)); return m ? +m[1]*60 + +m[2] : null; }
+function dateParts(v) { var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(clean(v)); return m ? {year:+m[1],month:+m[2],day:+m[3]} : null; }
 function scoreCandidate(espn, src) {
   var h=sameTeam(espn.home && espn.home.name,src.home), a=sameTeam(espn.away && espn.away.name,src.away);
   var hr=sameTeam(espn.home && espn.home.name,src.away), ar=sameTeam(espn.away && espn.away.name,src.home);
   var teams=(h&&a)||(hr&&ar) ? 100 : (h||a||hr||ar ? 48 : 0);
-  var d=dateParts(espn.date || espn.matchDate), slot=/^(\\d{1,2})-(\\d{1,2})\\s+(\\d{1,2}):(\\d{2})$/.exec(clean(src.dateTime));
+  var d=dateParts(espn.date || espn.matchDate), slot=/^(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})$/.exec(clean(src.dateTime));
   var date=0,time=0;
   if(d&&slot&&d.month===+slot[1]&&d.day===+slot[2]) date=24;
   var target=minutes(espn.kickoff), source=slot ? +slot[3]*60 + +slot[4] : null;
@@ -80,11 +80,11 @@ function matchEvent(args) {
   if(second && best.team<48 && best.score-second.score<30) return {matched:false,reason:"date-time-collision"};
   return {matched:true,eventId:String(best.source.id),confidence:best.score};
 }
-function playerHosts() { return PLAYER_BASES.map(function(u){return u.replace(/^https?:\\/\\//,"").split("/")[0];}); }
+function playerHosts() { return PLAYER_BASES.map(function(u){return u.replace(/^https?:\/\//,"").split("/")[0];}); }
 function parseChannels(page) {
-  var out=[], re=/data-play\\s*=\\s*(['"])(\\/play\\/[^'"]+)\\1[^>]*>[\\s\\S]*?<strong[^>]*>([^<]*)<\\/strong>/gi,m;
+  var out=[], re=/data-play\s*=\s*(['"])(\/play\/[^'"]+)\1[^>]*>[\s\S]*?<strong[^>]*>([^<]*)<\/strong>/gi,m;
   while((m=re.exec(page))!==null){
-    var p=m[2].replace(/&amp;/g,"&"), t=/^\\/play\\/(wen|pao|mgxl|wlive)\\/?\\?id=([A-Za-z0-9_-]{1,128})/i.exec(p);
+    var p=m[2].replace(/&amp;/g,"&"), t=/^\/play\/(wen|pao|mgxl|wlive)\/?\?id=([A-Za-z0-9_-]{1,128})/i.exec(p);
     if(t) out.push({id:t[2],name:clean(m[3])||("频道 "+(out.length+1)),path:p,type:t[1].toLowerCase()});
   }
   var seen=Object.create(null);
@@ -105,7 +105,7 @@ async function getChannels(args) {
   return {lines:[]};
 }
 function b64bytes(value) {
-  var a="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",s=String(value||"").replace(/-/g,"+").replace(/_/g,"/").replace(/\\s/g,"");
+  var a="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",s=String(value||"").replace(/-/g,"+").replace(/_/g,"/").replace(/\s/g,"");
   s+="=".repeat((4-s.length%4)%4);var out=[];
   for(var i=0;i<s.length;i+=4){var x=a.indexOf(s[i]),y=a.indexOf(s[i+1]),z=s[i+2]==="="?0:a.indexOf(s[i+2]),w=s[i+3]==="="?0:a.indexOf(s[i+3]);if(x<0||y<0||z<0||w<0)throw new Error("invalid base64");var n=(x<<18)|(y<<12)|(z<<6)|w;out.push((n>>>16)&255);if(s[i+2]!=="=")out.push((n>>>8)&255);if(s[i+3]!=="=")out.push(n&255);}
   return out;
@@ -117,21 +117,21 @@ function xxtea(encoded) {
   var kt="ABCDEFGHIJKLMNOPQRSTUVWX",k=[];for(var j=0;j<16;j+=4)k.push((kt.charCodeAt(j)|kt.charCodeAt(j+1)<<8|kt.charCodeAt(j+2)<<16|kt.charCodeAt(j+3)<<24)>>>0);
   var n=v.length,delta=0x9E3779B9,rounds=6+Math.floor(52/n),sum=(rounds*delta)>>>0,y=v[0],z;
   while(sum!==0){var e=(sum>>>2)&3;for(var p=n-1;p>0;p--){z=v[p-1];var mx=((((z>>>5)^(y<<2))+((y>>>3)^(z<<4)))^((sum^y)+(k[(p&3)^e]^z)))>>>0;v[p]=(v[p]-mx)>>>0;y=v[p];}z=v[n-1];var m0=((((z>>>5)^(y<<2))+((y>>>3)^(z<<4)))^((sum^y)+(k[e]^z)))>>>0;v[0]=(v[0]-m0)>>>0;y=v[0];sum=(sum-delta)>>>0;}
-  var out=[];for(var q=0;q<v.length;q++){var w=v[q];out.push(w&255,w>>>8&255,w>>>16&255,w>>>24&255);}return utf8(out).replace(/\\0+$/g,"").trim();
+  var out=[];for(var q=0;q<v.length;q++){var w=v[q];out.push(w&255,w>>>8&255,w>>>16&255,w>>>24&255);}return utf8(out).replace(/\0+$/g,"").trim();
 }
 function mediaAllowed(url) {
-  try { var u=new URL(url),h=u.hostname.toLowerCase();return u.protocol==="https:"&&MEDIA_HOSTS.some(function(x){return h===x||h.endsWith("."+x);})&&/\\.m3u8(?:[?#]|$)/i.test(url); } catch(_){return false;}
+  try { var u=new URL(url),h=u.hostname.toLowerCase();return u.protocol==="https:"&&MEDIA_HOSTS.some(function(x){return h===x||h.endsWith("."+x);})&&/\.m3u8(?:[?#]|$)/i.test(url); } catch(_){return false;}
 }
 async function resolve(args) {
   var key=String(args.eventId), meta=lineCache[key], channel=String(args.channelId||"").split("|");
   if(!meta || channel.length<3) {var lines=await getChannels({eventId:key});meta=lineCache[key];}
   if(!meta) throw new Error("JRS 赛事线路已失效，请刷新");
   var path=decodeURIComponent(channel[2]), host=meta.base, page=await request(host+path,host+"/");
-  var encoded=(/encodedStr\\s*=\\s*(['"])([A-Za-z0-9+/_=-]{24,})\\1/i.exec(page)||[])[2];
+  var encoded=(/encodedStr\s*=\s*(['"])([A-Za-z0-9+/_=-]{24,})\1/i.exec(page)||[])[2];
   if(!encoded) throw new Error("播放器页面未找到 encodedStr");
   var decoded=xxtea(encoded), media="";
   try { var obj=JSON.parse(decoded);if(obj&&typeof obj.url==="string")media=obj.url; } catch(_){}
-  if(!media){var urls=decoded.replace(/\\\\\\//g,"/").match(/https?:\\/\\/[^"'\\s<>]+/ig)||[];for(var i=0;i<urls.length;i++)if(/\\.m3u8(?:[?#]|$)/i.test(urls[i])){media=urls[i];break;}}
+  if(!media){var urls=decoded.replace(/\\\//g,"/").match(/https?:\/\/[^"'\s<>]+/ig)||[];for(var i=0;i<urls.length;i++)if(/\.m3u8(?:[?#]|$)/i.test(urls[i])){media=urls[i];break;}}
   if(!mediaAllowed(media)) throw new Error("解析结果不是已授权的 HTTPS HLS 地址");
   return {streams:[{name:"JRS",url:media,format:"hls",headers:{Referer:host+"/"}}]};
 }
