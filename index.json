@@ -14,10 +14,6 @@
     {
       "id": "comic",
       "name": "漫画"
-    },
-    {
-      "id": "live",
-      "name": "直播"
     }
   ],
   "plugins": [
@@ -63,39 +59,6 @@
       "version": "0.4.8",
       "description": "野果短剧：支持 AES 封面解密，修正竖版海报显示比例。",
       "category": "shortdrama",
-      "author": "Eric"
-    },
-    {
-      "id": "com.eric.idj.footballlive",
-      "name": "足球直播",
-      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
-      "type": "video",
-      "adult": false,
-      "version": "0.7.28",
-      "description": "足球赛事直播：直接使用 ESPN 联赛 ID 与中文映射，不依赖第三方联赛目录；88 赛事按球队、日期、开赛时间任一有效维度匹配。",
-      "category": "live",
-      "author": "Eric"
-    },
-    {
-      "id": "com.eric.idj.live.jrs",
-      "name": "JRS 足球直播",
-      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/feature/split-football-live-providers/sources/com.eric.idj.live.jrs/manifest.json",
-      "type": "live",
-      "adult": false,
-      "version": "1.0.0",
-      "description": "独立 JRS 足球直播 Provider；赛事事实以 ESPN 为准，仅提供比赛匹配与直播线路。",
-      "category": "live",
-      "author": "Eric"
-    },
-    {
-      "id": "com.eric.idj.live.88kanqiu",
-      "name": "88看球直播",
-      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/feature/split-football-live-providers/sources/com.eric.idj.live.88kanqiu/manifest.json",
-      "type": "live",
-      "adult": false,
-      "version": "1.0.0",
-      "description": "独立 88 看球足球直播 Provider；赛事事实以 ESPN 为准，仅提供比赛匹配与直播线路。",
-      "category": "live",
       "author": "Eric"
     }
   ]
