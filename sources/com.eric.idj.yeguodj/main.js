@@ -3,13 +3,13 @@
 const ORIGIN = 'https://yeguodj.com';
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1';
 const CATEGORIES = [
-  { id: 'rec-sweet-romance', name: '野果原创短剧' },
-  { id: 'rec-hot-drama', name: '热门精选短剧' },
-  { id: 'rec-urban-emotion', name: '都市情感剧场' },
-  { id: 'rec-rebirth-rise', name: '逆袭重生佳作' },
-  { id: 'rec-ancient-travel', name: '古装穿越精选' },
-  { id: 'rec-campus-youth', name: '校园青春故事' },
-  { id: 'rec-pmv-variety', name: 'PMV综艺合集' }
+  { id: 'rec-sweet-romance', name: '野果原创短剧' , group: '精选' },
+  { id: 'rec-hot-drama', name: '热门精选短剧' , group: '精选' },
+  { id: 'rec-urban-emotion', name: '都市情感剧场' , group: '精选' },
+  { id: 'rec-rebirth-rise', name: '逆袭重生佳作' , group: '精选' },
+  { id: 'rec-ancient-travel', name: '古装穿越精选' , group: '精选' },
+  { id: 'rec-campus-youth', name: '校园青春故事' , group: '精选' },
+  { id: 'rec-pmv-variety', name: 'PMV综艺合集' , group: '精选' }
 ];
 
 function clean(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }

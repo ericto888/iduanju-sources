@@ -38,7 +38,7 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.huanggua/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.4.12",
+      "version": "1.4.13",
       "description": "黄瓜短剧：保留官网分类、首页 TOP5 轮播及播放功能，修正竖版海报显示比例。",
       "category": "shortdrama",
       "author": "Eric"
@@ -49,7 +49,7 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.hgaihub/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.3.11",
+      "version": "1.3.12",
       "description": "黄瓜 AI 短剧：恢复都市、熟女、乱伦、绿帽、逆袭热门标签，保留 TOP5 精选、分类货架及竖版海报；封面改用页面真实图床地址并交给宿主 AES 原生解密，修复新剧封面 503 与解码失败。",
       "category": "shortdrama",
       "author": "Eric"
@@ -63,7 +63,7 @@
       "description": "XVideos：新增分类浏览，分类置于上月最佳之后；保留多清晰度线路解析。",
       "category": "video",
       "author": "Eric",
-      "version": "1.0.12"
+      "version": "1.0.13"
     },
     {
       "id": "com.eric.idj.yeguodj",
@@ -71,7 +71,7 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.yeguodj/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "0.4.13",
+      "version": "0.4.14",
       "description": "野果短剧：支持 AES 封面解密，修正竖版海报显示比例。",
       "category": "shortdrama",
       "author": "Eric"

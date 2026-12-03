@@ -4,25 +4,25 @@
 const BASE = "https://www.xvideos.com";
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15";
 const CATEGORIES = [
- {id:"new",name:"最新"},
- {id:"best",name:"上月最佳"},
- {id:"Amateur-65",name:"业余"},
- {id:"Asian_Woman-32",name:"亚洲女性"},
- {id:"Anal-12",name:"肛交"},
- {id:"Big_Tits-23",name:"大胸"},
- {id:"Blowjob-15",name:"口交"},
- {id:"Creampie-40",name:"内射"},
- {id:"Lesbian-26",name:"女同性恋"},
- {id:"Milf-19",name:"熟女"},
- {id:"Ass-14",name:"臀部"},
- {id:"bbw-51",name:"丰满女性"},
- {id:"Latina-16",name:"拉丁裔"},
- {id:"Mature-38",name:"成熟女性"},
- {id:"Stockings-28",name:"长筒袜"},
- {id:"Squinting-56",name:"潮吹"},
- {id:"Solo_and_Masturbation-33",name:"单人／自慰"},
- {id:"Lingerie-83",name:"情趣内衣"},
- {id:"Cuckold-237",name:"NTR"}
+ {id:"new",name:"最新",group:"分类"},
+ {id:"best",name:"上月最佳",group:"分类"},
+ {id:"Amateur-65",name:"业余",group:"分类"},
+ {id:"Asian_Woman-32",name:"亚洲女性",group:"分类"},
+ {id:"Anal-12",name:"肛交",group:"分类"},
+ {id:"Big_Tits-23",name:"大胸",group:"分类"},
+ {id:"Blowjob-15",name:"口交",group:"分类"},
+ {id:"Creampie-40",name:"内射",group:"分类"},
+ {id:"Lesbian-26",name:"女同性恋",group:"分类"},
+ {id:"Milf-19",name:"熟女",group:"分类"},
+ {id:"Ass-14",name:"臀部",group:"分类"},
+ {id:"bbw-51",name:"丰满女性",group:"分类"},
+ {id:"Latina-16",name:"拉丁裔",group:"分类"},
+ {id:"Mature-38",name:"成熟女性",group:"分类"},
+ {id:"Stockings-28",name:"长筒袜",group:"分类"},
+ {id:"Squinting-56",name:"潮吹",group:"分类"},
+ {id:"Solo_and_Masturbation-33",name:"单人／自慰",group:"分类"},
+ {id:"Lingerie-83",name:"情趣内衣",group:"分类"},
+ {id:"Cuckold-237",name:"NTR",group:"分类"}
 ];
 const BLOCKED = ["underage","under age","minor ","minors","preteen","pre-teen","child","kid ","kids","loli","shota","schoolgirl","school girl","jailbait","rape","raped","forced","non-consensual","nonconsensual","non consent","drugged","unconscious","sleeping","passed out","hidden cam","hidden camera","spy cam","upskirt","未成年","幼女","萝莉","蘿莉","中学生","中學生","小学生","小學生","强奸","強姦","强暴","迷奸","迷姦","偷拍","下药","下藥"];
 function str(v){return v==null?"":String(v).trim();}
@@ -215,9 +215,10 @@ function mediaStreams(html,page){
  return out;
 }
 async function loadDetail(id){const path=videoPath(id),r=await request(BASE+path,BASE+"/",30000),html=r.body,tm=groups(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)/i.source,html),title=playerCall("setVideoTitle",html)||(tm?cleanText(tm[1]):"");if(!title||!safeTitle(title))fail("E_NOT_FOUND","XVideos 视频不可用或未通过内容安全筛选");const cm=groups(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)/i.source,html),cover=playerCall("setThumbUrl169",html)||(cm?cm[1]:""),d=groups('"duration"\\s*:\\s*"PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?"',html);let duration=0;if(d)duration=(Number(d[1])||0)*3600+(Number(d[2])||0)*60+(Number(d[3])||0);const tags=[],re=/<a[^>]*class="[^"]*is-keyword[^"]*"[^>]*>([^<]+)<\/a>/gi;let m;while((m=re.exec(html))!==null&&tags.length<16){const t=cleanText(m[1]);if(t&&safeTitle(t))tags.push(t);}return{title,cover,duration,page:r.url||BASE+path,path};}
+async function fetchList(id,page){const p=categoryPath(str(id)||"new",page),r=await request(BASE+p,BASE+"/",25000);return parseList(r.body,page);}
 export default {
- async home(){return{categories:CATEGORIES};},
- async category({id="new",page=1}={}){const p=categoryPath(str(id)||"new",page),r=await request(BASE+p,BASE+"/",25000);return parseList(r.body,page);},
+ async home(){const categories=CATEGORIES;try{const r=await fetchList("new",1);return{categories:categories,items:(r.items||[]).slice(0,5)};}catch(e){host.log("首页TOP5加载失败："+str(e&&e.message||e));return{categories:categories,items:[]};}},
+ async category({id="new",page=1}={}){return await fetchList(str(id)||"new",page);},
  async search({keyword="",page=1}={}){const q=str(keyword);if(!q)return{items:[],page:1,hasMore:false};const n=Math.max(1,Math.floor(Number(page)||1)),p="/?k="+encodeURIComponent(q)+(n>1?"&p="+(n-1):""),r=await request(BASE+p,BASE+"/",25000);return parseList(r.body,n);},
  async detail({id}={}){const d=await loadDetail(id);return{title:d.title,cover:d.cover,desc:"",lines:[{name:"默认线路",episodes:[{id:d.path,name:d.duration>0?Math.floor(d.duration/60)+"分钟":"在线播放"}]}]};},
  async play({episodeId,id}={}){const path=videoPath(episodeId||id),r=await request(BASE+path,BASE+"/",30000),streams=mediaStreams(r.body,r.url||BASE+path);if(!streams.length)fail("E_PARSE","XVideos 页面没有找到可用播放地址；诊断：HTML长度="+r.body.length+"；"+mediaDiagnostics(r.body));if(typeof host.log==="function")host.log("XVideos：解析到 "+streams.length+" 条播放线路："+streams.map(x=>x.name).join(" / "));return{streams};}

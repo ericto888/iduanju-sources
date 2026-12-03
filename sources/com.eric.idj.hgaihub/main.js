@@ -17,16 +17,16 @@ const RELEASE_PAGES = [
 const EXCLUDED_HOST_RE = /(^|\.)(gmail\.com|x\.com|gitlab\.com|googletagmanager\.com|telegram\.org|t\.me|mmgbaa\.cn|hgdju\.com|hgdja[0-9]*\.com|0v2zng-t1t1\.icu)$/i;
 
 const CATEGORIES = [
-  { id: 'newest', name: '最新上新' },
-  { id: 'yuanchuang', name: '黄瓜原创' },
-  { id: 'duanju', name: 'AI短剧' },
-  { id: 'manju', name: 'AI漫剧' },
+  { id: 'newest', name: '最新上新' , group: '栏目' },
+  { id: 'yuanchuang', name: '黄瓜原创' , group: '栏目' },
+  { id: 'duanju', name: 'AI短剧' , group: '栏目' },
+  { id: 'manju', name: 'AI漫剧' , group: '栏目' },
   // 官网热门标签分类，使用无冒号 ID，兼容宿主分类路由。
-  { id: 'tag-dushi', name: '都市' },
-  { id: 'tag-shunv', name: '熟女' },
-  { id: 'tag-luanlun', name: '乱伦' },
-  { id: 'tag-lvmao', name: '绿帽' },
-  { id: 'tag-nixi', name: '逆袭' }
+  { id: 'tag-dushi', name: '都市' , group: '栏目' },
+  { id: 'tag-shunv', name: '熟女' , group: '栏目' },
+  { id: 'tag-luanlun', name: '乱伦' , group: '栏目' },
+  { id: 'tag-lvmao', name: '绿帽' , group: '栏目' },
+  { id: 'tag-nixi', name: '逆袭' , group: '栏目' }
 ];
 
 function clean(value) {

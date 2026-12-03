@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "com.eric.idj.xvideos",
   "name": "XVideos",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "author": {
     "name": "iDuanJu 社区移植",
     "contact": "https://github.com/ericto888/iduanju-sources"
@@ -33,9 +33,6 @@
     "search",
     "detail",
     "play"
-  ],
-  "homeFeatures": [
-    "categoryShelves"
   ],
   "overrides": [
     "xvideos"
