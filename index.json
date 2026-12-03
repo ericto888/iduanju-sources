@@ -82,7 +82,7 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.0",
+      "version": "0.9.3",
       "description": "ESPN 赛事对应 JRS、88、咪咕三来源直播；咪咕支持匿名 720P 动态解析，单来源故障隔离。",
       "category": "live",
       "author": "Eric"
