@@ -2564,7 +2564,7 @@ async function getMiguSourceIndex() {
         let home = miguTeamName(teams[0]), away = miguTeamName(teams[1]);
         // Temporary diagnostic: retain the actual Migu U17 World Cup API team labels
         // before any name normalization, so ESPN/Migu matching can be verified.
-        const u17Pattern = /u[\\s._-]*17|under[\\s._-]*17|世少赛|少年世界杯|17岁/i;
+        const u17Pattern = /u[\s._-]*17|under[\s._-]*17|世少赛|少年世界杯|17岁/i;
         if (u17Pattern.test(competition) || u17Pattern.test(home + ' ' + away)) {
           u17RawMatches.push({
             id: id, league: competition, date: date,
