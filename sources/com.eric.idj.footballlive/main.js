@@ -85,6 +85,13 @@ function leagueForMatch(value, leagues) {
   return byAlias ? byAlias.slug : '';
 }
 function clean(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+/// 线路名统一带来源前缀，便于区分线路来自哪个数据网站（JRS / 88 / 咪咕）。
+function sourceTaggedName(tag, raw) {
+  const n = clean(raw);
+  if (!n) return tag + ' · 线路';
+  if (n.indexOf(tag) === 0) return n;
+  return tag + ' · ' + n;
+}
 function fail(code, message) { throw host.error(code, message); }
 function decodeHTML(v) {
   return String(v || '').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&')
@@ -893,8 +900,8 @@ function jrsFindMatch(items, liveMatch, slug, diagnostics) {
 }
 function jrsLinesFromChannels(channels) {
   return channels.map(function (channel, index) {
-    return { id: 'jrs-line-' + (index + 1), name: channel.name,
-      episodes: [{ id: 'jrs:' + channel.url, name: channel.name }] };
+    return { id: 'jrs-line-' + (index + 1), name: sourceTaggedName('JRS', channel.name),
+      episodes: [{ id: 'jrs:' + channel.url, name: sourceTaggedName('JRS', channel.name) }] };
   });
 }
 function jrsTitle(matchInfo) {
@@ -2838,8 +2845,8 @@ export default {
           const channelId = stableLineFingerprint({ url: channel.url });
           if (!channelId) return null;
           return { id: 'jrs-' + (index + 1),
-            name: clean(channel.name) || ('JRS 线路 ' + (index + 1)),
-            channels: [{ id: channelId, name: clean(channel.name) || ('频道 ' + (index + 1)) }] };
+            name: sourceTaggedName('JRS', channel.name),
+            channels: [{ id: channelId, name: sourceTaggedName('JRS', channel.name) }] };
         }).filter(Boolean);
       }).catch(function (error) {
         host.log('足球直播 JRS 频道读取独立失败：' + clean(error && error.message ? error.message : error));
@@ -2850,8 +2857,8 @@ export default {
           const channelId = stableLineFingerprint(item);
           if (!channelId) return null;
           return { id: '88-' + (index + 1),
-            name: clean(item.name) || ('88 线路 ' + (index + 1)),
-            channels: [{ id: channelId, name: clean(item.name) || ('频道 ' + (index + 1)) }] };
+            name: sourceTaggedName('88', item.name),
+            channels: [{ id: channelId, name: sourceTaggedName('88', item.name) }] };
         }).filter(Boolean);
       }).catch(function (error) {
         host.log('足球直播 88 频道读取独立失败：' + clean(error && error.message ? error.message : error));
@@ -2861,8 +2868,8 @@ export default {
         return items.map(function (item, index) {
           const channelId = stableLineFingerprint({ url: 'migu:' + item.pid });
           if (!channelId) return null;
-          return { id: 'migu-' + (index + 1), name: '咪咕 · ' + item.name,
-            channels: [{ id: channelId, name: item.name }] };
+          return { id: 'migu-' + (index + 1), name: sourceTaggedName('咪咕', item.name),
+            channels: [{ id: channelId, name: sourceTaggedName('咪咕', item.name) }] };
         }).filter(Boolean);
       }).catch(function (error) {
         host.log('足球直播 咪咕频道读取独立失败：' + clean(error && error.message ? error.message : error));
@@ -2897,7 +2904,7 @@ export default {
         mgdbId: idMatch[1], pID: selected[0].pid, lineName: selected[0].name,
         urlHost: hostOf(resolvedMigu.url), urlHasPuData: /[?&]puData=/.test(resolvedMigu.url)
       }));
-      return { streams: [{ name: '咪咕 · ' + selected[0].name, url: resolvedMigu.url,
+      return { streams: [{ name: sourceTaggedName('咪咕', selected[0].name), url: resolvedMigu.url,
         format: 'hls', headers: resolvedMigu.headers }] };
     } else if (/^jrs-/.test(line)) {
       const idMatch = /(?:^|;)jrs:(\d{4,12})(?:;|$)/.exec(value);
@@ -2906,7 +2913,7 @@ export default {
       const selected = channels.filter(function (item) { return stableLineFingerprint({ url: item.url }) === channel; });
       if (selected.length !== 1) fail('E_NOT_FOUND', 'JRS 频道已更新，请刷新线路列表');
       rawUrl = selected[0].url;
-      lineName = clean(selected[0].name);
+      lineName = sourceTaggedName('JRS', selected[0].name);
     } else if (/^88-/.test(line)) {
       const idMatch = /(?:^|;)88:(\d{1,12})(?:;|$)/.exec(value);
       if (!idMatch) fail('E_PARSE', '88 赛事编号无效');
@@ -2914,7 +2921,7 @@ export default {
       const selected = links.filter(function (item) { return stableLineFingerprint(item) === channel; });
       if (selected.length !== 1) fail('E_NOT_FOUND', '88 频道已更新，请刷新线路列表');
       rawUrl = selected[0].url;
-      lineName = clean(selected[0].name);
+      lineName = sourceTaggedName('88', selected[0].name);
     } else {
       fail('E_PARSE', '未知的直播线路类型');
     }
@@ -3185,7 +3192,7 @@ export default {
         fail('E_UNSUPPORTED', '该线路暂不支持：' + (hostOf(rawUrl) || '未知域名'));
       }
       host.log('足球直播 jrs 播放成功：' + JSON.stringify(safeUrlShape(resolvedJrs.url)));
-      return { streams: [{ name: '足球直播', url: resolvedJrs.url, format: 'hls',
+      return { streams: [{ name: 'JRS · 足球直播', url: resolvedJrs.url, format: 'hls',
         headers: { Referer: resolvedJrs.referer, 'User-Agent': UA } }] };
     }
     const split = value.indexOf('::');
@@ -3210,7 +3217,7 @@ export default {
       const shape = /embed=/i.test(raw) ? 'embed参数' : /[?&]url=/i.test(raw) ? 'url参数' : /m3u8/i.test(raw) ? 'm3u8地址' : '其他地址';
       fail('E_UNSUPPORTED', '线路暂不支持：' + clean(link.name) + '（' + (host || '未知域名') + '，' + shape + '）');
     }
-    return { streams: [{ name: clean(link.name) || '足球直播', url: resolved.url,
+    return { streams: [{ name: sourceTaggedName('88', link.name), url: resolved.url,
       format: 'hls', headers: { Referer: resolved.referer, 'User-Agent': UA } }] };
   }
 };
