@@ -2518,7 +2518,7 @@ function miguDateIso(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '';
 }
 function miguTime(value) {
-  const match = /(\\d{1,2}):(\\d{2})/.exec(clean(value));
+  const match = /(\d{1,2}):(\d{2})/.exec(clean(value));
   return match ? ('0' + match[1]).slice(-2) + ':' + match[2] : '';
 }
 async function getMiguSourceIndex() {
@@ -2543,7 +2543,7 @@ async function getMiguSourceIndex() {
       rows.forEach(function (raw) {
         if (!raw || typeof raw !== 'object') return;
         const id = clean(raw.mgdbId || raw.matchId || raw.id);
-        if (!/^\\d{1,16}$/.test(id) || seen[id]) return;
+        if (!/^\d{1,16}$/.test(id) || seen[id]) return;
         const competition = clean(raw.competitionName || raw.leagueName ||
           raw.competition && raw.competition.name || raw.categoryName || '');
         if (!competition || NON_FOOTBALL.test(competition)) return;
@@ -2551,7 +2551,7 @@ async function getMiguSourceIndex() {
         let home = miguTeamName(teams[0]), away = miguTeamName(teams[1]);
         if (!home || !away) {
           const title = clean(raw.pkInfoTitle || raw.matchName || '');
-          const split = /\\s*(?:VS|vs\\.?|对阵)\\s*/i.exec(title);
+          const split = /\s*(?:VS|vs\.?|对阵)\s*/i.exec(title);
           if (split) {
             home = clean(title.slice(0, split.index));
             away = clean(title.slice(split.index + split[0].length));
@@ -2584,7 +2584,7 @@ async function getMiguSourceIndex() {
 }
 async function miguDetailLines(mgdbId) {
   const id = clean(mgdbId);
-  if (!/^\\d{1,16}$/.test(id)) fail('E_PARSE', '咪咕赛事编号无效');
+  if (!/^\d{1,16}$/.test(id)) fail('E_PARSE', '咪咕赛事编号无效');
   const payload = await miguJson(MIGU_ORIGIN + '/vms-match/v6/staticcache/basic/basic-data/' +
     encodeURIComponent(id) + '/miguvideo');
   const body = payload && (payload.body || payload.data || payload);
@@ -2593,7 +2593,7 @@ async function miguDetailLines(mgdbId) {
   const lines = [], seen = Object.create(null);
   liveList.forEach(function (live) {
     const pid = clean(live && live.pID);
-    if (!/^\\d{1,20}$/.test(pid) || seen[pid] || /集锦|花絮|预告/.test(clean(live.name))) return;
+    if (!/^\d{1,20}$/.test(pid) || seen[pid] || /集锦|花絮|预告/.test(clean(live.name))) return;
     seen[pid] = true;
     lines.push({ pid: pid, name: clean(live.name) || ('咪咕线路 ' + (lines.length + 1)),
       startTime: clean(live.startTimeStr || '') });
@@ -2609,7 +2609,7 @@ function findMiguSourceMatch(apiMatch, sourceMatches, diagnostics) {
   const apiLeague = normalizedLeagueToken(apiMatch.league || apiMatch.apiLeague);
   const candidates = [];
   (sourceMatches || []).forEach(function (source) {
-    if (!source || !/^\\d{1,16}$/.test(clean(source.mgdbId || source.id))) return;
+    if (!source || !/^\d{1,16}$/.test(clean(source.mgdbId || source.id))) return;
     const direct = sameTeamNameInCompetition(apiMatch.home, source.home, apiCompetition, source.sourceLeagueName || source.league) &&
       sameTeamNameInCompetition(apiMatch.away, source.away, apiCompetition, source.sourceLeagueName || source.league);
     const reverse = sameTeamNameInCompetition(apiMatch.home, source.away, apiCompetition, source.sourceLeagueName || source.league) &&
@@ -2632,8 +2632,8 @@ function findMiguSourceMatch(apiMatch, sourceMatches, diagnostics) {
     }
     const sourceKickoff = clean(source.kickoff), apiKickoff = clean(apiMatch.kickoff);
     if (sourceKickoff && apiKickoff) {
-      const a = /^(\\d{1,2}):(\\d{2})$/.exec(sourceKickoff);
-      const b = /^(\\d{1,2}):(\\d{2})$/.exec(apiKickoff);
+      const a = /^(\d{1,2}):(\d{2})$/.exec(sourceKickoff);
+      const b = /^(\d{1,2}):(\d{2})$/.exec(apiKickoff);
       if (a && b) {
         const delta = Math.abs((Number(a[1]) * 60 + Number(a[2])) - (Number(b[1]) * 60 + Number(b[2])));
         const diff = Math.min(delta, 1440 - delta);
@@ -2658,7 +2658,7 @@ function findMiguSourceMatch(apiMatch, sourceMatches, diagnostics) {
 }
 function miguPlayUrl(pid) {
   const id = clean(pid);
-  if (!/^\\d{1,20}$/.test(id)) fail('E_PARSE', '咪咕节目编号无效');
+  if (!/^\d{1,20}$/.test(id)) fail('E_PARSE', '咪咕节目编号无效');
   const timestamp = String(Date.now());
   const appVersion = '2600034600';
   const salt = String(Math.floor(Math.random() * 1000000)).padStart(6, '0') + '25';
@@ -2684,7 +2684,7 @@ function miguPlayUrl(pid) {
     const body = payload && (payload.body || payload.data || payload);
     const url = clean(body && body.urlInfo && body.urlInfo.url);
     if (!url) throw new Error('咪咕未返回匿名高清播放地址');
-    const match = /(?:\\?|&)puData=([^&]+)/.exec(url);
+    const match = /(?:\?|&)puData=([^&]+)/.exec(url);
     const puData = match ? match[1] : '';
     if (!puData) throw new Error('咪咕播放地址缺少 puData');
     const keys = 'cdabyzwxkl', chars = [];
