@@ -2547,7 +2547,7 @@ async function getMiguSourceIndex() {
     const body = payload && (payload.body || payload.data || payload);
     const matchMap = body && body.matchList && typeof body.matchList === 'object' ? body.matchList : {};
     const days = Array.isArray(body && body.days) ? body.days : Object.keys(matchMap);
-    const items = [], seen = Object.create(null);
+    const items = [], seen = Object.create(null), u17RawMatches = [];
     days.forEach(function (dayValue) {
       const date = miguDateIso(dayValue);
       const dayKey = clean(dayValue).replace(/[^0-9]/g, '');
@@ -2562,6 +2562,25 @@ async function getMiguSourceIndex() {
         if (!competition || NON_FOOTBALL.test(competition)) return;
         const teams = Array.isArray(raw.confrontTeams) ? raw.confrontTeams : [];
         let home = miguTeamName(teams[0]), away = miguTeamName(teams[1]);
+        // Temporary diagnostic: retain the actual Migu U17 World Cup API team labels
+        // before any name normalization, so ESPN/Migu matching can be verified.
+        const u17Pattern = /u[\\s._-]*17|under[\\s._-]*17|世少赛|少年世界杯|17岁/i;
+        if (u17Pattern.test(competition) || u17Pattern.test(home + ' ' + away)) {
+          u17RawMatches.push({
+            id: id, league: competition, date: date,
+            rawTeams: teams.slice(0, 2).map(function (team) {
+              if (typeof team === 'string') return team;
+              if (!team || typeof team !== 'object') return '';
+              return {
+                name: clean(team.name), displayName: clean(team.displayName),
+                teamName: clean(team.teamName), shortName: clean(team.shortName),
+                title: clean(team.title)
+              };
+            }),
+            parsedTeams: [home, away],
+            matchTitle: clean(raw.pkInfoTitle || raw.matchName || '')
+          });
+        }
         if (!home || !away) {
           const title = clean(raw.pkInfoTitle || raw.matchName || '');
           const split = /\s*(?:VS|vs\.?|对阵)\s*/i.exec(title);
@@ -2589,6 +2608,13 @@ async function getMiguSourceIndex() {
         return { id: item.id, league: item.league, home: item.home, away: item.away, date: item.date };
       })
     }));
+    // Temporary, bounded batches keep each device log readable while listing every U17 match.
+    for (let i = 0; i < u17RawMatches.length; i += 8) {
+      host.log('足球直播 咪咕U17原始队名诊断：' + JSON.stringify({
+        batch: Math.floor(i / 8) + 1, total: u17RawMatches.length,
+        matches: u17RawMatches.slice(i, i + 8)
+      }));
+    }
     miguIndexCache = { at: Date.now(), items: items };
     return items;
   })();
