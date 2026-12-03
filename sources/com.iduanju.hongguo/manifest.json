@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "id": "com.iduanju.hongguo",
+  "name": "红果短剧",
+  "version": "2.0.9",
+  "author": {
+    "name": "Eric"
+  },
+  "description": "红果短剧上游 2.0.9 适配版：更新榜单、搜索、详情、分集与播放解析；复用 iDuanJu 原生首页、详情和播放器。",
+  "type": "shortdrama",
+  "adult": false,
+  "language": [
+    "zh"
+  ],
+  "minAppVersion": "1.6",
+  "entry": "main.js",
+  "permissions": {
+    "http": [
+      "hongguoduanju.com",
+      "log.snssdk.com",
+      "reading.snssdk.com",
+      "*.snssdk.com",
+      "*.fqnovel.com",
+      "api5-normal-sinfonlinea.fqnovel.com",
+      "api5-normal-sinfonlineb.fqnovel.com",
+      "api5-normal-sinfonlinec.fqnovel.com",
+      "api5-normal-hl.fqnovel.com",
+      "api5-normal.fqnovel.com",
+      "log5-applog-lf.fqnovel.com",
+      "log5-applog-hl.fqnovel.com",
+      "*.bytedanceapi.com",
+      "*.byteimg.com",
+      "*.pstatp.com"
+    ],
+    "media": [
+      "*.fqnovelpic.com",
+      "*.qznovelpic.com",
+      "*.douyinpic.com",
+      "*.byteimg.com",
+      "*.ibyteimg.com",
+      "*.toutiaoimg.com",
+      "*.pstatp.com",
+      "*.snssdk.com",
+      "*.bytecdn.cn",
+      "*.bytegecko.com",
+      "*.fqnovelstatic.com",
+      "*.volces.com",
+      "*.qznovelvod.com",
+      "*.fqnovelvod.com",
+      "*.douyinvod.com"
+    ],
+    "storage": true
+  },
+  "capabilities": [
+    "home",
+    "category",
+    "search",
+    "detail",
+    "play",
+    "danmaku"
+  ],
+  "integrity": {
+    "files": {
+      "main.js": "sha256-JIqOfkOP2CnJcl+C56ba+Ark5GAEfb6oE5SUOfk8qgU="
+    }
+  },
+  "update": {
+    "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.iduanju.hongguo/manifest.json"
+  },
+  "homeFeatures": [
+    "categoryShelves",
+    "featured",
+    "numbered"
+  ]
+}
