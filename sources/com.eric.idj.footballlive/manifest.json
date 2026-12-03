@@ -2,18 +2,21 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "ESPN 为唯一赛事事实来源；JRS 与 88 作为独立线路适配器并行发现、匹配和解析，单一路线故障不影响另一来源。",
+  "description": "ESPN 为唯一赛事事实来源；JRS、88 与咪咕作为独立线路适配器并行发现、匹配和解析，咪咕采用匿名 720P 动态取流。",
   "type": "live",
   "adult": false,
   "minAppVersion": "1.6",
   "entry": "main.js",
   "permissions": {
     "http": [
+      "v0-sc.miguvideo.com",
+      "vms-sc.miguvideo.com",
+      "play.miguvideo.com",
       "88kanqiu.cx",
       "www.88kanqiu.cx",
       "play.sportsteam356.com",
@@ -25,6 +28,7 @@
       "worldcup26.ir"
     ],
     "media": [
+      "*.miguvideo.com",
       "*.ooo0ooo.top",
       "rtmpcdn.com",
       "www.rtmpcdn.com",
@@ -66,6 +70,16 @@
       "default": "跟随旧设置",
       "options": [
         "跟随旧设置",
+        "开启",
+        "关闭"
+      ]
+    },
+    {
+      "key": "miguEnabled",
+      "name": "咪咕线路（匿名 720P）",
+      "type": "select",
+      "default": "开启",
+      "options": [
         "开启",
         "关闭"
       ]
