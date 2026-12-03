@@ -1195,6 +1195,8 @@ const NATIONAL_TEAM_CHINESE_NAMES = {
 Object.assign(TEAM_CHINESE_NAMES, NATIONAL_TEAM_CHINESE_NAMES);
 // 中超俱乐部名称同时用于标准化匹配与赛事卡片中文展示。
 Object.assign(TEAM_CHINESE_NAMES, {
+  // 柬埔寨 Phnom Penh Crown：ESPN 常返回简称 Phnom Penh，咪咕/JRS 常用中文名“金边皇冠”。
+  phnompenhcrown:'金边皇冠',
   shanghaiport:'上海海港',shanghaishenhua:'上海申花',shandongtaishan:'山东泰山',
   chengdurongcheng:'成都蓉城',beijingguoan:'北京国安',tianjinjinmentiger:'天津津门虎',
   zhejiangfc:'浙江队',henanfc:'河南队',qingdaohainiu:'青岛海牛',
@@ -1203,6 +1205,10 @@ Object.assign(TEAM_CHINESE_NAMES, {
   wuhantownsthree:'武汉三镇',meizhouhakka:'梅州客家'
 });
 Object.assign(TEAM_MATCH_ALIASES, {
+  // Phnom Penh Crown 的 ESPN 简称、英文全称与中文队名统一到同一标准键。
+  'phnompenh':'phnompenhcrown','phnompenhcrown':'phnompenhcrown',
+  'phnompenhcrownfc':'phnompenhcrown','金边皇冠':'phnompenhcrown',
+  '金边皇冠足球俱乐部':'phnompenhcrown',
   '阿根廷':'argentina','巴西':'brazil','英格兰':'england','法国':'france','德国':'germany',
   '西班牙':'spain','葡萄牙':'portugal','意大利':'italy','荷兰':'netherlands','比利时':'belgium',
   '日本':'japan','韩国':'southkorea','南韩':'southkorea','朝鲜':'northkorea','中国':'china',
