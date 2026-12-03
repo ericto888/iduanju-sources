@@ -2438,8 +2438,269 @@ function sourceProvidersEnabled() {
     if (value === false || clean(value) === '关闭' || clean(value).toLowerCase() === 'false') return false;
     return fallback;
   }
-  return { jrs: resolve('jrsEnabled', legacyJrs), source88: resolve('source88Enabled', legacy88) };
+  return { jrs: resolve('jrsEnabled', legacyJrs), source88: resolve('source88Enabled', legacy88),
+    migu: resolve('miguEnabled', true) };
 }
+function miguMd5(input) {
+  const source = unescape(encodeURIComponent(String(input)));
+  const bytes = [];
+  for (let i = 0; i < source.length; i++) bytes.push(source.charCodeAt(i) & 255);
+  const bitLength = bytes.length * 8;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  for (let i = 0; i < 8; i++) bytes.push(Math.floor(bitLength / Math.pow(256, i)) & 255);
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  const shifts = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,
+    5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,
+    4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,
+    6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const constants = [];
+  for (let i = 0; i < 64; i++) constants[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0;
+  function rotate(x, c) { return (x << c) | (x >>> (32 - c)); }
+  for (let offset = 0; offset < bytes.length; offset += 64) {
+    const words = [];
+    for (let i = 0; i < 16; i++) {
+      const p = offset + i * 4;
+      words[i] = (bytes[p] | (bytes[p + 1] << 8) | (bytes[p + 2] << 16) | (bytes[p + 3] << 24)) >>> 0;
+    }
+    let a = a0, b = b0, c = c0, d = d0;
+    for (let i = 0; i < 64; i++) {
+      let f, g;
+      if (i < 16) { f = (b & c) | (~b & d); g = i; }
+      else if (i < 32) { f = (d & b) | (~d & c); g = (5 * i + 1) % 16; }
+      else if (i < 48) { f = b ^ c ^ d; g = (3 * i + 5) % 16; }
+      else { f = c ^ (b | ~d); g = (7 * i) % 16; }
+      const next = d;
+      d = c; c = b;
+      const sum = (a + f + constants[i] + words[g]) >>> 0;
+      b = (b + rotate(sum, shifts[i])) >>> 0;
+      a = next;
+    }
+    a0 = (a0 + a) >>> 0; b0 = (b0 + b) >>> 0;
+    c0 = (c0 + c) >>> 0; d0 = (d0 + d) >>> 0;
+  }
+  function hexLE(value) {
+    let out = '';
+    for (let i = 0; i < 4; i++) out += ('0' + ((value >>> (i * 8)) & 255).toString(16)).slice(-2);
+    return out;
+  }
+  return hexLE(a0) + hexLE(b0) + hexLE(c0) + hexLE(d0);
+}
+const MIGU_ORIGIN = 'https://vms-sc.miguvideo.com';
+const MIGU_MATCH_LIST = 'https://v0-sc.miguvideo.com/vms-match/v6/staticcache/basic/match-list/normal-match-list/0/all/default/1/miguvideo';
+const MIGU_UA = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+const MIGU_CLIENT_ID = miguMd5(String(Date.now()));
+const MIGU_INDEX_CACHE_MS = 90000;
+let miguIndexCache = { at: 0, items: [] };
+let miguIndexInflight = null;
+async function miguJson(url) {
+  const res = await host.http.request({
+    url: url,
+    headers: { 'User-Agent': MIGU_UA, 'Referer': 'https://www.miguvideo.com/',
+      'Accept': 'application/json, text/plain, */*', 'Accept-Language': 'zh-CN,zh;q=0.9' },
+    timeout: 15000
+  });
+  if (!res || res.status < 200 || res.status >= 300) {
+    throw new Error('咪咕 API HTTP ' + (res ? res.status : 0));
+  }
+  if (res.body && typeof res.body === 'object') return res.body;
+  return JSON.parse(String(res.body || '{}'));
+}
+function miguTeamName(value) {
+  if (typeof value === 'string') return clean(value);
+  if (!value || typeof value !== 'object') return '';
+  return clean(value.name || value.displayName || value.teamName || value.shortName || value.title || '');
+}
+function miguDateIso(value) {
+  const raw = clean(value);
+  const digits = raw.replace(/[^0-9]/g, '');
+  if (/^\d{8}$/.test(digits)) return digits.slice(0,4) + '-' + digits.slice(4,6) + '-' + digits.slice(6,8);
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '';
+}
+function miguTime(value) {
+  const match = /(\\d{1,2}):(\\d{2})/.exec(clean(value));
+  return match ? ('0' + match[1]).slice(-2) + ':' + match[2] : '';
+}
+async function getMiguSourceIndex() {
+  if (Date.now() - miguIndexCache.at < MIGU_INDEX_CACHE_MS) return miguIndexCache.items;
+  if (miguIndexInflight) return miguIndexInflight;
+  miguIndexInflight = (async function () {
+    let payload;
+    try { payload = await miguJson(MIGU_MATCH_LIST); }
+    catch (firstError) {
+      const fallback = MIGU_MATCH_LIST.replace(/^https:/, 'http:');
+      payload = await miguJson(fallback);
+    }
+    const body = payload && (payload.body || payload.data || payload);
+    const matchMap = body && body.matchList && typeof body.matchList === 'object' ? body.matchList : {};
+    const days = Array.isArray(body && body.days) ? body.days : Object.keys(matchMap);
+    const items = [], seen = Object.create(null);
+    days.forEach(function (dayValue) {
+      const date = miguDateIso(dayValue);
+      const dayKey = clean(dayValue).replace(/[^0-9]/g, '');
+      const rows = Array.isArray(matchMap[dayValue]) ? matchMap[dayValue] :
+        (Array.isArray(matchMap[dayKey]) ? matchMap[dayKey] : []);
+      rows.forEach(function (raw) {
+        if (!raw || typeof raw !== 'object') return;
+        const id = clean(raw.mgdbId || raw.matchId || raw.id);
+        if (!/^\\d{1,16}$/.test(id) || seen[id]) return;
+        const competition = clean(raw.competitionName || raw.leagueName ||
+          raw.competition && raw.competition.name || raw.categoryName || '');
+        if (!competition || NON_FOOTBALL.test(competition)) return;
+        const teams = Array.isArray(raw.confrontTeams) ? raw.confrontTeams : [];
+        let home = miguTeamName(teams[0]), away = miguTeamName(teams[1]);
+        if (!home || !away) {
+          const title = clean(raw.pkInfoTitle || raw.matchName || '');
+          const split = /\\s*(?:VS|vs\\.?|对阵)\\s*/i.exec(title);
+          if (split) {
+            home = clean(title.slice(0, split.index));
+            away = clean(title.slice(split.index + split[0].length));
+          }
+        }
+        if (!home || !away || NON_FOOTBALL.test(home + ' ' + away)) return;
+        const kickoff = miguTime(raw.startTimeStr || raw.matchTime || raw.startTime || raw.keyword || '');
+        const item = {
+          id: id, mgdbId: id, provider: 'migu', league: competition,
+          sourceLeagueName: competition, home: home, away: away,
+          date: date, kickoff: kickoff, status: clean(raw.status || raw.matchStatus || 'upcoming'),
+          homeLogo: clean(teams[0] && (teams[0].logo || teams[0].pic) || ''),
+          awayLogo: clean(teams[1] && (teams[1].logo || teams[1].pic) || '')
+        };
+        seen[id] = true;
+        items.push(item);
+      });
+    });
+    host.log('足球直播 咪咕赛事索引：' + JSON.stringify({
+      days: days.length, matches: items.length,
+      sample: items.slice(0, 5).map(function (item) {
+        return { id: item.id, league: item.league, home: item.home, away: item.away, date: item.date };
+      })
+    }));
+    miguIndexCache = { at: Date.now(), items: items };
+    return items;
+  })();
+  try { return await miguIndexInflight; }
+  finally { miguIndexInflight = null; }
+}
+async function miguDetailLines(mgdbId) {
+  const id = clean(mgdbId);
+  if (!/^\\d{1,16}$/.test(id)) fail('E_PARSE', '咪咕赛事编号无效');
+  const payload = await miguJson(MIGU_ORIGIN + '/vms-match/v6/staticcache/basic/basic-data/' +
+    encodeURIComponent(id) + '/miguvideo');
+  const body = payload && (payload.body || payload.data || payload);
+  const multi = body && body.multiPlayList || {};
+  const liveList = Array.isArray(multi.liveList) ? multi.liveList : [];
+  const lines = [], seen = Object.create(null);
+  liveList.forEach(function (live) {
+    const pid = clean(live && live.pID);
+    if (!/^\\d{1,20}$/.test(pid) || seen[pid] || /集锦|花絮|预告/.test(clean(live.name))) return;
+    seen[pid] = true;
+    lines.push({ pid: pid, name: clean(live.name) || ('咪咕线路 ' + (lines.length + 1)),
+      startTime: clean(live.startTimeStr || '') });
+  });
+  return lines;
+}
+function findMiguSourceMatch(apiMatch, sourceMatches, diagnostics) {
+  const diag = diagnostics || {};
+  diag.sourceCount = Array.isArray(sourceMatches) ? sourceMatches.length : 0;
+  diag.teamMismatch = 0; diag.dateMismatch = 0; diag.ambiguous = false;
+  if (!apiMatch || !apiMatch.home || !apiMatch.away) { diag.reason = 'invalid-api-teams'; return null; }
+  const apiCompetition = clean(apiMatch.apiLeague || apiMatch.league);
+  const apiLeague = normalizedLeagueToken(apiMatch.league || apiMatch.apiLeague);
+  const candidates = [];
+  (sourceMatches || []).forEach(function (source) {
+    if (!source || !/^\\d{1,16}$/.test(clean(source.mgdbId || source.id))) return;
+    const direct = sameTeamNameInCompetition(apiMatch.home, source.home, apiCompetition, source.sourceLeagueName || source.league) &&
+      sameTeamNameInCompetition(apiMatch.away, source.away, apiCompetition, source.sourceLeagueName || source.league);
+    const reverse = sameTeamNameInCompetition(apiMatch.home, source.away, apiCompetition, source.sourceLeagueName || source.league) &&
+      sameTeamNameInCompetition(apiMatch.away, source.home, apiCompetition, source.sourceLeagueName || source.league);
+    if (!direct && !reverse) { diag.teamMismatch++; return; }
+    let score = direct ? 120 : 112;
+    const sourceDate = clean(source.date), apiDate = clean(apiMatch.date);
+    let dayDiff = null;
+    if (sourceDate && apiDate) {
+      const a = Date.parse(sourceDate + 'T00:00:00Z'), b = Date.parse(apiDate + 'T00:00:00Z');
+      if (isFinite(a) && isFinite(b)) dayDiff = Math.round((a - b) / 86400000);
+      if (dayDiff === 0) score += 25;
+      else if (dayDiff !== null && Math.abs(dayDiff) === 1) score += 8;
+      else if (dayDiff !== null) { diag.dateMismatch++; return; }
+    } else { score -= 15; }
+    const sourceLeague = normalizedLeagueToken(source.sourceLeagueName || source.league);
+    if (apiLeague && sourceLeague) {
+      if (apiLeague === sourceLeague) score += 18;
+      else score -= 8;
+    }
+    const sourceKickoff = clean(source.kickoff), apiKickoff = clean(apiMatch.kickoff);
+    if (sourceKickoff && apiKickoff) {
+      const a = /^(\\d{1,2}):(\\d{2})$/.exec(sourceKickoff);
+      const b = /^(\\d{1,2}):(\\d{2})$/.exec(apiKickoff);
+      if (a && b) {
+        const delta = Math.abs((Number(a[1]) * 60 + Number(a[2])) - (Number(b[1]) * 60 + Number(b[2])));
+        const diff = Math.min(delta, 1440 - delta);
+        if (diff <= 30) score += 12;
+        else if (diff > 180) return;
+      }
+    }
+    candidates.push({ source: source, score: score, direct: direct, dayDiff: dayDiff });
+  });
+  candidates.sort(function (a, b) { return b.score - a.score; });
+  if (!candidates.length) { diag.reason = 'no-team-date-match'; return null; }
+  if (candidates.length > 1 && candidates[0].score - candidates[1].score < 8) {
+    diag.ambiguous = true; diag.reason = 'ambiguous-migu-matches';
+    diag.candidates = candidates.slice(0, 4).map(function (item) {
+      return { id: item.source.mgdbId || item.source.id, score: item.score, dayDiff: item.dayDiff };
+    });
+    return null;
+  }
+  diag.reason = 'matched';
+  diag.selectedMiguId = clean(candidates[0].source.mgdbId || candidates[0].source.id);
+  return candidates[0].source;
+}
+function miguPlayUrl(pid) {
+  const id = clean(pid);
+  if (!/^\\d{1,20}$/.test(id)) fail('E_PARSE', '咪咕节目编号无效');
+  const timestamp = String(Date.now());
+  const appVersion = '2600034600';
+  const salt = String(Math.floor(Math.random() * 1000000)).padStart(6, '0') + '25';
+  const sign = miguMd5(miguMd5(timestamp + id + appVersion.substring(0, 8)) +
+    '2cac4f2c6c3346a5b34e085725ef7e33migu' + salt.substring(0, 4));
+  const headers = {
+    AppVersion: appVersion, TerminalId: 'android',
+    'X-UP-CLIENT-CHANNEL-ID': appVersion + '-99000-201600010010028',
+    ClientId: MIGU_CLIENT_ID
+  };
+  if (id !== '641886683' && id !== '641886773') headers.appCode = 'miguvideo_default_android';
+  const endpoint = 'https://play.miguvideo.com/playurl/v1/play/playurl?sign=' + sign +
+    '&rateType=3&contId=' + encodeURIComponent(id) + '&timestamp=' + timestamp +
+    '&salt=' + salt + '&flvEnable=true&super4k=true';
+  return host.http.request({ url: endpoint, headers: headers, timeout: 15000 }).then(function (res) {
+    if (!res || res.status < 200 || res.status >= 300) {
+      throw new Error('咪咕播放地址 API HTTP ' + (res ? res.status : 0));
+    }
+    let payload = res.body;
+    if (typeof payload === 'string') {
+      try { payload = JSON.parse(payload); } catch (_) { payload = null; }
+    }
+    const body = payload && (payload.body || payload.data || payload);
+    const url = clean(body && body.urlInfo && body.urlInfo.url);
+    if (!url) throw new Error('咪咕未返回匿名高清播放地址');
+    const match = /(?:\\?|&)puData=([^&]+)/.exec(url);
+    const puData = match ? match[1] : '';
+    if (!puData) throw new Error('咪咕播放地址缺少 puData');
+    const keys = 'cdabyzwxkl', chars = [];
+    for (let i = 0; i < puData.length / 2; i++) {
+      chars.push(puData[puData.length - i - 1], puData[i]);
+      if (i === 1) chars.push('v');
+      else if (i === 2) chars.push(keys[Number(String(new Date().getFullYear()).charAt(2))] || '');
+      else if (i === 3) chars.push(keys[Number(id.charAt(6))] || '');
+      else if (i === 4) chars.push('a');
+    }
+    const ddCalcu = chars.join('');
+    return { url: url + '&ddCalcu=' + ddCalcu + '&sv=10004&ct=android',
+      headers: { Referer: 'https://www.miguvideo.com/', 'User-Agent': MIGU_UA } };
+  });
+}
+
 function matchLiveEvent(espnMatch, sourceMatches, enabled) {
   const espn = espnMatch || {};
   const homeName = clean(espn.home && typeof espn.home === 'object' ? espn.home.name : espn.home);
@@ -2482,6 +2743,20 @@ function matchLiveEvent(espnMatch, sourceMatches, enabled) {
     }
     diagnostics.source88 = sourceDiag;
   }
+  if (flags.migu) {
+    const miguItems = candidates.filter(function (item) { return item && item.provider === 'migu'; });
+    const miguDiag = {};
+    try {
+      const found = findMiguSourceMatch(apiMatch, miguItems, miguDiag);
+      if (found && /^\d{1,16}$/.test(clean(found.mgdbId || found.id))) {
+        matched.push({ provider: 'migu', id: clean(found.mgdbId || found.id) });
+      }
+    } catch (e) {
+      miguDiag.reason = 'error';
+      miguDiag.error = clean(e && e.message ? e.message : e).slice(0, 120);
+    }
+    diagnostics.migu = miguDiag;
+  }
   const eventId = matched.map(function (item) { return item.provider + ':' + item.id; }).join(';');
   return { matched: !!eventId, eventId: eventId, providers: matched.map(function (item) { return item.provider; }), diagnostics: diagnostics };
 }
@@ -2495,7 +2770,8 @@ export default {
     requireLiveProtocol(protocol);
     const enabled = sourceProvidersEnabled();
     return { protocol: 1, ready: true, providers: {
-      jrs: { enabled: enabled.jrs }, '88': { enabled: enabled.source88 }
+      jrs: { enabled: enabled.jrs }, '88': { enabled: enabled.source88 },
+      migu: { enabled: enabled.migu }
     } };
   },
   async getMatches({ protocol, date, league, status } = {}) {
@@ -2513,17 +2789,25 @@ export default {
       }).catch(function (error) {
         host.log('足球直播 88 赛事索引独立失败：' + clean(error && error.message ? error.message : error));
         return [];
+      }) : Promise.resolve([]),
+      enabled.migu ? getMiguSourceIndex().then(function (items) {
+        return items.map(function (item) { return Object.assign({}, item, { provider: 'migu' }); });
+      }).catch(function (error) {
+        host.log('足球直播 咪咕赛事索引独立失败：' + clean(error && error.message ? error.message : error));
+        return [];
       }) : Promise.resolve([])
     ]);
-    const matches = results[0].concat(results[1]);
+    const matches = results[0].concat(results[1], results[2]);
     host.log('足球直播 live getMatches：' + JSON.stringify({
       requestedDate: clean(date), requestedLeague: clean(league), requestedStatus: clean(status),
       jrsEnabled: enabled.jrs, jrsCount: results[0].length,
-      source88Enabled: enabled.source88, source88Count: results[1].length, total: matches.length
+      source88Enabled: enabled.source88, source88Count: results[1].length,
+      miguEnabled: enabled.migu, miguCount: results[2].length, total: matches.length
     }));
     return { matches: matches, providers: {
       jrs: { enabled: enabled.jrs, count: results[0].length },
-      '88': { enabled: enabled.source88, count: results[1].length }
+      '88': { enabled: enabled.source88, count: results[1].length },
+      migu: { enabled: enabled.migu, count: results[2].length }
     } };
   },
   matchEvent({ protocol, espnMatch, matches } = {}) {
@@ -2540,6 +2824,7 @@ export default {
     const value = clean(eventId);
     const jrsIdMatch = /(?:^|;)jrs:(\d{4,12})(?:;|$)/.exec(value);
     const source88IdMatch = /(?:^|;)88:(\d{1,12})(?:;|$)/.exec(value);
+    const miguIdMatch = /(?:^|;)migu:(\d{1,16})(?:;|$)/.exec(value);
     const title = jrsTitle(espnMatch);
     const tasks = [
       jrsIdMatch ? jrsDetailLines(jrsIdMatch[1]).then(function (channels) {
@@ -2565,14 +2850,26 @@ export default {
       }).catch(function (error) {
         host.log('足球直播 88 频道读取独立失败：' + clean(error && error.message ? error.message : error));
         return [];
+      }) : Promise.resolve([]),
+      miguIdMatch ? miguDetailLines(miguIdMatch[1]).then(function (items) {
+        return items.map(function (item, index) {
+          const channelId = stableLineFingerprint({ url: 'migu:' + item.pid });
+          if (!channelId) return null;
+          return { id: 'migu-' + (index + 1), name: '咪咕 · ' + item.name,
+            channels: [{ id: channelId, name: item.name }] };
+        }).filter(Boolean);
+      }).catch(function (error) {
+        host.log('足球直播 咪咕频道读取独立失败：' + clean(error && error.message ? error.message : error));
+        return [];
       }) : Promise.resolve([])
     ];
     const providerLines = await Promise.all(tasks);
     // Keep provider ordering stable regardless of which network request finishes first.
-    const lines = providerLines[0].concat(providerLines[1]);
-    if (!lines.length) fail('E_NOT_FOUND', 'JRS 与 88 均未返回可用直播频道');
+    const lines = providerLines[0].concat(providerLines[1], providerLines[2]);
+    if (!lines.length) fail('E_NOT_FOUND', 'JRS、88 与咪咕均未返回可用直播频道');
     return { title: title,
-      description: 'JRS ' + providerLines[0].length + ' 条，88 ' + providerLines[1].length + ' 条',
+      description: 'JRS ' + providerLines[0].length + ' 条，88 ' + providerLines[1].length +
+        ' 条，咪咕 ' + providerLines[2].length + ' 条',
       lines: lines };
   },
   async resolve({ protocol, eventId, lineId, channelId } = {}) {
@@ -2581,7 +2878,22 @@ export default {
     if (!channel || !/^[0-9a-f]{16}$/i.test(channel)) fail('E_PARSE', '直播频道编号无效');
     let rawUrl = '';
     let lineName = '';
-    if (/^jrs-/.test(line)) {
+    if (/^migu-/.test(line)) {
+      const idMatch = /(?:^|;)migu:(\d{1,16})(?:;|$)/.exec(value);
+      if (!idMatch) fail('E_PARSE', '咪咕赛事编号无效');
+      const items = await miguDetailLines(idMatch[1]);
+      const selected = items.filter(function (item) {
+        return stableLineFingerprint({ url: 'migu:' + item.pid }) === channel;
+      });
+      if (selected.length !== 1) fail('E_NOT_FOUND', '咪咕频道已更新，请刷新线路列表');
+      const resolvedMigu = await miguPlayUrl(selected[0].pid);
+      host.log('足球直播 咪咕匿名 720P 解析成功：' + JSON.stringify({
+        mgdbId: idMatch[1], pID: selected[0].pid, lineName: selected[0].name,
+        urlHost: hostOf(resolvedMigu.url), urlHasPuData: /[?&]puData=/.test(resolvedMigu.url)
+      }));
+      return { streams: [{ name: '咪咕 · ' + selected[0].name, url: resolvedMigu.url,
+        format: 'hls', headers: resolvedMigu.headers }] };
+    } else if (/^jrs-/.test(line)) {
       const idMatch = /(?:^|;)jrs:(\d{4,12})(?:;|$)/.exec(value);
       if (!idMatch) fail('E_PARSE', 'JRS 赛事编号无效');
       const channels = await jrsDetailLines(idMatch[1]);
