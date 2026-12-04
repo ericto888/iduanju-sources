@@ -720,14 +720,14 @@ test("accepts an 88 fixture when kickoff time is the only matching dimension", (
 });
 
 
-test("migrates the legacy source selector and allows independent JRS/88 switches", () => {
-  assert.equal(JSON.stringify(loadPlugin({}).sourceProvidersEnabled()), JSON.stringify({ jrs: true, source88: true }));
-  assert.equal(JSON.stringify(loadPlugin({ source: "仅 jrs" }).sourceProvidersEnabled()), JSON.stringify({ jrs: true, source88: false }));
-  assert.equal(JSON.stringify(loadPlugin({ source: "仅 88" }).sourceProvidersEnabled()), JSON.stringify({ jrs: false, source88: true }));
+test("migrates the legacy source selector and allows independent JRS/88/Migu switches", () => {
+  assert.equal(JSON.stringify(loadPlugin({}).sourceProvidersEnabled()), JSON.stringify({ jrs: true, source88: true, migu: true }));
+  assert.equal(JSON.stringify(loadPlugin({ source: "仅 jrs" }).sourceProvidersEnabled()), JSON.stringify({ jrs: true, source88: false, migu: true }));
+  assert.equal(JSON.stringify(loadPlugin({ source: "仅 88" }).sourceProvidersEnabled()), JSON.stringify({ jrs: false, source88: true, migu: true }));
   assert.equal(JSON.stringify(loadPlugin({ jrsEnabled: "关闭", source88Enabled: "开启" }).sourceProvidersEnabled()),
-    JSON.stringify({ jrs: false, source88: true }));
-  assert.equal(JSON.stringify(loadPlugin({ jrsEnabled: "开启", source88Enabled: "关闭" }).sourceProvidersEnabled()),
-    JSON.stringify({ jrs: true, source88: false }));
+    JSON.stringify({ jrs: false, source88: true, migu: true }));
+  assert.equal(JSON.stringify(loadPlugin({ jrsEnabled: "开启", source88Enabled: "关闭", miguEnabled: "关闭" }).sourceProvidersEnabled()),
+    JSON.stringify({ jrs: true, source88: false, migu: false }));
 });
 
 test("matches ESPN fixtures independently against JRS and 88 and returns both adapters", () => {
