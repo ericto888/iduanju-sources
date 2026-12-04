@@ -1,6 +1,17 @@
 // 足球直播 · 88看球公开赛事页接入
 // 只解析公开赛事信息与线路清单；不执行第三方脚本、不代理媒体、不绕过访问控制。
 const ORIGIN = 'https://www.88kanqiu.cx';
+
+// User-facing copy is owned by this plugin and can be changed through a plugin update.
+const LIVE_MESSAGES = Object.freeze({
+  no_match: '暂无直播线路可用',
+  no_channels: '暂无直播线路可用',
+  network_error: '线路源连接失败，请稍后重试',
+  parse_failed: '线路解析失败，请尝试其他线路',
+  expired: '播放地址已失效，请刷新线路',
+  timeout: '线路加载超时，请重试'
+});
+function liveMessages() { return Object.assign({}, LIVE_MESSAGES); }
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1';
 const LEAGUES = [
   { id: 'all', name: '全部足球' }, { id: '英超', name: '英超' },
@@ -2811,7 +2822,7 @@ export default {
     return { protocol: 1, ready: true, providers: {
       jrs: { enabled: enabled.jrs }, '88': { enabled: enabled.source88 },
       migu: { enabled: enabled.migu }
-    } };
+    }, messages: liveMessages() };
   },
   async getMatches({ protocol, date, league, status } = {}) {
     requireLiveProtocol(protocol);
@@ -2847,7 +2858,8 @@ export default {
       jrs: { enabled: enabled.jrs, count: results[0].length },
       '88': { enabled: enabled.source88, count: results[1].length },
       migu: { enabled: enabled.migu, count: results[2].length }
-    } };
+    }, errorCode: matches.length ? '' : 'NO_MATCH',
+      message: matches.length ? '' : LIVE_MESSAGES.no_match };
   },
   matchEvent({ protocol, espnMatch, matches } = {}) {
     requireLiveProtocol(protocol);
@@ -2856,6 +2868,10 @@ export default {
       matched: result.matched, eventId: result.eventId,
       providers: result.providers, diagnostics: result.diagnostics
     }));
+    if (!result.matched) {
+      result.errorCode = 'NO_MATCH';
+      result.message = LIVE_MESSAGES.no_match;
+    }
     return result;
   },
   async getChannels({ protocol, eventId, espnMatch } = {}) {
@@ -2905,7 +2921,12 @@ export default {
     const providerLines = await Promise.all(tasks);
     // Keep provider ordering stable regardless of which network request finishes first.
     const lines = providerLines[0].concat(providerLines[1], providerLines[2]);
-    if (!lines.length) fail('E_NOT_FOUND', 'JRS、88 与咪咕均未返回可用直播频道');
+    if (!lines.length) {
+      return { title: title,
+        description: 'JRS ' + providerLines[0].length + ' 条，88 ' + providerLines[1].length +
+          ' 条，咪咕 ' + providerLines[2].length + ' 条',
+        lines: [], errorCode: 'NO_CHANNELS', message: LIVE_MESSAGES.no_channels };
+    }
     return { title: title,
       description: 'JRS ' + providerLines[0].length + ' 条，88 ' + providerLines[1].length +
         ' 条，咪咕 ' + providerLines[2].length + ' 条',
