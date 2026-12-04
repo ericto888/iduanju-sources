@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent },"
+  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent },"
 );
 
 function loadPlugin(settings = {}) {
@@ -23,6 +23,13 @@ function loadPlugin(settings = {}) {
   vm.runInNewContext(pluginSource, context, { filename: "football-live-main.js" });
   return context.module.exports.__test;
 }
+
+test("provides plugin-owned user-facing live messages", () => {
+  const api = loadPlugin();
+  assert.equal(api.LIVE_MESSAGES.no_match, "暂无直播线路可用");
+  assert.equal(api.liveMessages().no_channels, "暂无直播线路可用");
+  assert.equal(api.liveMessages().network_error, "线路源连接失败，请稍后重试");
+});
 
 test("keeps date headers in order so source fixtures receive their calendar date", () => {
   const api = loadPlugin();
