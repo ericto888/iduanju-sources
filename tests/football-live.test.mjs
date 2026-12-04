@@ -496,6 +496,52 @@ test("matches jrs latin-prefixed Chinese club names", () => {
 });
 
 
+test("matches JRS U17 fixtures when team age is supplied by the competition context", () => {
+  const api = loadPlugin();
+  const liveMatch = {
+    home: { name: "Serbia U17" }, away: { name: "France U17" },
+    league: "U17世界杯", matchDate: "2026-12-04", kickoff: "19:00"
+  };
+  const items = [{
+    id: "828263", steamId: "828263",
+    home: "塞尔维亚", away: "法国",
+    league: "U17世界杯", time: "12-04 19:00"
+  }];
+  const diagnostics = {};
+  const selected = api.jrsFindMatch(items, liveMatch, "fifa.world.u17", diagnostics);
+  assert.equal(selected && selected.steamId, "828263");
+  assert.equal(diagnostics.reason, "matched");
+  assert.equal(diagnostics.matchType, "both-teams");
+});
+
+test("does not match JRS youth fixtures to senior or different-age competitions", () => {
+  const api = loadPlugin();
+  const liveMatch = {
+    home: { name: "Serbia U17" }, away: { name: "France U17" },
+    league: "U17世界杯", matchDate: "2026-12-04", kickoff: "19:00"
+  };
+  const base = { time: "12-04 19:00" };
+  assert.equal(api.jrsFindMatch([
+    { ...base, id: "senior", home: "塞尔维亚", away: "法国", league: "世界杯" }
+  ], liveMatch, "fifa.world.u17"), null);
+  assert.equal(api.jrsFindMatch([
+    { ...base, id: "u20", home: "塞尔维亚", away: "法国", league: "U20世界杯" }
+  ], liveMatch, "fifa.world.u17"), null);
+});
+
+test("matches JRS youth fixtures when source team names explicitly include the same age", () => {
+  const api = loadPlugin();
+  const liveMatch = {
+    home: { name: "Serbia U17" }, away: { name: "France U17" },
+    league: "U17世界杯", matchDate: "2026-12-04", kickoff: "19:00"
+  };
+  const selected = api.jrsFindMatch([
+    { id: "explicit", home: "塞尔维亚U17", away: "法国U17",
+      league: "世界杯", time: "12-04 19:00" }
+  ], liveMatch, "fifa.world.u17");
+  assert.equal(selected && selected.id, "explicit");
+});
+
 test("matches JRS fixtures when either one of the two teams matches on either side", () => {
   const api = loadPlugin();
   const liveMatch = {
