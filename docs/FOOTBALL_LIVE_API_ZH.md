@@ -14,11 +14,38 @@
 
 `manifest.json` 必须声明 `type: "live"` 和以下能力：
 
-- `getStatus({ protocol: 1 })`：返回插件协议版本及各适配器启用状态。
+- `getStatus({ protocol: 1 })`：返回插件协议版本、各适配器启用状态及可选的 `messages` 展示文字配置。
 - `getMatches({ protocol: 1, date, league, status })`：返回 `{ matches, providers }`。每条来源赛事保留 `provider`、赛事 ID、球队、联赛、日期及开球时间。
-- `matchEvent({ protocol: 1, espnMatch, matches })`：按 ESPN 赛事上下文分别匹配 JRS 和 88；返回 `{ matched, eventId, providers, diagnostics }`。两来源均命中时保留两组来源 ID。
-- `getChannels({ protocol: 1, eventId, espnMatch })`：返回 `{ title, description, lines }`，每条线路含 `id`、`name` 和 `channels`。
+- `matchEvent({ protocol: 1, espnMatch, matches })`：按 ESPN 赛事上下文分别匹配 JRS 和 88；返回 `{ matched, eventId, providers, diagnostics }`。未命中时可附带 `errorCode: "NO_MATCH"` 和插件提供的 `message`。两来源均命中时保留两组来源 ID。
+- `getChannels({ protocol: 1, eventId, espnMatch })`：返回 `{ title, description, lines }`，每条线路含 `id`、`name` 和 `channels`。无可用频道时返回空 `lines`，并可附带 `errorCode: "NO_CHANNELS"` 和插件提供的 `message`。
 - `resolve({ protocol: 1, eventId, lineId, channelId, espnMatch })`：返回 App 播放器可消费的 `streams`。
+
+### 插件展示文字
+
+`getStatus` 可选返回 `messages` 对象。App 按错误类型读取对应文字；字段缺失、空白或旧版插件未提供时，App 使用自身默认提示，确保协议 v1 向后兼容。
+
+支持的键：
+
+- `no_match`：赛事未匹配到任何线路来源。
+- `no_channels`：赛事已匹配，但来源没有返回可用频道。
+- `network_error`、`parse_failed`、`expired`、`timeout`：供插件后续错误映射使用。
+
+例如：
+
+```json
+{
+  "messages": {
+    "no_match": "暂无直播线路可用",
+    "no_channels": "暂无直播线路可用",
+    "network_error": "线路源连接失败，请稍后重试",
+    "parse_failed": "线路解析失败，请尝试其他线路",
+    "expired": "播放地址已失效，请刷新线路",
+    "timeout": "线路加载超时，请重试"
+  }
+}
+```
+
+提示文字只负责用户展示；错误码、线路匹配、重试、播放状态及调试日志仍由 App 和插件按既定职责处理。不要把内部堆栈、上游 HTML 或敏感请求信息放进展示文字。
 
 ## 匹配规则
 
