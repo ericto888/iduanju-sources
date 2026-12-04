@@ -856,10 +856,13 @@ function jrsFindMatch(items, liveMatch, slug, diagnostics) {
   const inspected = [], candidates = [];
   items.forEach(function (item) {
     if (!item || !item.home || !item.away) return;
-    const homeToHome = sameTeamName(home, item.home);
-    const homeToAway = sameTeamName(home, item.away);
-    const awayToHome = sameTeamName(away, item.home);
-    const awayToAway = sameTeamName(away, item.away);
+    // JRS 有时省略球队名中的 U17/U20 后缀，必须结合双方联赛上下文匹配。
+    // 年龄组信息缺失或冲突时拒绝匹配，避免青年队与成年队串台。
+    const apiLeagueContext = clean(slug || liveMatch.league);
+    const homeToHome = sameTeamNameInCompetition(home, item.home, apiLeagueContext, item.league);
+    const homeToAway = sameTeamNameInCompetition(home, item.away, apiLeagueContext, item.league);
+    const awayToHome = sameTeamNameInCompetition(away, item.home, apiLeagueContext, item.league);
+    const awayToAway = sameTeamNameInCompetition(away, item.away, apiLeagueContext, item.league);
     const homeHit = homeToHome || homeToAway, awayHit = awayToHome || awayToAway;
     if (!homeHit && !awayHit) return;
     const slot = jrsKickoffSlot(item.time);
