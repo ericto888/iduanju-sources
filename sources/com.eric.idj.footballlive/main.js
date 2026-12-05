@@ -3018,7 +3018,7 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
         const am = Number(a[1]) * 60 + Number(a[2]), bm = Number(b[1]) * 60 + Number(b[2]);
         const rawDiff = Math.abs(am - bm);
         kickoffDiff = Math.min(rawDiff, 1440 - rawDiff);
-        if (kickoffDiff <= 15) score += Math.max(0, 15 - kickoffDiff);
+        if (kickoffDiff <= 180) score += Math.max(0, 18 - Math.floor(kickoffDiff / 10));
         else diag.kickoffMismatch++;
       }
     }
