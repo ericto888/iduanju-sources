@@ -890,8 +890,6 @@ function jrsFindMatch(items, liveMatch, slug, diagnostics) {
     if (slot && targetMinutes !== null && sourceDayDelta !== null) {
       timeDelta = Math.abs(sourceDayDelta * 1440 + slot.hour * 60 + slot.minute - targetMinutes);
     }
-    const sameTimeOneTeam = sourceDayDelta === 0 && !dualTeam &&
-      timeDelta !== null && timeDelta <= 15;
     const normalMatch = sourceDayDelta === 0 && timeDelta !== null &&
       timeDelta <= 15 && (homeHit || awayHit);
     // A postponed/shifted fixture can move 1–2 calendar days. Accept either both
