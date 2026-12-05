@@ -3045,20 +3045,32 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
       dualTeam && sameLiveStatus && (leagueRelation === 'mapped-id' || leagueNameExact) && scoreConsistent;
     if (timezoneDateFallback) { score += 6; diag.timezoneDateFallback = (diag.timezoneDateFallback || 0) + 1; }
     const dateExact = dayDiff === 0;
-    const dateAdjacent = dayDiff !== null && Math.abs(dayDiff) === 1;
-    const kickoffExact = kickoffDiff !== null && kickoffDiff <= 15;
-    // 任一可靠维度可建立候选；单队命中同时伴随明显开球时间冲突时拒绝串场。
-    if (!teamHitCount && !dateExact && !kickoffExact) return;
-    if (teamHitCount && dateAdjacent && !kickoffExact && !timezoneDateFallback) return;
-    if (teamHitCount === 1 && dateExact && kickoffDiff !== null && kickoffDiff > 15) return;
-    const matchedDimensions = (dualTeam ? 2 : teamHitCount ? 1 : 0) + (dateExact ? 1 : 0) + (kickoffExact ? 1 : 0);
+    const dateWithinTwoDays = dayDiff !== null && Math.abs(dayDiff) <= 2;
+    // 88 的开球时间可能与 ESPN 有时区/页面录入偏差；正常比赛放宽到 3 小时。
+    const kickoffWithinWindow = kickoffDiff !== null && kickoffDiff <= 180;
+    const leagueConfirmed = leagueRelation === 'mapped-id' || leagueRelation === 'same-name';
+    const shiftedDateMatch = !dateExact && dateWithinTwoDays &&
+      (dualTeam || (teamHitCount === 1 && leagueConfirmed));
+    const sameDayTeamMatch = dateExact && teamHitCount > 0 &&
+      (dualTeam || kickoffWithinWindow);
+    // 有球队命中时按正常/延期两类规则判断；无球队命中时保留原有日期/时间候选逻辑。
+    if (teamHitCount) {
+      if (!sameDayTeamMatch && !shiftedDateMatch && !timezoneDateFallback) return;
+    } else if (!dateExact && !kickoffWithinWindow) {
+      return;
+    }
+    const kickoffExact = kickoffWithinWindow;
+    const matchedDimensions = (dualTeam ? 2 : teamHitCount ? 1 : 0) +
+      (dateExact ? 1 : 0) + (kickoffExact ? 1 : 0) + (shiftedDateMatch ? 1 : 0);
     if (!matchedDimensions) return;
     if (dateExact) score += 12;
-    if (kickoffExact) score += Math.max(0, 15 - kickoffDiff);
+    if (dateWithinTwoDays && !dateExact && shiftedDateMatch) score += 6;
+    if (kickoffWithinWindow) score += Math.max(0, 18 - Math.floor(kickoffDiff / 10));
     candidates.push({ source: source, score: score + matchedDimensions * 4,
       matchedDimensions: matchedDimensions, direct: direct, dualTeam: dualTeam,
       direction: direction, dayDiff: dayDiff, kickoffDiff: kickoffDiff,
-      timezoneDateFallback: timezoneDateFallback, leagueRelation: leagueRelation });
+      shiftedDateMatch: shiftedDateMatch, timezoneDateFallback: timezoneDateFallback,
+      leagueRelation: leagueRelation });
   });
   if (!candidates.length) {
     diag.reason = diag.leagueIdMismatch > 0 ? 'league-id-mismatch' :
@@ -3089,6 +3101,9 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
     best.direction === 'no-team-match' ? (best.dayDiff === 0 ? 'date-only' : 'kickoff-only') : 'one-team';
   diag.leagueRelation = best.leagueRelation;
   diag.timeDeltaMinutes = best.timezoneDateFallback ? null : best.kickoffDiff;
+  diag.dateDeltaDays = best.dayDiff;
+  diag.shiftedDateMatch = !!best.shiftedDateMatch;
+  diag.timeWindowMinutes = 180;
   diag.timezoneDateFallback = !!best.timezoneDateFallback;
   return best.source;
 }
