@@ -1516,9 +1516,11 @@ function localizeTeamsPayload(teams) {
     const id = clean(team.id).slice(0, 160);
     const name = clean(team.name).slice(0, 160);
     const shortName = clean(team.shortName).slice(0, 120);
+    const abbreviation = clean(team.abbreviation).slice(0, 40);
     if (!id || !name || seen[id]) return;
     seen[id] = true;
-    const chineseName = confirmedTeamChineseName(name) || confirmedTeamChineseName(shortName);
+    const chineseName = confirmedTeamChineseName(name) ||
+      confirmedTeamChineseName(shortName) || confirmedTeamChineseName(abbreviation);
     if (!chineseName) return;
     localized.push({
       id: id,
