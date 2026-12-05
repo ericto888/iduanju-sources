@@ -2757,6 +2757,21 @@ function miguPlayUrl(pid) {
   });
 }
 
+function localizedLiveMatchInfo(matchInfo) {
+  if (!matchInfo || typeof matchInfo !== 'object') return matchInfo;
+  function localizedTeam(team) {
+    const rawName = team && typeof team === 'object' ? team.name : team;
+    const name = teamChineseName(rawName);
+    return team && typeof team === 'object'
+      ? Object.assign({}, team, { name: name })
+      : { name: name };
+  }
+  return Object.assign({}, matchInfo, {
+    home: localizedTeam(matchInfo.home),
+    away: localizedTeam(matchInfo.away)
+  });
+}
+
 function matchLiveEvent(espnMatch, sourceMatches, enabled) {
   const espn = espnMatch || {};
   // App sends ESPN's original English full names. Translate them once here so
@@ -3058,7 +3073,9 @@ export default {
     const size = 30, start = (p - 1) * size;
     return { items: filtered.slice(start, start + size).map(matchItem), page: p, hasMore: start + size < filtered.length };
   },
-  async detail({ id, liveMatch: matchInfo } = {}) {
+  async detail({ id, liveMatch: rawMatchInfo } = {}) {
+    // Keep the legacy video-plugin bridge compatible with the English-name contract.
+    const matchInfo = localizedLiveMatchInfo(rawMatchInfo);
     const value = clean(id), parts = value.split(':');
     host.log('足球直播详情来源：' + JSON.stringify({
       id: value, source: parts[0] === 'jrs' ? 'jrs' : '88', mode: sourceMode()
