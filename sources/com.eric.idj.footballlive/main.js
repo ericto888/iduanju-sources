@@ -1494,6 +1494,41 @@ function teamChineseName(value) {
   if (/[\u4e00-\u9fff]/.test(base)) return base + (group.age ? 'U' + group.age : '');
   return raw;
 }
+
+// 首页球队名称本地化：只查插件内映射表，不访问 JRS/88/咪咕或 ESPN 网络接口。
+function confirmedTeamChineseName(value) {
+  const raw = clean(value);
+  if (!raw) return '';
+  const group = teamAgeGroup(raw);
+  const base = group.base;
+  const key = canonicalTeamBase(base);
+  const chinese = TEAM_CHINESE_NAMES[key];
+  if (chinese) return chinese + (group.age ? 'U' + group.age : '');
+  if (/[\u4e00-\u9fff]/.test(base)) return base + (group.age ? 'U' + group.age : '');
+  return '';
+}
+function localizeTeamsPayload(teams) {
+  const input = Array.isArray(teams) ? teams.slice(0, 500) : [];
+  const localized = [];
+  const seen = Object.create(null);
+  input.forEach(function (team) {
+    if (!team || typeof team !== 'object') return;
+    const id = clean(team.id).slice(0, 160);
+    const name = clean(team.name).slice(0, 160);
+    const shortName = clean(team.shortName).slice(0, 120);
+    if (!id || !name || seen[id]) return;
+    seen[id] = true;
+    const chineseName = confirmedTeamChineseName(name) || confirmedTeamChineseName(shortName);
+    if (!chineseName) return;
+    localized.push({
+      id: id,
+      chineseName: chineseName,
+      confirmed: true,
+      source: 'football-team-map'
+    });
+  });
+  return { teams: localized, mappedCount: localized.length, inputCount: input.length };
+}
 function scoreboardEvents(payload, depth) {
   const level = Number(depth) || 0;
   if (!payload || level > 6) return [];
@@ -2849,6 +2884,12 @@ function requireLiveProtocol(protocol) {
 }
 
 export default {
+
+  localizeTeams({ protocol, teams } = {}) {
+    requireLiveProtocol(protocol);
+    // 这是纯本地映射入口；严禁在此调用任何赛事索引或播放源网络请求。
+    return localizeTeamsPayload(teams);
+  },
 
   async getStatus({ protocol } = {}) {
     requireLiveProtocol(protocol);
