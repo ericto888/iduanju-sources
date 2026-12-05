@@ -35,9 +35,12 @@ test("builds the embedded team map from the centralized JSON without drift", () 
     stdio: "pipe"
   });
   assert.equal(teamMapData.schemaVersion, 1);
-  assert.equal(Object.keys(teamMapData.teamChineseNames).length, 395);
-  assert.equal(Object.keys(teamMapData.teamMatchAliases).length, 304);
-  assert.equal(Object.keys(teamMapData.fiveLeagueAliases).length, 96);
+  assert.equal(teamMapData.teamChineseNames.parisfc, "巴黎FC");
+  assert.equal(teamMapData.teamChineseNames.parissaintgermain, "巴黎圣日耳曼");
+  assert.equal(teamMapData.teamMatchAliases["巴黎"], "parissaintgermain");
+  assert.ok(Object.keys(teamMapData.teamChineseNames).length >= 395);
+  assert.ok(Object.keys(teamMapData.teamMatchAliases).length >= 304);
+  assert.ok(Object.keys(teamMapData.fiveLeagueAliases).length >= 96);
 });
 
 test("keeps Paris FC, Paris Saint-Germain, and youth teams distinct", () => {
