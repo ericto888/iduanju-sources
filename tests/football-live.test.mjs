@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent, localizedLiveMatchInfo },"
+  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent, localizedLiveMatchInfo, localizeTeamsPayload },"
 );
 
 function loadPlugin(settings = {}) {
@@ -130,6 +130,26 @@ test("episode channel names are populated from the source line title", () => {
   const source = readFileSync(pluginPath, "utf8");
   assert.match(source, /episodes:\s*\[\{\s*id:\s*lineEpisodeId\(sourceMatchId,\s*link\),\s*name:\s*lineName\s*\}\]/);
   assert.doesNotMatch(source, /episodes:\s*\[\{[^}]*name:\s*''/);
+});
+
+test("batch localizeTeams reads only confirmed plugin mappings and preserves youth age groups", () => {
+  const api = loadPlugin();
+  const result = api.localizeTeamsPayload([
+    { id: "home-1", name: "Manchester United", shortName: "Man Utd" },
+    { id: "away-1", name: "Coventry City", shortName: "Coventry" },
+    { id: "youth-1", name: "Manchester United U21" },
+    { id: "unknown-1", name: "Unknown Example FC" }
+  ]);
+  assert.equal(result.inputCount, 4);
+  assert.equal(result.mappedCount, 3);
+  assert.deepEqual(
+    result.teams.map(({ id, chineseName, confirmed, source }) => ({ id, chineseName, confirmed, source })),
+    [
+      { id: "home-1", chineseName: "曼联", confirmed: true, source: "football-team-map" },
+      { id: "away-1", chineseName: "考文垂", confirmed: true, source: "football-team-map" },
+      { id: "youth-1", chineseName: "曼联U21", confirmed: true, source: "football-team-map" }
+    ]
+  );
 });
 
 test("matches common ESPN English abbreviations to 88 Chinese team names", () => {
