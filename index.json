@@ -82,7 +82,7 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.12",
+      "version": "0.9.13",
       "description": "首页可批量读取插件内球队中文映射；ESPN 为唯一赛事事实来源，球队中文名由插件统一维护，并用于 JRS、88 与咪咕站源匹配。",
       "category": "live",
       "author": "Eric"
