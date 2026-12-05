@@ -7,7 +7,7 @@ import vm from "node:vm";
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent },"
+  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent, localizedLiveMatchInfo },"
 );
 
 function loadPlugin(settings = {}) {
@@ -734,6 +734,20 @@ test("migrates the legacy source selector and allows independent JRS/88/Migu swi
     JSON.stringify({ jrs: false, source88: true, migu: true }));
   assert.equal(JSON.stringify(loadPlugin({ jrsEnabled: "开启", source88Enabled: "关闭", miguEnabled: "关闭" }).sourceProvidersEnabled()),
     JSON.stringify({ jrs: true, source88: false, migu: false }));
+});
+
+test("normalizes English team names for the legacy detail entry point", () => {
+  const api = loadPlugin();
+  const match = api.localizedLiveMatchInfo({
+    home: { name: "Manchester United", logo: "home.png", sourceId: "espn-home" },
+    away: { name: "Coventry City", abbreviation: "COV" },
+    league: "FA Cup"
+  });
+  assert.equal(match.home.name, "曼联");
+  assert.equal(match.away.name, "考文垂");
+  assert.equal(match.home.logo, "home.png");
+  assert.equal(match.home.sourceId, "espn-home");
+  assert.equal(match.away.abbreviation, "COV");
 });
 
 test("maps ESPN English full names to Chinese before matching JRS, 88 and Migu", () => {
