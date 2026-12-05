@@ -1138,6 +1138,7 @@ const TEAM_MATCH_ALIASES = {
 // 常见 ESPN 英文简称、当地语言拼写及中文简称统一到同一球队键。
 Object.assign(TEAM_MATCH_ALIASES, {
   manunited:'manchesterunited', manchesterutd:'manchesterunited',
+  '考文垂城':'coventrycity',
   manchesterunitedfc:'manchesterunited', manchesterunitedfootballclub:'manchesterunited',
   mancity:'manchestercity', manchestercityfc:'manchestercity',
   newcastleutd:'newcastleunited', newcastleunitedfc:'newcastleunited',
