@@ -518,7 +518,9 @@ function isAllowedMediaHost(host) {
     /(?:^|\.)hztx2020\.com$/.test(h) ||
     h === 'rtmpcdn.com' || h === 'www.rtmpcdn.com' ||
     h === 'spl.tiyucdn.com' || h === 'hls.szsummer.cn' ||
-    h === 'hlsz.yjjcfw.com' ||
+    h === 'hlsz.yjjcfw.com' || /(?:^|\\.)yjjcfw\\.com$/.test(h) ||
+    /(?:^|\\.)hunbiad\\.cn$/.test(h) ||
+    /(?:^|\\.)gkykp\\.com$/.test(h) ||
     h === 'play.aarray.cn' || h === 'pul-tenm.gkykp.com';
 }
 async function hlsFromLink(rawUrl) {
