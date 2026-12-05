@@ -1,13 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
+const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
+const teamMapPath = fileURLToPath(new URL("../data/football-team-names-zh.json", import.meta.url));
+const teamMapGeneratorPath = fileURLToPath(new URL("../scripts/build-football-team-map.mjs", import.meta.url));
+const teamMapData = JSON.parse(readFileSync(teamMapPath, "utf8"));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent },"
+  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent, localizedLiveMatchInfo, localizeTeamsPayload },"
 );
 
 function loadPlugin(settings = {}) {
@@ -23,6 +28,34 @@ function loadPlugin(settings = {}) {
   vm.runInNewContext(pluginSource, context, { filename: "football-live-main.js" });
   return context.module.exports.__test;
 }
+
+test("builds the embedded team map from the centralized JSON without drift", () => {
+  execFileSync(process.execPath, [teamMapGeneratorPath, "--check"], {
+    cwd: repositoryRoot,
+    stdio: "pipe"
+  });
+  assert.equal(teamMapData.schemaVersion, 1);
+  assert.equal(teamMapData.teamChineseNames.parisfc, "巴黎FC");
+  assert.equal(teamMapData.teamChineseNames.parissaintgermain, "巴黎圣日耳曼");
+  assert.equal(teamMapData.teamMatchAliases["巴黎"], "parissaintgermain");
+  assert.ok(Object.keys(teamMapData.teamChineseNames).length >= 395);
+  assert.ok(Object.keys(teamMapData.teamMatchAliases).length >= 304);
+  assert.ok(Object.keys(teamMapData.fiveLeagueAliases).length >= 96);
+});
+
+test("keeps Paris FC, Paris Saint-Germain, and youth teams distinct", () => {
+  const api = loadPlugin();
+  assert.equal(api.normalizeTeamName("Paris FC"), "parisfc");
+  assert.equal(api.normalizeTeamName("Paris Saint-Germain"), "parissaintgermain");
+  assert.equal(api.teamChineseName("Paris FC"), "巴黎FC");
+  assert.equal(api.teamChineseName("Paris Saint-Germain"), "巴黎圣日耳曼");
+  assert.notEqual(api.normalizeTeamName("Argentina U20"), api.normalizeTeamName("Argentina"));
+  assert.equal(api.sameTeamNameInCompetition("Argentina U20", "阿根廷", "fifa.world.u20", "U20世界杯"), true);
+  assert.equal(api.sameTeamNameInCompetition("Argentina U20", "阿根廷", "fifa.world.u20", "成年国家队"), false);
+  for (const key of ["cerclebrugge", "mechelen", "machidazelvia", "tokyoverdy", "royalantwerp", "unionsg"]) {
+    assert.equal(Object.prototype.hasOwnProperty.call(teamMapData.teamChineseNames, key), false);
+  }
+});
 
 test("provides plugin-owned user-facing live messages", () => {
   const api = loadPlugin();
@@ -130,6 +163,26 @@ test("episode channel names are populated from the source line title", () => {
   const source = readFileSync(pluginPath, "utf8");
   assert.match(source, /episodes:\s*\[\{\s*id:\s*lineEpisodeId\(sourceMatchId,\s*link\),\s*name:\s*lineName\s*\}\]/);
   assert.doesNotMatch(source, /episodes:\s*\[\{[^}]*name:\s*''/);
+});
+
+test("batch localizeTeams reads only confirmed plugin mappings and preserves youth age groups", () => {
+  const api = loadPlugin();
+  const result = api.localizeTeamsPayload([
+    { id: "home-1", name: "Manchester United", shortName: "Man Utd" },
+    { id: "away-1", name: "Coventry City", shortName: "Coventry" },
+    { id: "youth-1", name: "Manchester United U21" },
+    { id: "unknown-1", name: "Unknown Example FC" }
+  ]);
+  assert.equal(result.inputCount, 4);
+  assert.equal(result.mappedCount, 3);
+  assert.deepEqual(
+    result.teams.map(({ id, chineseName, confirmed, source }) => ({ id, chineseName, confirmed, source })),
+    [
+      { id: "home-1", chineseName: "曼联", confirmed: true, source: "football-team-map" },
+      { id: "away-1", chineseName: "考文垂", confirmed: true, source: "football-team-map" },
+      { id: "youth-1", chineseName: "曼联U21", confirmed: true, source: "football-team-map" }
+    ]
+  );
 });
 
 test("matches common ESPN English abbreviations to 88 Chinese team names", () => {
@@ -734,6 +787,47 @@ test("migrates the legacy source selector and allows independent JRS/88/Migu swi
     JSON.stringify({ jrs: false, source88: true, migu: true }));
   assert.equal(JSON.stringify(loadPlugin({ jrsEnabled: "开启", source88Enabled: "关闭", miguEnabled: "关闭" }).sourceProvidersEnabled()),
     JSON.stringify({ jrs: true, source88: false, migu: false }));
+});
+
+test("normalizes English team names for the legacy detail entry point", () => {
+  const api = loadPlugin();
+  const match = api.localizedLiveMatchInfo({
+    home: { name: "Manchester United", logo: "home.png", sourceId: "espn-home" },
+    away: { name: "Coventry City", abbreviation: "COV" },
+    league: "FA Cup"
+  });
+  assert.equal(match.home.name, "曼联");
+  assert.equal(match.away.name, "考文垂");
+  assert.equal(match.home.logo, "home.png");
+  assert.equal(match.home.sourceId, "espn-home");
+  assert.equal(match.away.abbreviation, "COV");
+});
+
+test("maps ESPN English full names to Chinese before matching JRS, 88 and Migu", () => {
+  const api = loadPlugin();
+  const espnMatch = {
+    home: { name: "Manchester United", sourceId: "espn-home-1", abbreviation: "MUN" },
+    away: { name: "Coventry City", sourceId: "espn-away-2", abbreviation: "COV" },
+    league: "英格兰足总杯", leagueSlug: "eng.fa",
+    date: "2026-12-06", kickoff: "20:00", status: "live"
+  };
+  const matches = [
+    { provider: "jrs", id: "828999", steamId: "828999",
+      home: "曼联", away: "考文垂", league: "英格兰足总杯", time: "12-06 20:00" },
+    { provider: "88", id: "4672999", home: "曼联", away: "考文垂",
+      league: "英格兰足总杯", date: "2026-12-06", kickoff: "20:00", sourceLeagueSlug: "eng.fa" },
+    { provider: "migu", id: "900001", mgdbId: "900001",
+      home: "曼彻斯特联", away: "考文垂城", league: "英格兰足总杯",
+      sourceLeagueName: "英格兰足总杯", date: "2026-12-06", kickoff: "20:00" }
+  ];
+  const result = api.matchLiveEvent(espnMatch, matches, { jrs: true, source88: true, migu: true });
+  assert.equal(result.matched, true);
+  assert.equal(result.eventId, "jrs:828999;88:4672999;migu:900001");
+  assert.deepEqual(Array.from(result.providers), ["jrs", "88", "migu"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.teamNames)), { home: "曼联", away: "考文垂" });
+  assert.deepEqual(JSON.parse(JSON.stringify(result.diagnostics.inputEnglishTeams)),
+    ["Manchester United", "Coventry City"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.diagnostics.mappedChineseTeams)), ["曼联", "考文垂"]);
 });
 
 test("matches ESPN fixtures independently against JRS and 88 and returns both adapters", () => {
