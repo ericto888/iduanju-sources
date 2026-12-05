@@ -3026,8 +3026,16 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
     const sourceLeagueSlug = clean(source.sourceLeagueSlug);
     let leagueRelation = 'unknown';
     if (apiMatch.apiLeague && sourceLeagueSlug) {
-      if (clean(apiMatch.apiLeague) !== sourceLeagueSlug) { diag.leagueIdMismatch++; return; }
-      score += 24; leagueRelation = 'mapped-id'; diag.leagueMatched++;
+      if (clean(apiMatch.apiLeague) !== sourceLeagueSlug) {
+        // ESPN 与 88 的联赛目录 ID 不一定同源；双方球队 + 日期可独立确认赛事。
+        // ID 冲突时仅允许双队命中继续，单队命中仍拒绝，避免跨联赛误配。
+        diag.leagueIdMismatch++;
+        leagueRelation = 'id-conflict';
+        score -= 12;
+        if (!dualTeam) return;
+      } else {
+        score += 24; leagueRelation = 'mapped-id'; diag.leagueMatched++;
+      }
     } else if (apiLeague && sourceLeague && sourceLeague !== normalizedLeagueToken('88直播源')) {
       if (apiLeague === sourceLeague) { score += 8; leagueRelation = 'same-name'; diag.leagueMatched++; }
       else { score -= 5; leagueRelation = 'different-name'; diag.leagueConflict++; }
