@@ -1,10 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const pluginPath = fileURLToPath(new URL("../sources/com.eric.idj.footballlive/main.js", import.meta.url));
+const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
+const teamMapPath = fileURLToPath(new URL("../data/football-team-names-zh.json", import.meta.url));
+const teamMapGeneratorPath = fileURLToPath(new URL("../scripts/build-football-team-map.mjs", import.meta.url));
+const teamMapData = JSON.parse(readFileSync(teamMapPath, "utf8"));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
   "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent, localizedLiveMatchInfo, localizeTeamsPayload },"
@@ -23,6 +28,31 @@ function loadPlugin(settings = {}) {
   vm.runInNewContext(pluginSource, context, { filename: "football-live-main.js" });
   return context.module.exports.__test;
 }
+
+test("builds the embedded team map from the centralized JSON without drift", () => {
+  execFileSync(process.execPath, [teamMapGeneratorPath, "--check"], {
+    cwd: repositoryRoot,
+    stdio: "pipe"
+  });
+  assert.equal(teamMapData.schemaVersion, 1);
+  assert.equal(Object.keys(teamMapData.teamChineseNames).length, 395);
+  assert.equal(Object.keys(teamMapData.teamMatchAliases).length, 304);
+  assert.equal(Object.keys(teamMapData.fiveLeagueAliases).length, 96);
+});
+
+test("keeps Paris FC, Paris Saint-Germain, and youth teams distinct", () => {
+  const api = loadPlugin();
+  assert.equal(api.normalizeTeamName("Paris FC"), "parisfc");
+  assert.equal(api.normalizeTeamName("Paris Saint-Germain"), "parissaintgermain");
+  assert.equal(api.teamChineseName("Paris FC"), "巴黎FC");
+  assert.equal(api.teamChineseName("Paris Saint-Germain"), "巴黎圣日耳曼");
+  assert.notEqual(api.normalizeTeamName("Argentina U20"), api.normalizeTeamName("Argentina"));
+  assert.equal(api.sameTeamNameInCompetition("Argentina U20", "阿根廷", "fifa.world.u20", "U20世界杯"), true);
+  assert.equal(api.sameTeamNameInCompetition("Argentina U20", "阿根廷", "fifa.world.u20", "成年国家队"), false);
+  for (const key of ["cerclebrugge", "mechelen", "machidazelvia", "tokyoverdy", "royalantwerp", "unionsg"]) {
+    assert.equal(Object.prototype.hasOwnProperty.call(teamMapData.teamChineseNames, key), false);
+  }
+});
 
 test("provides plugin-owned user-facing live messages", () => {
   const api = loadPlugin();
