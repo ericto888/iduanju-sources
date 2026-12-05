@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
@@ -39,7 +39,10 @@
       "pul-tenm.gkykp.com",
       "*.71edge.com",
       "*.njscwh.com",
-      "*.hztx2020.com"
+      "*.hztx2020.com",
+      "*.hunbiad.cn",
+      "*.gkykp.com",
+      "*.yjjcfw.com"
     ],
     "storage": false,
     "login": false
