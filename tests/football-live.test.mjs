@@ -74,6 +74,12 @@ test("allows only the observed HTTPS HLS hosts decoded from 88 sources", () => {
   assert.equal(api.isAllowedMediaHost("hello.ooo0ooo.top"), true);
   assert.equal(api.isAllowedMediaHost("evil.ooo0ooo.top.example"), false);
   assert.equal(api.isAllowedMediaHost("pul-tenm.gkykp.com"), true);
+  // Current JRS player responses use rotating subdomains on these CDN zones.
+  assert.equal(api.isAllowedMediaHost("rrty-sound.hunbiad.cn"), true);
+  assert.equal(api.isAllowedMediaHost("edge.gkykp.com"), true);
+  assert.equal(api.isAllowedMediaHost("hlsz.yjjcfw.com"), true);
+  assert.equal(api.isAllowedMediaHost("evil.hunbiad.cn.example"), false);
+  assert.equal(api.isAllowedMediaHost("evil.gkykp.com.example"), false);
   assert.equal(api.isAllowedMediaHost("spqncdnct.inter.71edge.com"), true);
   assert.equal(api.isAllowedMediaHost("evil.71edge.com.example"), false);
   assert.equal(api.isAllowedMediaHost("evil.play.aarray.cn"), false);
