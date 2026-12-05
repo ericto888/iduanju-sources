@@ -855,6 +855,8 @@ function jrsFindMatch(items, liveMatch, slug, diagnostics) {
   if (!dateMatch) return finish('missing-or-invalid-date');
   const targetMinutes = kickoffMatch ? Number(kickoffMatch[1]) * 60 + Number(kickoffMatch[2]) : null;
   const leagueName = leagueChineseName({ slug: clean(slug || ''), name: clean(liveMatch.league) });
+  const postponed = /postponed|延期|推迟/i.test(clean(liveMatch.status));
+  const targetDate = new Date(Date.UTC(Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3])));
   const inspected = [], candidates = [];
   items.forEach(function (item) {
     if (!item || !item.home || !item.away) return;
@@ -868,14 +870,25 @@ function jrsFindMatch(items, liveMatch, slug, diagnostics) {
     const homeHit = homeToHome || homeToAway, awayHit = awayToHome || awayToAway;
     if (!homeHit && !awayHit) return;
     const slot = jrsKickoffSlot(item.time);
-    const dateOk = !!slot && Number(dateMatch[2]) === slot.month && Number(dateMatch[3]) === slot.day;
+    let sourceDayDelta = null;
+    if (slot) {
+      // JRS index omits the year. Resolve its month/day to the nearest year around ESPN's date.
+      const years = [Number(dateMatch[1]) - 1, Number(dateMatch[1]), Number(dateMatch[1]) + 1];
+      let bestDay = null, bestDistance = Infinity;
+      years.forEach(function (year) {
+        const candidateDate = Date.UTC(year, slot.month - 1, slot.day);
+        const distance = Math.abs(candidateDate - targetDate.getTime());
+        if (distance < bestDistance) { bestDistance = distance; bestDay = candidateDate; }
+      });
+      if (bestDay !== null) sourceDayDelta = Math.round((bestDay - targetDate.getTime()) / 86400000);
+    }
+    const dateOk = sourceDayDelta === 0;
     let timeDelta = null;
     if (slot && targetMinutes !== null) {
       const sourceMinutes = slot.hour * 60 + slot.minute;
       const rawDelta = Math.abs(sourceMinutes - targetMinutes);
       timeDelta = Math.min(rawDelta, 1440 - rawDelta);
     }
-    const timeOk = timeDelta !== null && timeDelta <= 15;
     const dualTeam = homeHit && awayHit;
     const direction = dualTeam ? ((homeToHome && awayToAway) ? 'home-away' : 'away-home') :
       (homeHit ? 'home-team-only' : 'away-team-only');
@@ -883,21 +896,33 @@ function jrsFindMatch(items, liveMatch, slug, diagnostics) {
       (leagueName.toLowerCase() === item.league.toLowerCase() ||
        leagueName.toLowerCase().indexOf(item.league.toLowerCase()) >= 0 ||
        item.league.toLowerCase().indexOf(leagueName.toLowerCase()) >= 0));
+    // Normal fixtures retain the strict 15-minute rule. Only a confirmed postponed
+    // fixture may cross midnight, and then only with both teams + exact league + <=6h.
+    const postponedDateOk = postponed && sourceDayDelta !== null && Math.abs(sourceDayDelta) <= 1;
+    const allowedTimeWindow = postponed && dualTeam && leagueMatch && postponedDateOk ? 360 : 15;
+    const timeOk = timeDelta !== null && timeDelta <= allowedTimeWindow;
     const record = {
       id: clean(item.id || item.steamId), home: clean(item.home), away: clean(item.away),
       league: clean(item.league), time: clean(item.time), direction: direction,
-      dualTeam: dualTeam, dateOk: dateOk, timeDeltaMinutes: timeDelta, leagueMatch: leagueMatch
+      dualTeam: dualTeam, dateOk: dateOk, sourceDayDelta: sourceDayDelta,
+      postponed: postponed, allowedTimeWindowMinutes: allowedTimeWindow,
+      timeDeltaMinutes: timeDelta, leagueMatch: leagueMatch
     };
     inspected.push(record);
-    if (dateOk && timeOk) candidates.push({ item: item, record: record });
+    if ((dateOk || postponedDateOk) && timeOk && (!postponed || (dualTeam && leagueMatch))) {
+      candidates.push({ item: item, record: record });
+    }
   });
   diag.candidateCount = candidates.length;
   diag.inspected = inspected.slice(0, 12);
-  if (!candidates.length) return finish('no-date-time-qualified-candidate', { inspectedCount: inspected.length });
+  if (!candidates.length) return finish(postponed ? 'postponed-window-not-qualified' : 'no-date-time-qualified-candidate', {
+    inspectedCount: inspected.length, postponed: postponed, maxPostponedWindowMinutes: 360
+  });
   candidates.forEach(function (candidate) {
     candidate.score = (candidate.record.dualTeam ? 100 : 50) +
       (candidate.record.leagueMatch ? 10 : 0) +
-      Math.max(0, 15 - candidate.record.timeDeltaMinutes);
+      (candidate.record.dateOk ? 20 : 0) +
+      Math.max(0, candidate.record.allowedTimeWindowMinutes - candidate.record.timeDeltaMinutes) / 10;
   });
   candidates.sort(function (a, b) { return b.score - a.score; });
   if (candidates.length > 1 && candidates[0].score === candidates[1].score) {
@@ -911,6 +936,9 @@ function jrsFindMatch(items, liveMatch, slug, diagnostics) {
   diag.matchDirection = candidates[0].record.direction;
   diag.matchType = candidates[0].record.dualTeam ? 'both-teams' : 'one-team';
   diag.timeDeltaMinutes = candidates[0].record.timeDeltaMinutes;
+  diag.postponedWindowUsed = !!(candidates[0].record.postponed && !candidates[0].record.dateOk);
+  diag.allowedTimeWindowMinutes = candidates[0].record.allowedTimeWindowMinutes;
+  diag.sourceDayDelta = candidates[0].record.sourceDayDelta;
   diag.selectedId = clean(candidates[0].item.id || candidates[0].item.steamId);
   return candidates[0].item;
 }
@@ -3705,7 +3733,7 @@ function matchLiveEvent(espnMatch, sourceMatches, enabled) {
   const kickoff = clean(espn.kickoff);
   const league = clean(espn.league);
   const leagueSlug = clean(espn.leagueSlug || espn.apiLeague);
-  const liveMatch = { home: { name: homeName }, away: { name: awayName }, matchDate: date, kickoff: kickoff, league: league };
+  const liveMatch = { home: { name: homeName }, away: { name: awayName }, matchDate: date, kickoff: kickoff, league: league, status: clean(espn.status) };
   const apiMatch = {
     home: homeName, away: awayName, league: league, apiLeague: leagueSlug,
     date: date, kickoff: kickoff, status: clean(espn.status),
