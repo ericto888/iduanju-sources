@@ -82,8 +82,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.6",
-      "description": "ESPN 赛事对应 JRS、88、咪咕三来源直播；提示文字由插件提供，支持动态调整，单来源故障隔离。",
+      "version": "0.9.7",
+      "description": "ESPN 英文球队名由插件映射为中文后匹配 JRS、88、咪咕三来源直播；三来源独立适配，单来源故障隔离。",
       "category": "live",
       "author": "Eric"
     }
