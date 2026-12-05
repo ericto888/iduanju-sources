@@ -76,8 +76,8 @@ const current = fs.readFileSync(mainPath, 'utf8');
 const next = migrateOrReplace(current);
 if (process.argv.includes('--check')) {
   assert(current === next, 'main.js is stale; run node scripts/build-football-team-map.mjs');
-  process.stdout.write('Football team map is up to date.\\n');
+  process.stdout.write('Football team map is up to date.\n');
 } else {
   fs.writeFileSync(mainPath, next);
-  process.stdout.write('Generated football team map in main.js.\\n');
+  process.stdout.write('Generated football team map in main.js.\n');
 }
