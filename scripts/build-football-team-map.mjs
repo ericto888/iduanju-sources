@@ -26,6 +26,31 @@ for (const [canonical, aliases] of Object.entries(data.fiveLeagueAliases)) {
   assert(Array.isArray(aliases) && aliases.every(x => typeof x === 'string' && x.trim()),
     'Invalid five-league aliases: ' + canonical);
 }
+
+function normalizedTeamToken(value) {
+  const raw = String(value == null ? '' : value).replace(/\\s+/g, ' ').trim().toLowerCase();
+  if (/^paris\\s+(?:fc|football\\s+club)$/.test(raw) || /^巴黎\\s*fc$/.test(raw)) return 'parisfc';
+  return raw.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/&/g, 'and')
+    .replace(/\\b(kvc|ksv|kv|sv|fk|bk|sk|nk|rc|krc|fc|cf|afc|sc|club|football|soccer|the)\\b/g, '')
+    .replace(/[^a-z0-9\\u4e00-\\u9fff]/g, '');
+}
+const normalizedAliases = new Map();
+function registerAlias(alias, canonical) {
+  const token = normalizedTeamToken(alias);
+  if (!token) return;
+  const previous = normalizedAliases.get(token);
+  assert(!previous || previous === canonical,
+    'Conflicting normalized team alias "' + alias + '": ' + previous + ' vs ' + canonical);
+  normalizedAliases.set(token, canonical);
+}
+for (const [alias, canonical] of Object.entries(data.teamMatchAliases)) registerAlias(alias, canonical);
+for (const [canonical, aliases] of Object.entries(data.fiveLeagueAliases)) {
+  for (const alias of aliases) {
+    const token = normalizedTeamToken(alias);
+    if (token && token !== canonical && !normalizedAliases.has(token)) registerAlias(alias, canonical);
+  }
+}
 assert(data.teamChineseNames.parisfc === '巴黎FC', 'Paris FC canonical name changed');
 assert(data.teamChineseNames.parissaintgermain === '巴黎圣日耳曼', 'PSG canonical name changed');
 assert(data.teamMatchAliases['巴黎'] === 'parissaintgermain', 'The explicit 巴黎 alias must retain its PSG priority');
