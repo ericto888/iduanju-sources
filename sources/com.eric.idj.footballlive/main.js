@@ -855,13 +855,10 @@ function jrsFindMatch(items, liveMatch, slug, diagnostics) {
   if (!dateMatch) return finish('missing-or-invalid-date');
   const targetMinutes = kickoffMatch ? Number(kickoffMatch[1]) * 60 + Number(kickoffMatch[2]) : null;
   const leagueName = leagueChineseName({ slug: clean(slug || ''), name: clean(liveMatch.league) });
-  const postponed = /postponed|延期|推迟/i.test(clean(liveMatch.status));
-  const targetDate = new Date(Date.UTC(Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3])));
+  const targetDate = Date.UTC(Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]));
   const inspected = [], candidates = [];
   items.forEach(function (item) {
     if (!item || !item.home || !item.away) return;
-    // JRS 有时省略球队名中的 U17/U20 后缀，必须结合双方联赛上下文匹配。
-    // 年龄组信息缺失或冲突时拒绝匹配，避免青年队与成年队串台。
     const apiLeagueContext = clean(slug || liveMatch.league);
     const homeToHome = sameTeamNameInCompetition(home, item.home, apiLeagueContext, item.league);
     const homeToAway = sameTeamNameInCompetition(home, item.away, apiLeagueContext, item.league);
@@ -872,22 +869,15 @@ function jrsFindMatch(items, liveMatch, slug, diagnostics) {
     const slot = jrsKickoffSlot(item.time);
     let sourceDayDelta = null;
     if (slot) {
-      // JRS index omits the year. Resolve its month/day to the nearest year around ESPN's date.
+      // JRS index omits the year. Resolve month/day to the nearest year around ESPN's date.
       const years = [Number(dateMatch[1]) - 1, Number(dateMatch[1]), Number(dateMatch[1]) + 1];
       let bestDay = null, bestDistance = Infinity;
       years.forEach(function (year) {
         const candidateDate = Date.UTC(year, slot.month - 1, slot.day);
-        const distance = Math.abs(candidateDate - targetDate.getTime());
+        const distance = Math.abs(candidateDate - targetDate);
         if (distance < bestDistance) { bestDistance = distance; bestDay = candidateDate; }
       });
-      if (bestDay !== null) sourceDayDelta = Math.round((bestDay - targetDate.getTime()) / 86400000);
-    }
-    const dateOk = sourceDayDelta === 0;
-    let timeDelta = null;
-    if (slot && targetMinutes !== null) {
-      const sourceMinutes = slot.hour * 60 + slot.minute;
-      const rawDelta = Math.abs(sourceMinutes - targetMinutes);
-      timeDelta = Math.min(rawDelta, 1440 - rawDelta);
+      if (bestDay !== null) sourceDayDelta = Math.round((bestDay - targetDate) / 86400000);
     }
     const dualTeam = homeHit && awayHit;
     const direction = dualTeam ? ((homeToHome && awayToAway) ? 'home-away' : 'away-home') :
@@ -896,33 +886,40 @@ function jrsFindMatch(items, liveMatch, slug, diagnostics) {
       (leagueName.toLowerCase() === item.league.toLowerCase() ||
        leagueName.toLowerCase().indexOf(item.league.toLowerCase()) >= 0 ||
        item.league.toLowerCase().indexOf(leagueName.toLowerCase()) >= 0));
-    // Normal fixtures retain the strict 15-minute rule. Only a confirmed postponed
-    // fixture may cross midnight, and then only with both teams + exact league + <=6h.
-    const postponedDateOk = postponed && sourceDayDelta !== null && Math.abs(sourceDayDelta) <= 1;
-    const allowedTimeWindow = postponed && dualTeam && leagueMatch && postponedDateOk ? 360 : 15;
-    const timeOk = timeDelta !== null && timeDelta <= allowedTimeWindow;
+    let timeDelta = null;
+    if (slot && targetMinutes !== null && sourceDayDelta !== null) {
+      timeDelta = Math.abs(sourceDayDelta * 1440 + slot.hour * 60 + slot.minute - targetMinutes);
+    }
+    const sameTimeOneTeam = sourceDayDelta === 0 && !dualTeam &&
+      timeDelta !== null && timeDelta <= 15;
+    const normalMatch = sourceDayDelta === 0 && timeDelta !== null &&
+      timeDelta <= 15 && (homeHit || awayHit);
+    // A postponed/shifted fixture can move 1–2 calendar days. Accept either both
+    // teams, or one team backed by the same league; ESPN need not expose a postponed flag.
+    const shiftedDateMatch = sourceDayDelta !== null && Math.abs(sourceDayDelta) <= 2 &&
+      (dualTeam || ((homeHit || awayHit) && leagueMatch));
+    const matchType = normalMatch ? (dualTeam ? 'normal-both-teams-time' : 'normal-one-team-time') :
+      (shiftedDateMatch ? (dualTeam ? 'shifted-both-teams' : 'shifted-one-team-league') : '');
     const record = {
       id: clean(item.id || item.steamId), home: clean(item.home), away: clean(item.away),
       league: clean(item.league), time: clean(item.time), direction: direction,
-      dualTeam: dualTeam, dateOk: dateOk, sourceDayDelta: sourceDayDelta,
-      postponed: postponed, allowedTimeWindowMinutes: allowedTimeWindow,
-      timeDeltaMinutes: timeDelta, leagueMatch: leagueMatch
+      dualTeam: !!dualTeam, dateDeltaDays: sourceDayDelta, timeDeltaMinutes: timeDelta,
+      leagueMatch: leagueMatch, matchType: matchType
     };
     inspected.push(record);
-    if ((dateOk || postponedDateOk) && timeOk && (!postponed || (dualTeam && leagueMatch))) {
-      candidates.push({ item: item, record: record });
-    }
+    if (normalMatch || shiftedDateMatch) candidates.push({ item: item, record: record });
   });
   diag.candidateCount = candidates.length;
   diag.inspected = inspected.slice(0, 12);
-  if (!candidates.length) return finish(postponed ? 'postponed-window-not-qualified' : 'no-date-time-qualified-candidate', {
-    inspectedCount: inspected.length, postponed: postponed, maxPostponedWindowMinutes: 360
+  if (!candidates.length) return finish('no-qualified-team-date-candidate', {
+    inspectedCount: inspected.length, normalWindowMinutes: 15, shiftedDateWindowDays: 2
   });
   candidates.forEach(function (candidate) {
-    candidate.score = (candidate.record.dualTeam ? 100 : 50) +
-      (candidate.record.leagueMatch ? 10 : 0) +
-      (candidate.record.dateOk ? 20 : 0) +
-      Math.max(0, candidate.record.allowedTimeWindowMinutes - candidate.record.timeDeltaMinutes) / 10;
+    const r = candidate.record;
+    candidate.score = (r.dualTeam ? 100 : 50) + (r.leagueMatch ? 20 : 0) +
+      (r.dateDeltaDays === 0 ? 15 : 0) +
+      (r.timeDeltaMinutes !== null ? Math.max(0, 15 - Math.min(15, r.timeDeltaMinutes)) : 0) -
+      (Math.abs(r.dateDeltaDays || 0) * 2);
   });
   candidates.sort(function (a, b) { return b.score - a.score; });
   if (candidates.length > 1 && candidates[0].score === candidates[1].score) {
@@ -934,11 +931,9 @@ function jrsFindMatch(items, liveMatch, slug, diagnostics) {
   }
   diag.reason = 'matched';
   diag.matchDirection = candidates[0].record.direction;
-  diag.matchType = candidates[0].record.dualTeam ? 'both-teams' : 'one-team';
+  diag.matchType = candidates[0].record.matchType;
   diag.timeDeltaMinutes = candidates[0].record.timeDeltaMinutes;
-  diag.postponedWindowUsed = !!(candidates[0].record.postponed && !candidates[0].record.dateOk);
-  diag.allowedTimeWindowMinutes = candidates[0].record.allowedTimeWindowMinutes;
-  diag.sourceDayDelta = candidates[0].record.sourceDayDelta;
+  diag.dateDeltaDays = candidates[0].record.dateDeltaDays;
   diag.selectedId = clean(candidates[0].item.id || candidates[0].item.steamId);
   return candidates[0].item;
 }
