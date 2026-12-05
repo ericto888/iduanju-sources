@@ -2758,8 +2758,12 @@ function miguPlayUrl(pid) {
 
 function matchLiveEvent(espnMatch, sourceMatches, enabled) {
   const espn = espnMatch || {};
-  const homeName = clean(espn.home && typeof espn.home === 'object' ? espn.home.name : espn.home);
-  const awayName = clean(espn.away && typeof espn.away === 'object' ? espn.away.name : espn.away);
+  // App sends ESPN's original English full names. Translate them once here so
+  // JRS, 88 and Migu all compare the same canonical Chinese team identities.
+  const homeEnglishName = clean(espn.home && typeof espn.home === 'object' ? espn.home.name : espn.home);
+  const awayEnglishName = clean(espn.away && typeof espn.away === 'object' ? espn.away.name : espn.away);
+  const homeName = teamChineseName(homeEnglishName);
+  const awayName = teamChineseName(awayEnglishName);
   const date = clean(espn.date || espn.matchDate);
   const kickoff = clean(espn.kickoff);
   const league = clean(espn.league);
@@ -2813,7 +2817,16 @@ function matchLiveEvent(espnMatch, sourceMatches, enabled) {
     diagnostics.migu = miguDiag;
   }
   const eventId = matched.map(function (item) { return item.provider + ':' + item.id; }).join(';');
-  return { matched: !!eventId, eventId: eventId, providers: matched.map(function (item) { return item.provider; }), diagnostics: diagnostics };
+  return {
+    matched: !!eventId,
+    eventId: eventId,
+    providers: matched.map(function (item) { return item.provider; }),
+    teamNames: { home: homeName, away: awayName },
+    diagnostics: Object.assign({
+      inputEnglishTeams: [homeEnglishName, awayEnglishName],
+      mappedChineseTeams: [homeName, awayName]
+    }, diagnostics)
+  };
 }
 function requireLiveProtocol(protocol) {
   if (Number(protocol) !== 1) fail('E_UNSUPPORTED', '不支持的赛事直播插件协议版本');
