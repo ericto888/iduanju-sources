@@ -28,12 +28,12 @@ for (const [canonical, aliases] of Object.entries(data.fiveLeagueAliases)) {
 }
 
 function normalizedTeamToken(value) {
-  const raw = String(value == null ? '' : value).replace(/\\s+/g, ' ').trim().toLowerCase();
-  if (/^paris\\s+(?:fc|football\\s+club)$/.test(raw) || /^巴黎\\s*fc$/.test(raw)) return 'parisfc';
-  return raw.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+  const raw = String(value == null ? '' : value).replace(/\s+/g, ' ').trim().toLowerCase();
+  if (/^paris\s+(?:fc|football\s+club)$/.test(raw) || /^巴黎\s*fc$/.test(raw)) return 'parisfc';
+  return raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/&/g, 'and')
-    .replace(/\\b(kvc|ksv|kv|sv|fk|bk|sk|nk|rc|krc|fc|cf|afc|sc|club|football|soccer|the)\\b/g, '')
-    .replace(/[^a-z0-9\\u4e00-\\u9fff]/g, '');
+    .replace(/\b(kvc|ksv|kv|sv|fk|bk|sk|nk|rc|krc|fc|cf|afc|sc|club|football|soccer|the)\b/g, '')
+    .replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
 }
 const normalizedAliases = new Map();
 function registerAlias(alias, canonical) {
