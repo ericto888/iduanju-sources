@@ -736,6 +736,33 @@ test("migrates the legacy source selector and allows independent JRS/88/Migu swi
     JSON.stringify({ jrs: true, source88: false, migu: false }));
 });
 
+test("maps ESPN English full names to Chinese before matching JRS, 88 and Migu", () => {
+  const api = loadPlugin();
+  const espnMatch = {
+    home: { name: "Manchester United", sourceId: "espn-home-1", abbreviation: "MUN" },
+    away: { name: "Coventry City", sourceId: "espn-away-2", abbreviation: "COV" },
+    league: "英格兰足总杯", leagueSlug: "eng.fa",
+    date: "2026-12-06", kickoff: "20:00", status: "live"
+  };
+  const matches = [
+    { provider: "jrs", id: "828999", steamId: "828999",
+      home: "曼联", away: "考文垂", league: "英格兰足总杯", time: "12-06 20:00" },
+    { provider: "88", id: "4672999", home: "曼联", away: "考文垂",
+      league: "英格兰足总杯", date: "2026-12-06", kickoff: "20:00", sourceLeagueSlug: "eng.fa" },
+    { provider: "migu", id: "900001", mgdbId: "900001",
+      home: "曼彻斯特联", away: "考文垂城", league: "英格兰足总杯",
+      sourceLeagueName: "英格兰足总杯", date: "2026-12-06", kickoff: "20:00" }
+  ];
+  const result = api.matchLiveEvent(espnMatch, matches, { jrs: true, source88: true, migu: true });
+  assert.equal(result.matched, true);
+  assert.equal(result.eventId, "jrs:828999;88:4672999;migu:900001");
+  assert.deepEqual(Array.from(result.providers), ["jrs", "88", "migu"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.teamNames)), { home: "曼联", away: "考文垂" });
+  assert.deepEqual(JSON.parse(JSON.stringify(result.diagnostics.inputEnglishTeams)),
+    ["Manchester United", "Coventry City"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.diagnostics.mappedChineseTeams)), ["曼联", "考文垂"]);
+});
+
 test("matches ESPN fixtures independently against JRS and 88 and returns both adapters", () => {
   const api = loadPlugin();
   const espnMatch = {
