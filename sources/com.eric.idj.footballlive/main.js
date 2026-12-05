@@ -839,7 +839,7 @@ function jrsKickoffSlot(text) {
   return { month: Number(m[1]), day: Number(m[2]), hour: Number(m[3]), minute: Number(m[4]) };
 }
 /// 用 App 传入的 liveMatch（ESPN 或 jrs 均可）在 jrs 赛程里找唯一一场比赛。
-/// 任一球队命中即可进入候选；日期和开赛时间必须吻合，双队命中优先，歧义时拒绝匹配。
+/// 正常场次按同日、15 分钟和单队命中匹配；日期偏移 1–2 天时按双队或单队+同联赛匹配，歧义时拒绝。
 function jrsFindMatch(items, liveMatch, slug, diagnostics) {
   const diag = diagnostics || {};
   function finish(reason, extra) {
