@@ -1730,6 +1730,9 @@ const TEAM_MATCH_ALIASES = {
   "1koln": "koln",
   "cologne": "koln",
   "埃尔弗斯贝格": "elversberg",
+  "vfbstuttgart": "stuttgart",
+  "07elversberg": "elversberg",
+  "sv07elversberg": "elversberg",
   "svelversberg": "elversberg",
   "tsghoffenheim": "hoffenheim",
   "bayer04leverkusen": "bayerleverkusen",
@@ -2972,9 +2975,10 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   diag.kickoffMismatch = 0; diag.teamCandidates = 0; diag.ambiguous = false;
   diag.leagueMatched = 0; diag.leagueConflict = 0; diag.leagueIdMismatch = 0;
   diag.apiAgeGroup = leagueAgeGroup(apiMatch && (apiMatch.apiLeague || apiMatch.league));
+  diag.apiChineseTeams = apiMatch ? [teamChineseName(apiMatch.home), teamChineseName(apiMatch.away)] : [];
   diag.apiNormalizedTeams = apiMatch ? [
-    normalizeTeamName(apiMatch.home) + (diag.apiAgeGroup && !teamAgeGroup(apiMatch.home).age ? 'u' + diag.apiAgeGroup : ''),
-    normalizeTeamName(apiMatch.away) + (diag.apiAgeGroup && !teamAgeGroup(apiMatch.away).age ? 'u' + diag.apiAgeGroup : '')
+    normalizeTeamName(teamChineseName(apiMatch.home)) + (diag.apiAgeGroup && !teamAgeGroup(apiMatch.home).age ? 'u' + diag.apiAgeGroup : ''),
+    normalizeTeamName(teamChineseName(apiMatch.away)) + (diag.apiAgeGroup && !teamAgeGroup(apiMatch.away).age ? 'u' + diag.apiAgeGroup : '')
   ] : [];
   if (!apiMatch || !apiMatch.home || !apiMatch.away) { diag.reason = 'invalid-api-teams'; return null; }
   const apiLeague = normalizedLeagueToken(apiMatch.league || apiMatch.apiLeague);
@@ -2989,10 +2993,11 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
       normalizedHome: normalizeTeamName(source.home), normalizedAway: normalizeTeamName(source.away),
       ageGroup: leagueAgeGroup(sourceCompetition) || teamAgeGroup(source.home).age || teamAgeGroup(source.away).age || ''
     });
-    const apiHomeToHome = sameTeamNameInCompetition(apiMatch.home, source.home, apiCompetition, sourceCompetition);
-    const apiHomeToAway = sameTeamNameInCompetition(apiMatch.home, source.away, apiCompetition, sourceCompetition);
-    const apiAwayToHome = sameTeamNameInCompetition(apiMatch.away, source.home, apiCompetition, sourceCompetition);
-    const apiAwayToAway = sameTeamNameInCompetition(apiMatch.away, source.away, apiCompetition, sourceCompetition);
+    const apiHomeChinese = teamChineseName(apiMatch.home), apiAwayChinese = teamChineseName(apiMatch.away);
+    const apiHomeToHome = sameTeamNameInCompetition(apiHomeChinese, source.home, apiCompetition, sourceCompetition);
+    const apiHomeToAway = sameTeamNameInCompetition(apiHomeChinese, source.away, apiCompetition, sourceCompetition);
+    const apiAwayToHome = sameTeamNameInCompetition(apiAwayChinese, source.home, apiCompetition, sourceCompetition);
+    const apiAwayToAway = sameTeamNameInCompetition(apiAwayChinese, source.away, apiCompetition, sourceCompetition);
     const homeHit = apiHomeToHome || apiHomeToAway, awayHit = apiAwayToHome || apiAwayToAway;
     const dualTeam = homeHit && awayHit, direct = dualTeam && apiHomeToHome && apiAwayToAway;
     const teamHitCount = dualTeam ? 2 : (homeHit || awayHit ? 1 : 0);
@@ -3015,7 +3020,7 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
         const am = Number(a[1]) * 60 + Number(a[2]), bm = Number(b[1]) * 60 + Number(b[2]);
         const rawDiff = Math.abs(am - bm);
         kickoffDiff = Math.min(rawDiff, 1440 - rawDiff);
-        if (kickoffDiff <= 180) score += Math.max(0, 18 - Math.floor(kickoffDiff / 10));
+        if (kickoffDiff <= (teamHitCount === 1 ? 15 : 180)) score += Math.max(0, 18 - Math.floor(kickoffDiff / 10));
         else diag.kickoffMismatch++;
       }
     }
@@ -3024,12 +3029,11 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
     let leagueRelation = 'unknown';
     if (apiMatch.apiLeague && sourceLeagueSlug) {
       if (clean(apiMatch.apiLeague) !== sourceLeagueSlug) {
-        // ESPN 与 88 的联赛目录 ID 不一定同源；双方球队 + 日期可独立确认赛事。
-        // ID 冲突时仅允许双队命中继续，单队命中仍拒绝，避免跨联赛误配。
+        // ESPN 与 88 的联赛目录 ID 不一定同源。
+        // 单队命中仍可在同日、近似相同开球时间且候选唯一时确认；联赛冲突只作为降权因素。
         diag.leagueIdMismatch++;
         leagueRelation = 'id-conflict';
         score -= 12;
-        if (!dualTeam) return;
       } else {
         score += 24; leagueRelation = 'mapped-id'; diag.leagueMatched++;
       }
@@ -3051,13 +3055,12 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
     if (timezoneDateFallback) { score += 6; diag.timezoneDateFallback = (diag.timezoneDateFallback || 0) + 1; }
     const dateExact = dayDiff === 0;
     const dateWithinTwoDays = dayDiff !== null && Math.abs(dayDiff) <= 2;
-    // 88 的开球时间可能与 ESPN 有时区/页面录入偏差；正常比赛放宽到 3 小时。
+    // 双队命中沿用 3 小时容差；单队兜底必须同日且开球时间相差不超过 15 分钟。
     const kickoffWithinWindow = kickoffDiff !== null && kickoffDiff <= 180;
-    const leagueConfirmed = leagueRelation === 'mapped-id' || leagueRelation === 'same-name';
-    const shiftedDateMatch = !dateExact && dateWithinTwoDays &&
-      (dualTeam || (teamHitCount === 1 && leagueConfirmed));
+    const kickoffTightWindow = kickoffDiff !== null && kickoffDiff <= 15;
+    const shiftedDateMatch = !dateExact && dateWithinTwoDays && dualTeam;
     const sameDayTeamMatch = dateExact && teamHitCount > 0 &&
-      (dualTeam || kickoffWithinWindow);
+      (dualTeam || kickoffTightWindow);
     // 有球队命中时按正常/延期两类规则判断；无球队命中时保留原有日期/时间候选逻辑。
     if (teamHitCount) {
       if (!sameDayTeamMatch && !shiftedDateMatch && !timezoneDateFallback) return;
@@ -3090,7 +3093,7 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   });
   const best = candidates[0], second = candidates[1];
   if (second && second.source.id !== best.source.id &&
-      (second.score === best.score || (!best.dualTeam && best.score - second.score < 10))) {
+      (second.score === best.score || (best.direction !== 'no-team-match' && !best.dualTeam))) {
     diag.ambiguous = true; diag.reason = 'ambiguous-team-candidates';
     diag.candidateScores = candidates.slice(0, 5).map(function (item) {
       return { id: item.source.id, score: item.score, dualTeam: item.dualTeam,
@@ -3108,7 +3111,7 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   diag.timeDeltaMinutes = best.timezoneDateFallback ? null : best.kickoffDiff;
   diag.dateDeltaDays = best.dayDiff;
   diag.shiftedDateMatch = !!best.shiftedDateMatch;
-  diag.timeWindowMinutes = 180;
+  diag.timeWindowMinutes = best.dualTeam ? 180 : 15;
   diag.timezoneDateFallback = !!best.timezoneDateFallback;
   return best.source;
 }

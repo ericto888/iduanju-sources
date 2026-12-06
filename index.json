@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Eric的站源商店",
-  "updatedAt": "2026-12-06",
+  "updatedAt": "2026-12-07",
   "categories": [
     {
       "id": "video",
@@ -82,8 +82,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.15",
-      "description": "插件统一维护联赛与球队中文名称、简称、别名和地区配置；ESPN 为唯一赛事事实来源。",
+      "version": "0.9.16",
+      "description": "足球直播：88 支持中文队名单队+同日开球时间匹配；JRS、咪咕匹配逻辑保持独立。",
       "category": "live",
       "author": "Eric"
     },

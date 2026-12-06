@@ -711,7 +711,10 @@
     "新英格兰革命": "newenglandrevolution",
     "columbuscrew": "columbuscrew",
     "columbus": "columbuscrew",
-    "哥伦布机员": "columbuscrew"
+    "哥伦布机员": "columbuscrew",
+    "vfbstuttgart": "stuttgart",
+    "07elversberg": "elversberg",
+    "sv07elversberg": "elversberg"
   },
   "fiveLeagueAliases": {
     "arsenal": [
