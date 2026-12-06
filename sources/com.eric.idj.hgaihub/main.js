@@ -142,10 +142,10 @@ async function requestPage(base, path, timeout) {
 /** 从发布页 HTML/JSON/脚本内容里收集已声明权限的站点域名。 */
 function collectHosts(body, found) {
   // 同时支持完整 URL、协议相对 URL，以及 JSON 中单独列出的域名。
-  const re = /(?:(?:https?:)?\\/\\/)?([a-z0-9-]+(?:\\.[a-z0-9-]+)+)(?::\\d+)?(?:[/:?#][^\\s"'<>\\\\]*)?/gi;
+  const re = /(?:(?:https?:)?\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::\d+)?(?:[/:?#][^\s"'<>\\]*)?/gi;
   let m;
   while ((m = re.exec(String(body || ''))) !== null) {
-    const name = String(m[1] || '').toLowerCase().replace(/\\.$/, '');
+    const name = String(m[1] || '').toLowerCase().replace(/\.$/, '');
     const base = 'https://' + name;
     if (!name || EXCLUDED_HOST_RE.test(name) || base === ORIGIN || found.indexOf(base) !== -1) continue;
     // 不采纳邮箱、统计域名或未在 manifest 中声明权限的任意外部域名。
@@ -156,14 +156,14 @@ function collectHosts(body, found) {
 }
 
 function resolveReleaseResource(raw, pageURL) {
-  const value = clean(raw).replace(/\\\\\\//g, '/');
+  const value = clean(raw).replace(/\\\//g, '/');
   if (!value || /^(?:data:|blob:|javascript:|mailto:)/i.test(value)) return '';
-  if (/^https?:\\/\\//i.test(value)) return value;
+  if (/^https?:\/\//i.test(value)) return value;
   if (value.indexOf('//') === 0) return 'https:' + value;
-  const origin = /^https:\\/\\/[^/]+/i.exec(pageURL);
+  const origin = /^https:\/\/[^/]+/i.exec(pageURL);
   if (!origin) return '';
   if (value.charAt(0) === '/') return origin[0] + value;
-  return origin[0] + '/' + value.replace(/^\\.\\//, '');
+  return origin[0] + '/' + value.replace(/^\.\//, '');
 }
 
 /** 从发布页脚本及脚本中声明的同源配置接口读取动态线路配置。 */
@@ -174,15 +174,15 @@ function releaseResources(body, pageURL) {
     const url = resolveReleaseResource(raw, pageURL);
     if (!url || urls.indexOf(url) !== -1) return;
     // 仅访问发布页自身的脚本/配置接口，不跟随页面注入的第三方请求。
-    const pageOrigin = /^https:\\/\\/[^/]+/i.exec(pageURL);
+    const pageOrigin = /^https:\/\/[^/]+/i.exec(pageURL);
     if (pageOrigin && url.indexOf(pageOrigin[0] + '/') !== 0) return;
     urls.push(url);
   }
   let m;
-  const scriptRe = /<script\\b[^>]*?\\bsrc\\s*=\\s*["']([^"']+)["'][^>]*>/gi;
+  const scriptRe = /<script\b[^>]*?\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi;
   while ((m = scriptRe.exec(source)) !== null && urls.length < 8) add(m[1]);
   // 兼容以 iframe 或 data/config JSON 文件承载线路数据的发布页。
-  const resourceRe = /<(?:iframe|link)\\b[^>]*?(?:\\bsrc|\\bhref)\\s*=\\s*["']([^"']*(?:config|line|route|domain|address)[^"']*)["'][^>]*>/gi;
+  const resourceRe = /<(?:iframe|link)\b[^>]*?(?:\bsrc|\bhref)\s*=\s*["']([^"']*(?:config|line|route|domain|address)[^"']*)["'][^>]*>/gi;
   while ((m = resourceRe.exec(source)) !== null && urls.length < 8) add(m[1]);
   return urls;
 }
@@ -190,14 +190,14 @@ function releaseResources(body, pageURL) {
 function releaseConfigEndpoints(scriptBody, pageURL) {
   const source = String(scriptBody || '');
   const urls = [];
-  const re = /(?:fetch|axios\\.(?:get|post)|url|api|config|line|route|domain|address)\\s*[:=(]\\s*["']([^"']{1,240})["']/gi;
+  const re = /(?:fetch|axios\.(?:get|post)|url|api|config|line|route|domain|address)\s*[:=(]\s*["']([^"']{1,240})["']/gi;
   let m;
   while ((m = re.exec(source)) !== null && urls.length < 12) {
     const url = resolveReleaseResource(m[1], pageURL);
     if (!url || urls.indexOf(url) !== -1) continue;
-    const pageOrigin = /^https:\\/\\/[^/]+/i.exec(pageURL);
+    const pageOrigin = /^https:\/\/[^/]+/i.exec(pageURL);
     if (pageOrigin && url.indexOf(pageOrigin[0] + '/') !== 0) continue;
-    if (/\\.(?:js|css|png|jpe?g|svg|woff2?)(?:[?#]|$)/i.test(url)) continue;
+    if (/\.(?:js|css|png|jpe?g|svg|woff2?)(?:[?#]|$)/i.test(url)) continue;
     urls.push(url);
   }
   return urls;
