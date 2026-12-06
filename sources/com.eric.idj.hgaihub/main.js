@@ -187,6 +187,16 @@ function releaseResources(body, pageURL) {
   return urls;
 }
 
+function releaseInlineScripts(body) {
+  const scripts = [];
+  const re = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = re.exec(String(body || ''))) !== null && scripts.length < 8) {
+    if (clean(m[1])) scripts.push(m[1]);
+  }
+  return scripts;
+}
+
 function releaseConfigEndpoints(scriptBody, pageURL) {
   const source = String(scriptBody || '');
   const urls = [];
@@ -220,6 +230,22 @@ async function discoverHosts() {
         collectHosts(pageBody, found);
         // hgdja1.com 的线路区域由前端异步加载；仅扫描发布页同源脚本/配置接口。
         if (!found.length) {
+          const inlineScripts = releaseInlineScripts(pageBody);
+          for (let i = 0; i < inlineScripts.length && !found.length; i++) {
+            const endpoints = releaseConfigEndpoints(inlineScripts[i], page.url);
+            for (let e = 0; e < endpoints.length && !found.length; e++) {
+              try {
+                const config = await host.http.request({
+                  url: endpoints[e],
+                  headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json,text/plain,*/*' },
+                  timeout: 5000
+                });
+                if (config && config.status >= 200 && config.status < 300) {
+                  collectHosts(config.body, found);
+                }
+              } catch (ignored) {}
+            }
+          }
           const assets = releaseResources(pageBody, page.url);
           for (let a = 0; a < assets.length && !found.length; a++) {
             try {
