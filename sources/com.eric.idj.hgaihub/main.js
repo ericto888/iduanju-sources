@@ -227,12 +227,13 @@ async function discoverHosts() {
       const res = await host.http.request({ url: page.url, headers: headers, timeout: 5000 });
       if (res && res.status >= 200 && res.status < 300) {
         const pageBody = String(res.body || '');
+        const releasePageURL = res.url || page.url;
         collectHosts(pageBody, found);
         // hgdja1.com 的线路区域由前端异步加载；仅扫描发布页同源脚本/配置接口。
         if (!found.length) {
           const inlineScripts = releaseInlineScripts(pageBody);
           for (let i = 0; i < inlineScripts.length && !found.length; i++) {
-            const endpoints = releaseConfigEndpoints(inlineScripts[i], page.url);
+            const endpoints = releaseConfigEndpoints(inlineScripts[i], releasePageURL);
             for (let e = 0; e < endpoints.length && !found.length; e++) {
               try {
                 const config = await host.http.request({
@@ -246,7 +247,7 @@ async function discoverHosts() {
               } catch (ignored) {}
             }
           }
-          const assets = releaseResources(pageBody, page.url);
+          const assets = releaseResources(pageBody, releasePageURL);
           for (let a = 0; a < assets.length && !found.length; a++) {
             try {
               const asset = await host.http.request({
@@ -258,7 +259,7 @@ async function discoverHosts() {
               const assetBody = String(asset.body || '');
               collectHosts(assetBody, found);
               if (!found.length) {
-                const endpoints = releaseConfigEndpoints(assetBody, page.url);
+                const endpoints = releaseConfigEndpoints(assetBody, releasePageURL);
                 for (let e = 0; e < endpoints.length && !found.length; e++) {
                   try {
                     const config = await host.http.request({
@@ -286,6 +287,7 @@ async function discoverHosts() {
         if (full && full.status >= 200 && full.status < 300) collectHosts(full.body, found);
       }
       if (found.length) break;
+      host.log('发布页未提取到已授权的站点域名：' + page.url);
     } catch (e) {
       host.log('发布页不可用：' + page.url);
     }
