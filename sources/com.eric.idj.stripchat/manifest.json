@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "com.eric.idj.stripchat",
+  "name": "StripChat",
+  "version": "1.0.0",
+  "author": {
+    "name": "Eric",
+    "contact": "https://github.com/ericto888/iduanju-sources"
+  },
+  "description": "StripChat 公开直播插件，支持主播分类、搜索、详情及 HLS 多清晰度解析。",
+  "type": "video",
+  "adult": true,
+  "minAppVersion": "1.5",
+  "entry": "main.js",
+  "permissions": {
+    "http": ["stripchat.com", "*.stripchat.com", "edge-hls.doppiocdn.org"],
+    "media": ["img.doppiocdn.org", "*.doppiocdn.org"]
+  },
+  "update": {
+    "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.stripchat/manifest.json",
+    "channel": "stable"
+  },
+  "capabilities": ["home", "category", "search", "detail", "play"]
+}
