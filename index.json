@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Eric的站源商店",
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-11-30",
   "categories": [
     {
       "id": "video",
@@ -22,23 +22,12 @@
   ],
   "plugins": [
     {
-      "id": "com.iduanju.hongguo",
-      "name": "红果短剧",
-      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.iduanju.hongguo/manifest.json",
-      "type": "shortdrama",
-      "adult": false,
-      "version": "2.0.9",
-      "description": "红果短剧上游 2.0.9 适配版；复用原生首页样式、详情页与播放器，修复旧版播放解析。",
-      "category": "shortdrama",
-      "author": "Eric"
-    },
-    {
       "id": "com.eric.idj.huanggua",
       "name": "黄瓜短剧",
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.huanggua/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.4.13",
+      "version": "1.4.12",
       "description": "黄瓜短剧：保留官网分类、首页 TOP5 轮播及播放功能，修正竖版海报显示比例。",
       "category": "shortdrama",
       "author": "Eric"
@@ -49,8 +38,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.hgaihub/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.3.13",
-      "description": "黄瓜 AI 短剧：新增 hgdja1.com 最新地址获取入口，保留 hgaihub.com 与 hgdja4.com 回退；保留 TOP5 精选、分类货架及竖版海报。",
+      "version": "1.3.11",
+      "description": "黄瓜 AI 短剧：恢复都市、熟女、乱伦、绿帽、逆袭热门标签，保留 TOP5 精选、分类货架及竖版海报；封面改用页面真实图床地址并交给宿主 AES 原生解密，修复新剧封面 503 与解码失败。",
       "category": "shortdrama",
       "author": "Eric"
     },
@@ -63,7 +52,7 @@
       "description": "XVideos：新增分类浏览，分类置于上月最佳之后；保留多清晰度线路解析。",
       "category": "video",
       "author": "Eric",
-      "version": "1.0.13"
+      "version": "1.0.11"
     },
     {
       "id": "com.eric.idj.yeguodj",
@@ -71,31 +60,9 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.yeguodj/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "0.4.14",
+      "version": "0.4.8",
       "description": "野果短剧：支持 AES 封面解密，修正竖版海报显示比例。",
       "category": "shortdrama",
-      "author": "Eric"
-    },
-    {
-      "id": "com.eric.idj.footballlive",
-      "name": "足球直播",
-      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
-      "type": "live",
-      "adult": false,
-      "version": "0.9.17",
-      "description": "足球直播：统一球队中文别名归一化；88 支持中文队名单队+同日开球时间匹配；JRS、咪咕匹配逻辑保持独立。",
-      "category": "live",
-      "author": "Eric"
-    },
-    {
-      "id": "com.eric.idj.stripchat",
-      "name": "StripChat",
-      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.stripchat/manifest.json",
-      "type": "video",
-      "adult": true,
-      "version": "1.0.0",
-      "description": "StripChat 公开直播插件，支持主播分类、搜索、详情及 HLS 多清晰度解析。",
-      "category": "video",
       "author": "Eric"
     }
   ]
