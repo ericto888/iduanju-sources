@@ -103,7 +103,7 @@ async function findModel(username) {
   }
   return null;
 }
-function qualityOf(line) { const m = /RESOLUTION=\\d+x(\\d+)/i.exec(line); return m ? number(m[1], 0) : 0; }
+function qualityOf(line) { const m = /RESOLUTION=\d+x(\d+)/i.exec(line); return m ? number(m[1], 0) : 0; }
 function withKey(url) {
   const value = str(url);
   if (!value) return "";
@@ -111,7 +111,7 @@ function withKey(url) {
   return clean + (clean.includes("?") ? "&" : "?") + "psch=v2&pkey=B0p93vi8Uj6AYyZb";
 }
 function parseVariants(body) {
-  const lines = str(body).split(/\\r?\\n/), out = [];
+  const lines = str(body).split("\n"), out = [];
   let pending = "";
   for (const raw of lines) {
     const line = raw.trim();
@@ -120,7 +120,7 @@ function parseVariants(body) {
     if (pending) {
       let url = line;
       if (url.startsWith("/")) url = CDN_MASTER + url;
-      else if (!/^https?:\\/\\//i.test(url)) url = CDN_MASTER + "/hls/" + url;
+      else if (url.indexOf("://") < 0) url = CDN_MASTER + "/hls/" + url;
       out.push({ url: withKey(url), quality: qualityOf(pending) });
       pending = "";
     }
