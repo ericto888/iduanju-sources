@@ -578,8 +578,8 @@ export default {
     const vid = parts[0];
     const ep = Math.max(1, parseInt(parts[1], 10) || 1);
     if (!/^\d+$/.test(vid)) throw host.error('E_PARSE', '无效的剧集 id');
-    // 每次播放前都读一次地址发布页，把当前最新域名更新进备用列表。
-    await discoverHosts();
+    // 先使用已缓存的有效入口直接解析播放地址；只有缓存入口全部失败时，
+    // fetchPage() 才会读取地址发布页并更新备用域名，避免每次播放都等待发布页脚本/统计接口。
     const res = await fetchPage(ep === 1 ? '/video/' + vid + '/' : '/video/' + vid + '/ep-' + ep + '/');
     const data = initialData(res.body);
     let url = data ? absolute(data.videoSrc) : '';
