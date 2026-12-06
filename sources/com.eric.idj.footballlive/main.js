@@ -1730,6 +1730,7 @@ const TEAM_MATCH_ALIASES = {
   "1koln": "koln",
   "cologne": "koln",
   "埃尔弗斯贝格": "elversberg",
+  "埃尔沃斯贝格": "elversberg",
   "vfbstuttgart": "stuttgart",
   "07elversberg": "elversberg",
   "sv07elversberg": "elversberg",
@@ -2196,7 +2197,8 @@ const FIVE_LEAGUE_TEAM_NAME_ALIASES = {
   "elversberg": [
     "SV Elversberg",
     "Elversberg",
-    "埃尔弗斯贝格"
+    "埃尔弗斯贝格",
+    "埃尔沃斯贝格"
   ],
   "unionberlin": [
     "1. FC Union Berlin",
