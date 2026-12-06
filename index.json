@@ -86,6 +86,17 @@
       "description": "插件统一维护联赛与球队中文名称、简称、别名和地区配置；ESPN 为唯一赛事事实来源。",
       "category": "live",
       "author": "Eric"
+    },
+    {
+      "id": "com.eric.idj.stripchat",
+      "name": "StripChat",
+      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.stripchat/manifest.json",
+      "type": "video",
+      "adult": true,
+      "version": "1.0.0",
+      "description": "StripChat 公开直播插件，支持主播分类、搜索、详情及 HLS 多清晰度解析。",
+      "category": "video",
+      "author": "Eric"
     }
   ]
 }
