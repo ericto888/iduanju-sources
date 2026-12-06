@@ -49,8 +49,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.hgaihub/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.3.12",
-      "description": "黄瓜 AI 短剧：恢复都市、熟女、乱伦、绿帽、逆袭热门标签，保留 TOP5 精选、分类货架及竖版海报；封面改用页面真实图床地址并交给宿主 AES 原生解密，修复新剧封面 503 与解码失败。",
+      "version": "1.3.13",
+      "description": "黄瓜 AI 短剧：新增 hgdja1.com 最新地址获取入口，保留 hgaihub.com 与 hgdja4.com 回退；保留 TOP5 精选、分类货架及竖版海报。",
       "category": "shortdrama",
       "author": "Eric"
     },
