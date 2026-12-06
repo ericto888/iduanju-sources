@@ -3020,7 +3020,7 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
         const am = Number(a[1]) * 60 + Number(a[2]), bm = Number(b[1]) * 60 + Number(b[2]);
         const rawDiff = Math.abs(am - bm);
         kickoffDiff = Math.min(rawDiff, 1440 - rawDiff);
-        if (kickoffDiff <= 180) score += Math.max(0, 18 - Math.floor(kickoffDiff / 10));
+        if (kickoffDiff <= (teamHitCount === 1 ? 15 : 180)) score += Math.max(0, 18 - Math.floor(kickoffDiff / 10));
         else diag.kickoffMismatch++;
       }
     }
@@ -3093,7 +3093,7 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   });
   const best = candidates[0], second = candidates[1];
   if (second && second.source.id !== best.source.id &&
-      (second.score === best.score || (!best.dualTeam && best.score - second.score < 10))) {
+      (second.score === best.score || !best.dualTeam)) {
     diag.ambiguous = true; diag.reason = 'ambiguous-team-candidates';
     diag.candidateScores = candidates.slice(0, 5).map(function (item) {
       return { id: item.source.id, score: item.score, dualTeam: item.dualTeam,
