@@ -320,6 +320,40 @@ function initialData(body) {
   }
 }
 
+/**
+ * 2026-12 站点改为 playbackShell：详情页不再内联 videoSrc/epPlaySrcs，
+ * 播放地址改由 /api/videos/<id>/play?ep=<n>&playback_shell=1 返回。
+ * 返回 data 对象；接口结构或集号不匹配时抛 E_PARSE。
+ */
+async function authorizedPlayback(base, vid, ep, referer) {
+  const api = base + '/api/videos/' + encodeURIComponent(vid) + '/play?ep=' + encodeURIComponent(ep) +
+    '&page_texts=0&playback_shell=1';
+  const res = await host.http.request({
+    url: api,
+    headers: {
+      'User-Agent': USER_AGENT,
+      Referer: referer || (base + '/video/' + vid + '/ep-' + ep + '/'),
+      Accept: 'application/json, text/plain, */*',
+      'Accept-Language': 'zh-CN,zh;q=0.9'
+    },
+    timeout: 12000
+  });
+  if (!res || res.status < 200 || res.status >= 300) {
+    throw host.error('E_HTTP', '取流接口返回 HTTP ' + (res ? res.status : 0));
+  }
+  let body;
+  try {
+    body = JSON.parse(String(res.body || ''));
+  } catch (e) {
+    throw host.error('E_PARSE', '取流接口返回的不是 JSON，站点结构可能已更新');
+  }
+  const data = body && body.data ? body.data : body;
+  if (!data || Number(data.ep_num) !== Number(ep) || !data.video_url) {
+    throw host.error('E_PARSE', '取流接口没有返回当前集的播放地址，站点结构可能已更新');
+  }
+  return data;
+}
+
 function episodeTotal(data, body) {
   let total = 0;
   function consider(key) {
@@ -468,17 +502,34 @@ export default {
     if (!/^\d+$/.test(vid)) throw host.error('E_PARSE', '无效的剧集 id');
     // 每次播放前都读一次地址发布页，把当前最新域名更新进备用列表。
     await discoverHosts();
-    const res = await fetchPage(ep === 1 ? '/video/' + vid + '/' : '/video/' + vid + '/ep-' + ep + '/');
+    const pagePath = ep === 1 ? '/video/' + vid + '/' : '/video/' + vid + '/ep-' + ep + '/';
+    const res = await fetchPage(pagePath);
     const data = initialData(res.body);
     let url = data ? absolute(data.videoSrc) : '';
     if (!url && data && data.epPlaySrcs) url = absolute(data.epPlaySrcs[String(ep)]);
+    let cdnHeaders = {};
+    if (!url && data && data.playbackShell) {
+      const authorized = await authorizedPlayback(res.base, vid, ep, res.url || (res.base + pagePath));
+      url = absolute(authorized.video_url);
+      const cdn = authorized.video_cdn_header || {};
+      const authKey = clean(cdn.authKey);
+      const authValue = clean(cdn.authValue);
+      const app = clean(cdn.app);
+      if ((cdn.m3u8Enabled || cdn.otherEnabled) && authKey && authValue && app &&
+          authKey.toLowerCase() === 'x-cdn-auth') {
+        cdnHeaders = { [authKey]: authValue, 'x-cdn-app': app, Origin: res.base };
+      }
+    }
     if (!url) throw host.error('E_PARSE', '没有解析到播放地址，站点结构可能已更新');
     return {
       streams: [{
         name: '高清',
         url: url,
         format: /\.m3u8(?:[?#]|$)/i.test(url) ? 'hls' : 'mp4',
-        headers: { Referer: res.base + '/', 'User-Agent': USER_AGENT }
+        headers: Object.assign({
+          Referer: res.base + '/',
+          'User-Agent': USER_AGENT
+        }, cdnHeaders)
       }]
     };
   }
