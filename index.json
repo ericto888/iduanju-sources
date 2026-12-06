@@ -49,8 +49,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.hgaihub/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.3.13",
-      "description": "黄瓜 AI 短剧：新增 hgdja1.com 最新地址获取入口，保留 hgaihub.com 与 hgdja4.com 回退；保留 TOP5 精选、分类货架及竖版海报。",
+      "version": "1.3.14",
+      "description": "黄瓜 AI 短剧：解析 hgdja1.com 发布页动态脚本及线路配置，保留旧站回退、TOP5 精选、分类货架及竖版海报。",
       "category": "shortdrama",
       "author": "Eric"
     },
