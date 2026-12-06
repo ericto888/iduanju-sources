@@ -8,7 +8,7 @@ const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
 const MIRRORS_KEY = 'mirrors';
 const HOST_KEY = 'host';
 const RELEASE_PAGES = [
-  // hgdja1.com 是新增的最新地址中转入口，优先读取；原发布页继续保留作回退。
+  // 新增 hgdja1 地址发布页作为首选；其本身不是播放镜像域名。
   { url: 'https://hgdja1.com/' },
   // hgdja4 的 go-home 支持 Range，域名在页面末尾，只取尾部可省流量。
   { url: 'https://hgdja4.com/go-home/', tail: 65536 },
@@ -16,7 +16,7 @@ const RELEASE_PAGES = [
   { url: 'https://hgdja4.com/' }
 ];
 // 发布页里这些是跳转/统计/图床/旧站域名，不能当站点入口。
-const EXCLUDED_HOST_RE = /(^|\.)(gmail\.com|x\.com|gitlab\.com|googletagmanager\.com|telegram\.org|t\.me|mmgbaa\.cn|hgdju\.com|hgdja1\.com|hgdja4\.com|0v2zng-t1t1\.icu)$/i;
+const EXCLUDED_HOST_RE = /(^|\.)(gmail\.com|x\.com|gitlab\.com|googletagmanager\.com|telegram\.org|t\.me|mmgbaa\.cn|hgdju\.com|hgdja[0-9]*\.com|0v2zng-t1t1\.icu)$/i;
 
 const CATEGORIES = [
   { id: 'newest', name: '最新上新' , group: '栏目' },
@@ -139,78 +139,20 @@ async function requestPage(base, path, timeout) {
   return { body: body, url: res.url || url, base: base };
 }
 
-/** 从发布页 HTML/JSON/脚本内容里收集已声明权限的站点域名。 */
+/** 从发布页 HTML 里收集声明过权限的站点域名。 */
 function collectHosts(body, found) {
-  // 同时支持完整 URL、协议相对 URL，以及 JSON 中单独列出的域名。
-  const re = /(?:(?:https?:)?\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::\d+)?(?:[/:?#][^\s"'<>\\]*)?/gi;
+  const re = /https?:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[/:?#][^\s"'<>\\]*)?/gi;
   let m;
   while ((m = re.exec(String(body || ''))) !== null) {
-    const name = String(m[1] || '').toLowerCase().replace(/\.$/, '');
+    const dm = /^https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/i.exec(m[0].replace(/\\\//g, '/'));
+    if (!dm) continue;
+    const name = dm[1].toLowerCase();
     const base = 'https://' + name;
-    if (!name || EXCLUDED_HOST_RE.test(name) || base === ORIGIN || found.indexOf(base) !== -1) continue;
-    // 不采纳邮箱、统计域名或未在 manifest 中声明权限的任意外部域名。
+    if (EXCLUDED_HOST_RE.test(name) || base === ORIGIN || found.indexOf(base) !== -1) continue;
     if (!host.http.allowed(base + '/')) continue;
     found.push(base);
   }
   return found;
-}
-
-function resolveReleaseResource(raw, pageURL) {
-  const value = clean(raw).replace(/\\\//g, '/');
-  if (!value || /^(?:data:|blob:|javascript:|mailto:)/i.test(value)) return '';
-  if (/^https?:\/\//i.test(value)) return value;
-  if (value.indexOf('//') === 0) return 'https:' + value;
-  const origin = /^https:\/\/[^/]+/i.exec(pageURL);
-  if (!origin) return '';
-  if (value.charAt(0) === '/') return origin[0] + value;
-  return origin[0] + '/' + value.replace(/^\.\//, '');
-}
-
-/** 从发布页脚本及脚本中声明的同源配置接口读取动态线路配置。 */
-function releaseResources(body, pageURL) {
-  const source = String(body || '');
-  const urls = [];
-  function add(raw) {
-    const url = resolveReleaseResource(raw, pageURL);
-    if (!url || urls.indexOf(url) !== -1) return;
-    // 仅访问发布页自身的脚本/配置接口，不跟随页面注入的第三方请求。
-    const pageOrigin = /^https:\/\/[^/]+/i.exec(pageURL);
-    if (pageOrigin && url.indexOf(pageOrigin[0] + '/') !== 0) return;
-    urls.push(url);
-  }
-  let m;
-  const scriptRe = /<script\b[^>]*?\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi;
-  while ((m = scriptRe.exec(source)) !== null && urls.length < 8) add(m[1]);
-  // 兼容以 iframe 或 data/config JSON 文件承载线路数据的发布页。
-  const resourceRe = /<(?:iframe|link)\b[^>]*?(?:\bsrc|\bhref)\s*=\s*["']([^"']*(?:config|line|route|domain|address)[^"']*)["'][^>]*>/gi;
-  while ((m = resourceRe.exec(source)) !== null && urls.length < 8) add(m[1]);
-  return urls;
-}
-
-function releaseInlineScripts(body) {
-  const scripts = [];
-  const re = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
-  let m;
-  while ((m = re.exec(String(body || ''))) !== null && scripts.length < 8) {
-    if (clean(m[1])) scripts.push(m[1]);
-  }
-  return scripts;
-}
-
-function releaseConfigEndpoints(scriptBody, pageURL) {
-  const source = String(scriptBody || '');
-  const urls = [];
-  const re = /(?:fetch|axios\.(?:get|post)|url|api|config|line|route|domain|address)\s*[:=(]\s*["']([^"']{1,240})["']/gi;
-  let m;
-  while ((m = re.exec(source)) !== null && urls.length < 12) {
-    const url = resolveReleaseResource(m[1], pageURL);
-    if (!url || urls.indexOf(url) !== -1) continue;
-    const pageOrigin = /^https:\/\/[^/]+/i.exec(pageURL);
-    if (pageOrigin && url.indexOf(pageOrigin[0] + '/') !== 0) continue;
-    if (/\.(?:js|css|png|jpe?g|svg|woff2?)(?:[?#]|$)/i.test(url)) continue;
-    urls.push(url);
-  }
-  return urls;
 }
 
 /**
@@ -225,58 +167,7 @@ async function discoverHosts() {
       const headers = { 'User-Agent': USER_AGENT, 'Accept-Language': 'zh-CN,zh;q=0.9' };
       if (page.tail) headers.Range = 'bytes=-' + page.tail;
       const res = await host.http.request({ url: page.url, headers: headers, timeout: 5000 });
-      if (res && res.status >= 200 && res.status < 300) {
-        const pageBody = String(res.body || '');
-        const releasePageURL = res.url || page.url;
-        collectHosts(pageBody, found);
-        // hgdja1.com 的线路区域由前端异步加载；仅扫描发布页同源脚本/配置接口。
-        if (!found.length) {
-          const inlineScripts = releaseInlineScripts(pageBody);
-          for (let i = 0; i < inlineScripts.length && !found.length; i++) {
-            const endpoints = releaseConfigEndpoints(inlineScripts[i], releasePageURL);
-            for (let e = 0; e < endpoints.length && !found.length; e++) {
-              try {
-                const config = await host.http.request({
-                  url: endpoints[e],
-                  headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json,text/plain,*/*' },
-                  timeout: 5000
-                });
-                if (config && config.status >= 200 && config.status < 300) {
-                  collectHosts(config.body, found);
-                }
-              } catch (ignored) {}
-            }
-          }
-          const assets = releaseResources(pageBody, releasePageURL);
-          for (let a = 0; a < assets.length && !found.length; a++) {
-            try {
-              const asset = await host.http.request({
-                url: assets[a],
-                headers: { 'User-Agent': USER_AGENT, 'Accept-Language': 'zh-CN,zh;q=0.9' },
-                timeout: 5000
-              });
-              if (!asset || asset.status < 200 || asset.status >= 300) continue;
-              const assetBody = String(asset.body || '');
-              collectHosts(assetBody, found);
-              if (!found.length) {
-                const endpoints = releaseConfigEndpoints(assetBody, releasePageURL);
-                for (let e = 0; e < endpoints.length && !found.length; e++) {
-                  try {
-                    const config = await host.http.request({
-                      url: endpoints[e],
-                      headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json,text/plain,*/*' },
-                      timeout: 5000
-                    });
-                    if (config && config.status >= 200 && config.status < 300) {
-                      collectHosts(config.body, found);
-                    }
-                  } catch (ignored) {}
-                }
-              }
-            } catch (ignored) {}
-          }
-        }
-      }
+      if (res && res.status >= 200 && res.status < 300) collectHosts(res.body, found);
       // Range 被忽略或页面改版导致尾部没有域名时，完整再取一次。
       if (!found.length && page.tail) {
         const full = await host.http.request({
@@ -287,7 +178,6 @@ async function discoverHosts() {
         if (full && full.status >= 200 && full.status < 300) collectHosts(full.body, found);
       }
       if (found.length) break;
-      host.log('发布页未提取到已授权的站点域名：' + page.url);
     } catch (e) {
       host.log('发布页不可用：' + page.url);
     }
@@ -578,8 +468,8 @@ export default {
     const vid = parts[0];
     const ep = Math.max(1, parseInt(parts[1], 10) || 1);
     if (!/^\d+$/.test(vid)) throw host.error('E_PARSE', '无效的剧集 id');
-    // 先使用已缓存的有效入口直接解析播放地址；只有缓存入口全部失败时，
-    // fetchPage() 才会读取地址发布页并更新备用域名，避免每次播放都等待发布页脚本/统计接口。
+    // 每次播放前都读一次地址发布页，把当前最新域名更新进备用列表。
+    await discoverHosts();
     const res = await fetchPage(ep === 1 ? '/video/' + vid + '/' : '/video/' + vid + '/ep-' + ep + '/');
     const data = initialData(res.body);
     let url = data ? absolute(data.videoSrc) : '';
