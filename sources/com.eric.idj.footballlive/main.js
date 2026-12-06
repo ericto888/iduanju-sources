@@ -1455,7 +1455,9 @@ const TEAM_CHINESE_NAMES = {
   "parisfc": "巴黎FC",
   "troyes": "特鲁瓦",
   "parisfootballclub": "巴黎FC",
-  "liaoningtieren": "辽宁铁人"
+  "liaoningtieren": "辽宁铁人",
+  "newenglandrevolution": "新英格兰革命",
+  "columbuscrew": "哥伦布机员"
 };
 const TEAM_MATCH_ALIASES = {
   "staderennais": "rennes",
@@ -1761,7 +1763,14 @@ const TEAM_MATCH_ALIASES = {
   "estactroyes": "troyes",
   "辽宁铁人": "liaoningtieren",
   "liaoning": "liaoningtieren",
-  "liaoningtierenfc": "liaoningtieren"
+  "liaoningtierenfc": "liaoningtieren",
+  "newenglandrevolution": "newenglandrevolution",
+  "newengland": "newenglandrevolution",
+  "newenglandrev": "newenglandrevolution",
+  "新英格兰革命": "newenglandrevolution",
+  "columbuscrew": "columbuscrew",
+  "columbus": "columbuscrew",
+  "哥伦布机员": "columbuscrew"
 };
 const FIVE_LEAGUE_TEAM_NAME_ALIASES = {
   "arsenal": [
@@ -2294,6 +2303,17 @@ const FIVE_LEAGUE_TEAM_NAME_ALIASES = {
     "Stade Brestois",
     "Brest",
     "布雷斯特"
+  ],
+  "newenglandrevolution": [
+    "New England Revolution",
+    "New England",
+    "New England Rev",
+    "新英格兰革命"
+  ],
+  "columbuscrew": [
+    "Columbus Crew",
+    "Columbus",
+    "哥伦布机员"
   ]
 };
 const TEAM_CHINESE_TO_KEY = Object.create(null);
