@@ -320,71 +320,6 @@ function initialData(body) {
   }
 }
 
-
-function normalizeStreamUrl(value) {
-  let u = clean(value).replace(/\\\//g, '/').replace(/&amp;/g, '&').replace(/\\u0026/gi, '&');
-  if (!u) return '';
-  if (u.indexOf('//') === 0) u = 'https:' + u;
-  return /^https?:\/\//i.test(u) ? u : '';
-}
-
-function streamScore(url, key) {
-  const u = String(url || '').toLowerCase();
-  const k = String(key || '').toLowerCase();
-  if (/\.(?:m3u8|mp4|m4v|mov)(?:[?#]|$)/i.test(u)) return 120;
-  if (/(?:play|video|stream|source|hls|mp4|m3u8|src|url)/i.test(k) && /(?:m3u8|mp4|video|stream)/i.test(u)) return 70;
-  return 0;
-}
-
-function findStreamInValue(value, key, depth, seen) {
-  if (depth > 9 || value == null) return null;
-  if (typeof value === 'string') {
-    const u = normalizeStreamUrl(value);
-    const score = streamScore(u, key);
-    return score ? { url: u, score: score } : null;
-  }
-  if (typeof value !== 'object' || seen.indexOf(value) !== -1) return null;
-  seen.push(value);
-  let best = null;
-  const keys = Object.keys(value);
-  for (let i = 0; i < keys.length; i++) {
-    const found = findStreamInValue(value[keys[i]], keys[i], depth + 1, seen);
-    if (found && (!best || found.score > best.score)) best = found;
-  }
-  return best;
-}
-
-function extractStreamUrl(data, body) {
-  if (data) {
-    const direct = absolute(data.videoSrc) || absolute(data.video_url)
-      || absolute(data.playUrl) || absolute(data.play_url) || absolute(data.src);
-    if (direct) return direct;
-    const nested = findStreamInValue(data, '', 0, []);
-    if (nested) return nested.url;
-  }
-  const html = String(body || '');
-  const scripts = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
-  let sm;
-  while ((sm = scripts.exec(html)) !== null) {
-    const raw = String(sm[1] || '').trim();
-    if (!raw) continue;
-    try {
-      const parsed = JSON.parse(raw);
-      const found = findStreamInValue(parsed, '', 0, []);
-      if (found) return found.url;
-    } catch (e) {}
-    const decoded = raw.replace(/\\\//g, '/').replace(/&amp;/g, '&');
-    const match = /(https?:\/\/[^\s"'<>\\]+?\.(?:m3u8|mp4|m4v|mov)(?:\?[^\s"'<>\\]*)?)/i.exec(decoded);
-    if (match) return normalizeStreamUrl(match[1]);
-  }
-  const videoMatch = /<(?:source|video)\b[^>]*\bsrc=["']([^"']+)["']/i.exec(html);
-  if (videoMatch) {
-    const u = absolute(videoMatch[1]);
-    if (u && streamScore(u, 'src')) return u;
-  }
-  return '';
-}
-
 function episodeTotal(data, body) {
   let total = 0;
   function consider(key) {
@@ -537,11 +472,7 @@ export default {
     const data = initialData(res.body);
     let url = data ? absolute(data.videoSrc) : '';
     if (!url && data && data.epPlaySrcs) url = absolute(data.epPlaySrcs[String(ep)]);
-    if (!url) url = extractStreamUrl(data, res.body);
-    if (!url) {
-      host.log('播放地址解析失败：video=' + vid + ' ep=' + ep + ' initialData=' + !!data + ' page=' + (res.url || ''));
-      throw host.error('E_PARSE', '未找到有效的视频流地址；已检查内嵌数据、播放器 JSON 与 video/source 标签');
-    }
+    if (!url) throw host.error('E_PARSE', '没有解析到播放地址，站点结构可能已更新');
     return {
       streams: [{
         name: '高清',
