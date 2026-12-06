@@ -2997,6 +2997,7 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
     const apiHomeToHome = sameTeamNameInCompetition(apiHomeChinese, source.home, apiCompetition, sourceCompetition);
     const apiHomeToAway = sameTeamNameInCompetition(apiHomeChinese, source.away, apiCompetition, sourceCompetition);
     const apiAwayToHome = sameTeamNameInCompetition(apiAwayChinese, source.home, apiCompetition, sourceCompetition);
+    const apiAwayToAway = sameTeamNameInCompetition(apiAwayChinese, source.away, apiCompetition, sourceCompetition);
     const homeHit = apiHomeToHome || apiHomeToAway, awayHit = apiAwayToHome || apiAwayToAway;
     const dualTeam = homeHit && awayHit, direct = dualTeam && apiHomeToHome && apiAwayToAway;
     const teamHitCount = dualTeam ? 2 : (homeHit || awayHit ? 1 : 0);
@@ -3110,7 +3111,7 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   diag.timeDeltaMinutes = best.timezoneDateFallback ? null : best.kickoffDiff;
   diag.dateDeltaDays = best.dayDiff;
   diag.shiftedDateMatch = !!best.shiftedDateMatch;
-  diag.timeWindowMinutes = 180;
+  diag.timeWindowMinutes = best.dualTeam ? 180 : 15;
   diag.timezoneDateFallback = !!best.timezoneDateFallback;
   return best.source;
 }
