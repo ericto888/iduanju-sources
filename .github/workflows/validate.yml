@@ -26,6 +26,8 @@ jobs:
         run: node --check sources/com.eric.idj.yeguodj/main.js
       - name: Syntax-check Football Live source
         run: node --check sources/com.eric.idj.footballlive/main.js
+      - name: Syntax-check StripChat source
+        run: node --check sources/com.eric.idj.stripchat/main.js
       - name: Test XVideos stream extraction
         run: node --test tests/xvideos.test.mjs
       - name: Test Football Live source matching
