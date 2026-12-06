@@ -82,8 +82,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.16",
-      "description": "足球直播：88 支持中文队名单队+同日开球时间匹配；JRS、咪咕匹配逻辑保持独立。",
+      "version": "0.9.17",
+      "description": "足球直播：统一球队中文别名归一化；88 支持中文队名单队+同日开球时间匹配；JRS、咪咕匹配逻辑保持独立。",
       "category": "live",
       "author": "Eric"
     },
