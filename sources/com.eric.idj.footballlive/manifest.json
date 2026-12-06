@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.9.13",
+  "version": "0.9.14",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "首页可批量读取插件内球队中文映射；ESPN 为唯一赛事事实来源，球队中文名由插件统一维护，并用于 JRS、88 与咪咕站源匹配。",
+  "description": "插件统一维护联赛与球队中文名称、简称、别名和地区配置；ESPN 为唯一赛事事实来源。",
   "type": "live",
   "adult": false,
   "minAppVersion": "1.6",
@@ -53,7 +53,8 @@
     "matchEvent",
     "getChannels",
     "resolve",
-    "getStatus"
+    "getStatus",
+    "getLeagueCatalog"
   ],
   "settings": [
     {
