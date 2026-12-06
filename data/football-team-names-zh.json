@@ -714,7 +714,8 @@
     "哥伦布机员": "columbuscrew",
     "vfbstuttgart": "stuttgart",
     "07elversberg": "elversberg",
-    "sv07elversberg": "elversberg"
+    "sv07elversberg": "elversberg",
+    "埃尔沃斯贝格": "elversberg"
   },
   "fiveLeagueAliases": {
     "arsenal": [
@@ -1137,7 +1138,8 @@
     "elversberg": [
       "SV Elversberg",
       "Elversberg",
-      "埃尔弗斯贝格"
+      "埃尔弗斯贝格",
+      "埃尔沃斯贝格"
     ],
     "unionberlin": [
       "1. FC Union Berlin",
