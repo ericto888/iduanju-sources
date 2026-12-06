@@ -93,9 +93,11 @@ function parseProfile(html, username) {
   return model.id > 0 ? model : null;
 }
 async function findModel(username) {
-  const profile = await request(BASE + "/" + encodeURIComponent(username), REFERER, 25000);
-  const model = parseProfile(profile.body, username);
-  if (model) return model;
+  try {
+    const profile = await request(BASE + "/" + encodeURIComponent(username), REFERER, 25000);
+    const model = parseProfile(profile.body, username);
+    if (model) return model;
+  } catch (_) { /* Fall back to public catalogue lookup. */ }
   for (const category of CATEGORIES) {
     const list = await flatList(category.id, 0);
     const found = list.models.find(m => str(m.username).toLowerCase() === username.toLowerCase());
@@ -110,8 +112,9 @@ function withKey(url) {
   const clean = value.replace(/[?&]psch=[^&]*/g, "").replace(/[?&]pkey=[^&]*/g, "");
   return clean + (clean.includes("?") ? "&" : "?") + "psch=v2&pkey=B0p93vi8Uj6AYyZb";
 }
-function parseVariants(body) {
+function parseVariants(body, masterURL) {
   const lines = str(body).split("\n"), out = [];
+  const baseDirectory = masterURL.slice(0, masterURL.lastIndexOf("/") + 1);
   let pending = "";
   for (const raw of lines) {
     const line = raw.trim();
@@ -120,7 +123,7 @@ function parseVariants(body) {
     if (pending) {
       let url = line;
       if (url.startsWith("/")) url = CDN_MASTER + url;
-      else if (url.indexOf("://") < 0) url = CDN_MASTER + "/hls/" + url;
+      else if (url.indexOf("://") < 0) url = baseDirectory + url;
       out.push({ url: withKey(url), quality: qualityOf(pending) });
       pending = "";
     }
@@ -133,7 +136,7 @@ async function loadStreams(model) {
   const streamId = str(model.streamName || model.id).replace(/[^0-9A-Za-z_-]/g, "");
   if (!streamId) fail("E_PARSE", "StripChat 没有取得直播流标识");
   const masterURL = CDN_MASTER + "/hls/" + streamId + "/master/" + streamId + "_auto.m3u8?playlistType=standard";
-  const master = await request(masterURL, REFERER, 25000), variants = parseVariants(master.body);
+  const master = await request(masterURL, REFERER, 25000), variants = parseVariants(master.body, masterURL);
   if (!variants.length) fail("E_PARSE", "主播当前没有可用的直播清晰度");
   const streams = [];
   for (const variant of variants) {
