@@ -82,7 +82,7 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.14",
+      "version": "0.9.15",
       "description": "插件统一维护联赛与球队中文名称、简称、别名和地区配置；ESPN 为唯一赛事事实来源。",
       "category": "live",
       "author": "Eric"
