@@ -38,8 +38,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.hgaihub/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.3.18",
-      "description": "黄瓜 AI 短剧：适配 playbackShell 取流接口，修复详情页不再内联播放地址导致的 E_PARSE；保留 TOP5 精选、分类货架、竖版海报与封面解密。",
+      "version": "1.3.19",
+      "description": "黄瓜 AI 短剧：分类改为同一分组，首页使用轮播 + 分类货架抽屉式展示；适配 playbackShell 取流接口，修复 E_PARSE；保留竖版海报与封面解密。",
       "category": "shortdrama",
       "author": "Eric"
     },
