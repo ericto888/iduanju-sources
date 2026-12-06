@@ -8,7 +8,7 @@ const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
 const MIRRORS_KEY = 'mirrors';
 const HOST_KEY = 'host';
 const RELEASE_PAGES = [
-  // 新增 hgdja1 地址发布页作为首选；其本身不是播放镜像域名。
+  // hgdja1.com 是新增的最新地址中转入口，优先读取；原发布页继续保留作回退。
   { url: 'https://hgdja1.com/' },
   // hgdja4 的 go-home 支持 Range，域名在页面末尾，只取尾部可省流量。
   { url: 'https://hgdja4.com/go-home/', tail: 65536 },
@@ -16,7 +16,7 @@ const RELEASE_PAGES = [
   { url: 'https://hgdja4.com/' }
 ];
 // 发布页里这些是跳转/统计/图床/旧站域名，不能当站点入口。
-const EXCLUDED_HOST_RE = /(^|\.)(gmail\.com|x\.com|gitlab\.com|googletagmanager\.com|telegram\.org|t\.me|mmgbaa\.cn|hgdju\.com|hgdja[0-9]*\.com|0v2zng-t1t1\.icu)$/i;
+const EXCLUDED_HOST_RE = /(^|\.)(gmail\.com|x\.com|gitlab\.com|googletagmanager\.com|telegram\.org|t\.me|mmgbaa\.cn|hgdju\.com|hgdja1\.com|hgdja4\.com|0v2zng-t1t1\.icu)$/i;
 
 const CATEGORIES = [
   { id: 'newest', name: '最新上新' , group: '栏目' },
