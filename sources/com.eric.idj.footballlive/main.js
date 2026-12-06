@@ -3093,7 +3093,7 @@ function find88SourceMatch(apiMatch, sourceMatches, diagnostics) {
   });
   const best = candidates[0], second = candidates[1];
   if (second && second.source.id !== best.source.id &&
-      (second.score === best.score || !best.dualTeam)) {
+      (second.score === best.score || (best.direction !== 'no-team-match' && !best.dualTeam))) {
     diag.ambiguous = true; diag.reason = 'ambiguous-team-candidates';
     diag.candidateScores = candidates.slice(0, 5).map(function (item) {
       return { id: item.source.id, score: item.score, dualTeam: item.dualTeam,
