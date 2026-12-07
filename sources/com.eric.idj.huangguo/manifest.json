@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "id": "com.eric.idj.huangguo",
+  "name": "黄果短剧",
+  "version": "1.1.5",
+  "author": {
+    "name": "Eric",
+    "contact": "https://github.com/ericto888/iduanju-sources"
+  },
+  "description": "移植上游黄果短剧插件：AI 站、视频站与 App 源三路内容；修正封面图床识别并同时输出通用 transform 与上游 coverTransform。",
+  "type": "shortdrama",
+  "adult": true,
+  "minAppVersion": "1.5",
+  "entry": "main.js",
+  "permissions": {
+    "storage": true,
+    "cloudflare": true,
+    "http": [
+      "huangguoai.com",
+      "huangguoai.io",
+      "huangguoai.me",
+      "huangguoai.ai",
+      "*.adihsppe.cc",
+      "*.agdkczeyx.cc",
+      "*.ediayikma.cc",
+      "hgai12.com",
+      "huangguo.video",
+      "*.cloudfront.net",
+      "*.lkkwip.cn"
+    ],
+    "media": [
+      "*.tjyyjk.cn",
+      "*.qnlycc.cn",
+      "*.drleao.cn",
+      "*.lkkwip.cn",
+      "huangguo.video",
+      "*.cloudfront.net"
+    ]
+  },
+  "capabilities": [
+    "home",
+    "category",
+    "search",
+    "detail",
+    "play"
+  ],
+  "update": {
+    "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.huangguo/manifest.json",
+    "channel": "stable"
+  }
+}
