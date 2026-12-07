@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.huangguo",
   "name": "黄果短剧",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "移植上游黄果短剧插件：AI 站、视频站与 App 源三路内容；修正封面图床识别并同时输出通用 transform 与上游 coverTransform。",
+  "description": "移植上游黄果短剧插件：AI 站、视频站与 App 源三路内容；适配 pic.tukqxb.cn 与 /api/media/r2-image 新图床的 AES 封面解密。",
   "type": "shortdrama",
   "adult": true,
   "minAppVersion": "1.5",
@@ -24,6 +24,9 @@
       "*.agdkczeyx.cc",
       "*.ediayikma.cc",
       "hgai12.com",
+      "hgaihub.com",
+      "*.hgaihub.com",
+      "*.tukqxb.cn",
       "huangguo.video",
       "*.cloudfront.net",
       "*.lkkwip.cn"
@@ -32,6 +35,9 @@
       "*.tjyyjk.cn",
       "*.qnlycc.cn",
       "*.drleao.cn",
+      "*.tukqxb.cn",
+      "hgaihub.com",
+      "*.hgaihub.com",
       "*.lkkwip.cn",
       "huangguo.video",
       "*.cloudfront.net"

@@ -202,7 +202,9 @@ function remarksOf(total, finished) {
 function coverTransformFor(u) {
   const l = String(u || '').toLowerCase();
   // 黄果 AI 图床的 pic.drleao.cn / pic.qnlycc.cn 返回 AES-128-CBC NoPadding 密文。
-  if (/(?:^|[./])(?:drleao|qnlycc)\.cn(?:[/:?#]|$)/i.test(l)) {
+  // 2026-12 起新图床迁移到 pic.tukqxb.cn，以及同站的 /api/media/r2-image?ticket=...。
+  if (/(?:^|[./])(?:drleao|qnlycc|tukqxb)\.cn(?:[/:?#]|$)/i.test(l) ||
+      l.indexOf('/api/media/r2-image') >= 0) {
     return { type: 'aes', mode: 'cbc', key: 'f5d965df75336270', iv: '97b60394abc2fbe1', keyEncoding: 'utf8', padding: 'none' };
   }
   // App 源旧图床使用 XOR 头部混淆；保留原生解码参数。
