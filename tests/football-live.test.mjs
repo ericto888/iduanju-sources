@@ -12,8 +12,20 @@ const teamMapGeneratorPath = fileURLToPath(new URL("../scripts/build-football-te
 const teamMapData = JSON.parse(readFileSync(teamMapPath, "utf8"));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent, localizedLiveMatchInfo, localizeTeamsPayload },"
+  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isAllowedJrsDecodedMedia, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent, localizedLiveMatchInfo, localizeTeamsPayload },"
 );
+
+
+test("allows the observed JRS 123kq.live HLS CDN only in the decoded-JRS validation path", () => {
+  const api = loadPlugin();
+  const media = "https://newtc-qynamipull857xyz.123kq.live/live/index.m3u8?txsecret=secret&txtime=1796689906";
+  assert.equal(api.isAllowedJrsDecodedMedia(media), true);
+  assert.equal(api.isAllowedMediaHost("newtc-qynamipull857xyz.123kq.live"), false);
+  assert.equal(api.isAllowedJrsDecodedMedia("http://newtc-qynamipull857xyz.123kq.live/live/index.m3u8"), false);
+  assert.equal(api.isAllowedJrsDecodedMedia("https://123kq.live.evil.example/live/index.m3u8"), false);
+  assert.equal(api.isAllowedJrsDecodedMedia("https://evil123kq.live/live/index.m3u8"), false);
+  assert.equal(api.isAllowedJrsDecodedMedia("https://newtc-qynamipull857xyz.123kq.live/live/index.ts"), false);
+});
 
 function loadPlugin(settings = {}) {
   const context = {
