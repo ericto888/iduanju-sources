@@ -376,7 +376,7 @@ function aiRank(html, slug, base) {
     const id = hrefs[i][2];
     if (covers[id]) continue;
     const windowText = html.slice(hrefs[i].index, hrefs[i].index + 1200);
-    const c = groups('(https://pic\\.(?:drleao|qnlycc)\\.cn[^"\\s<>]+)', windowText);
+    const c = groups('(https://pic\\.[^"\\s<>]+)', windowText);
     if (c) covers[id] = c[1];
   }
   const scripts = all('<script[^>]*ld\\+json[^>]*>([\\s\\S]*?)</script>', html);
