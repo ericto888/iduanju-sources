@@ -488,7 +488,7 @@ function safeUrlShape(rawUrl) {
 }
 function isAllowedMediaHost(host) {
   const h = clean(host).toLowerCase();
-  // Exact hosts and the observed CDN subdomains (ooo0ooo.top / 71edge.com / jrs 直播 CDN).
+  // Exact hosts and observed CDN subdomains.
   return /(?:^|\.)ooo0ooo\.top$/.test(h) ||
     /(?:^|\.)71edge\.com$/.test(h) ||
     /(?:^|\.)njscwh\.com$/.test(h) ||
@@ -500,6 +500,14 @@ function isAllowedMediaHost(host) {
     /(?:^|\.)gkykp\.com$/.test(h) ||
     h === 'play.aarray.cn' || h === 'pul-tenm.gkykp.com';
 }
+function isAllowedJrsDecodedMedia(url) {
+  const value = clean(url);
+  // Only recognised sportsteam decode results may use this exception.
+  // Require HTTPS, an HLS path, and the observed 123kq.live domain suffix.
+  if (!/^https:\/\/[a-z0-9.-]+\//i.test(value) ||
+      !/\.m3u8(?:[?#]|$)/i.test(value)) return false;
+  return /(?:^|\.)123kq\.live$/.test(hostOf(value));
+}
 async function hlsFromLink(rawUrl) {
   let url = clean(rawUrl);
   if (!url) return null;
@@ -508,11 +516,11 @@ async function hlsFromLink(rawUrl) {
   if (/^http:\/\//i.test(url)) url = url.replace(/^http:/i, 'https:');
   if (!/^https:\/\//i.test(url)) return null;
 
-  function acceptedMedia(media, referer) {
+  function acceptedMedia(media, referer, allowJrsDecodedCdn) {
     const value = clean(media).split('#')[0].replace(/^http:\/\//i, 'https://');
     if (!/^https:\/\//i.test(value) || !/\.m3u8(?:[?#]|$)/i.test(value)) return null;
     const h = hostOf(value);
-    if (!isAllowedMediaHost(h)) return null;
+    if (!isAllowedMediaHost(h) && !(allowJrsDecodedCdn && isAllowedJrsDecodedMedia(value))) return null;
     return { url: value, referer: referer || ORIGIN + '/' };
   }
 
@@ -521,8 +529,15 @@ async function hlsFromLink(rawUrl) {
 
   const sports = await resolveSportsTeam(url);
   if (sports) {
-    const resolvedSports = acceptedMedia(sports.url, sports.referer);
-    if (resolvedSports) return resolvedSports;
+    // Keep the exception scoped to media decoded from a recognised sportsteam page.
+    // Direct URLs and 88-player wrappers continue using the global CDN allowlist.
+    const resolvedSports = acceptedMedia(sports.url, sports.referer, true);
+    if (resolvedSports) {
+      if (!isAllowedMediaHost(hostOf(sports.url))) {
+        host.log('足球直播：sportsteam 解密媒体命中 JRS 专用 CDN 规则：' + JSON.stringify(safeUrlShape(sports.url)));
+      }
+      return resolvedSports;
+    }
     host.log('足球直播：sportsteam 解密成功，但媒体地址未通过现有 CDN 白名单：' + JSON.stringify(safeUrlShape(sports.url)));
   }
 

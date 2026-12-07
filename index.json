@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Eric的站源商店",
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-08",
   "categories": [
     {
       "id": "video",
@@ -82,8 +82,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.17",
-      "description": "足球直播插件：统一球队中文别名归一化；88 支持中文队名单队+同日开球时间匹配，JRS 与咪咕独立匹配。",
+      "version": "0.9.18",
+      "description": "足球直播插件：修复 JRS 解密后 123kq.live HLS CDN 拦截；保留原公共 CDN 白名单与球队中文匹配。",
       "category": "live",
       "author": "Eric"
     },
