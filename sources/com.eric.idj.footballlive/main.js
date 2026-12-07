@@ -489,24 +489,24 @@ function safeUrlShape(rawUrl) {
 function isAllowedMediaHost(host) {
   const h = clean(host).toLowerCase();
   // Exact hosts and observed CDN subdomains.
-  return /(?:^|\\.)ooo0ooo\\.top$/.test(h) ||
-    /(?:^|\\.)71edge\\.com$/.test(h) ||
-    /(?:^|\\.)njscwh\\.com$/.test(h) ||
-    /(?:^|\\.)hztx2020\\.com$/.test(h) ||
+  return /(?:^|\.)ooo0ooo\.top$/.test(h) ||
+    /(?:^|\.)71edge\.com$/.test(h) ||
+    /(?:^|\.)njscwh\.com$/.test(h) ||
+    /(?:^|\.)hztx2020\.com$/.test(h) ||
     h === 'rtmpcdn.com' || h === 'www.rtmpcdn.com' ||
     h === 'spl.tiyucdn.com' || h === 'hls.szsummer.cn' ||
-    h === 'hlsz.yjjcfw.com' || /(?:^|\\.)yjjcfw\\.com$/.test(h) ||
-    /(?:^|\\.)hunbiad\\.cn$/.test(h) ||
-    /(?:^|\\.)gkykp\\.com$/.test(h) ||
+    h === 'hlsz.yjjcfw.com' || /(?:^|\.)yjjcfw\.com$/.test(h) ||
+    /(?:^|\.)hunbiad\.cn$/.test(h) ||
+    /(?:^|\.)gkykp\.com$/.test(h) ||
     h === 'play.aarray.cn' || h === 'pul-tenm.gkykp.com';
 }
 function isAllowedJrsDecodedMedia(url) {
   const value = clean(url);
   // Only recognised sportsteam decode results may use this exception.
   // Require HTTPS, an HLS path, and the observed 123kq.live domain suffix.
-  if (!/^https:\\/\\/[a-z0-9.-]+\\//i.test(value) ||
-      !/\\.m3u8(?:[?#]|$)/i.test(value)) return false;
-  return /(?:^|\\.)123kq\\.live$/.test(hostOf(value));
+  if (!/^https:\/\/[a-z0-9.-]+\//i.test(value) ||
+      !/\.m3u8(?:[?#]|$)/i.test(value)) return false;
+  return /(?:^|\.)123kq\.live$/.test(hostOf(value));
 }
 async function hlsFromLink(rawUrl) {
   let url = clean(rawUrl);
@@ -517,8 +517,8 @@ async function hlsFromLink(rawUrl) {
   if (!/^https:\/\//i.test(url)) return null;
 
   function acceptedMedia(media, referer, allowJrsDecodedCdn) {
-    const value = clean(media).split('#')[0].replace(/^http:\\/\\//i, 'https://');
-    if (!/^https:\\/\\//i.test(value) || !/\\.m3u8(?:[?#]|$)/i.test(value)) return null;
+    const value = clean(media).split('#')[0].replace(/^http:\/\//i, 'https://');
+    if (!/^https:\/\//i.test(value) || !/\.m3u8(?:[?#]|$)/i.test(value)) return null;
     const h = hostOf(value);
     if (!isAllowedMediaHost(h) && !(allowJrsDecodedCdn && isAllowedJrsDecodedMedia(value))) return null;
     return { url: value, referer: referer || ORIGIN + '/' };
