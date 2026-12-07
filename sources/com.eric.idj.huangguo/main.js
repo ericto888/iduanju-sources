@@ -204,6 +204,7 @@ function coverTransformFor(u) {
   // 黄果 AI 图床的 pic.drleao.cn / pic.qnlycc.cn 返回 AES-128-CBC NoPadding 密文。
   // 2026-12 起新图床迁移到 pic.tukqxb.cn，以及同站的 /api/media/r2-image?ticket=...。
   if (/(?:^|[./])(?:drleao|qnlycc|tukqxb)\.cn(?:[/:?#]|$)/i.test(l) ||
+      /(?:^|[./])adjykj\.com(?:[/:?#]|$)/i.test(l) ||
       l.indexOf('/api/media/r2-image') >= 0) {
     return { type: 'aes', mode: 'cbc', key: 'f5d965df75336270', iv: '97b60394abc2fbe1', keyEncoding: 'utf8', padding: 'none' };
   }
