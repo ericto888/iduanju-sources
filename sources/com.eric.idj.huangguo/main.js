@@ -217,9 +217,14 @@ function coverTransformFor(u) {
   }
   return null;
 }
+let coverSampleLogged = false;
 function applyCoverTransform(target, cover) {
   const tf = coverTransformFor(cover);
   if (!tf) return target;
+  if (!coverSampleLogged && /^https?:\/\/pic\./i.test(String(cover || ''))) {
+    coverSampleLogged = true;
+    try { host.log('[黄果] AI封面样本 host=' + hostOf(cover) + ' transform=' + tf.type); } catch (e) {}
+  }
   // coverTransform 是上游字段；transform 同步提供给按通用图片协议读取的宿主版本。
   target.coverTransform = tf;
   target.transform = tf;
