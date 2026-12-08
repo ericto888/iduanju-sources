@@ -27,8 +27,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.huangguo/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.1.7",
-      "description": "上游黄果短剧移植，包含 AI 站、视频站、App 源三路子源；适配 pic.tukqxb.cn、pic.adjykj.com 与 /api/media/r2-image 新图床的 AES 封面解密与媒体域名权限。",
+      "version": "1.1.8",
+      "description": "上游黄果短剧移植，包含 AI 站、视频站、App 源三路子源；AI 封面按 pic.* 图床统一识别 AES 解密，适配 tukqxb、adjykj、gwvoos 等轮换域名。",
       "category": "shortdrama",
       "author": "Eric"
     },

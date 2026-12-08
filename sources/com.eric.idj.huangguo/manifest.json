@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "com.eric.idj.huangguo",
   "name": "黄果短剧",
-  "version": "1.1.7",
+  "version": "1.1.8",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
@@ -28,6 +28,7 @@
       "*.hgaihub.com",
       "*.tukqxb.cn",
       "*.adjykj.com",
+      "*.gwvoos.com",
       "huangguo.video",
       "*.cloudfront.net",
       "*.lkkwip.cn"
@@ -38,6 +39,7 @@
       "*.drleao.cn",
       "*.tukqxb.cn",
       "*.adjykj.com",
+      "*.gwvoos.com",
       "hgaihub.com",
       "*.hgaihub.com",
       "*.lkkwip.cn",
