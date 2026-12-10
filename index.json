@@ -55,6 +55,17 @@
       "author": "iDuanJu 社区移植"
     },
     {
+      "id": "com.iduanju.hongguo",
+      "name": "红果短剧",
+      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.iduanju.hongguo/manifest.json",
+      "type": "shortdrama",
+      "adult": false,
+      "version": "2.0.10",
+      "description": "红果短剧：新增全部榜单、真人剧、漫剧、AI剧及剧星榜五个顶部选项卡；保留原有榜单分类、搜索、详情与播放解析。",
+      "category": "shortdrama",
+      "author": "Eric"
+    },
+    {
       "id": "com.eric.idj.xvideos",
       "name": "XVideos",
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.xvideos/manifest.json",
