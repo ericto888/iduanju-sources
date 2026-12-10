@@ -2,11 +2,11 @@
   "schema": 1,
   "id": "com.iduanju.hongguo",
   "name": "红果短剧",
-  "version": "2.0.9",
+  "version": "2.0.10",
   "author": {
     "name": "Eric"
   },
-  "description": "红果短剧上游 2.0.9 适配版：更新榜单、搜索、详情、分集与播放解析；复用 iDuanJu 原生首页、详情和播放器。",
+  "description": "红果短剧：新增全部榜单、真人剧、漫剧、AI剧及剧星榜五个顶部选项卡；保留原有榜单分类、搜索、详情、分集与播放解析。",
   "type": "shortdrama",
   "adult": false,
   "language": [
@@ -57,7 +57,8 @@
     "search",
     "detail",
     "play",
-    "danmaku"
+    "danmaku",
+    "peopleRank"
   ],
   "integrity": {
     "files": {
