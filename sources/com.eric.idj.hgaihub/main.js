@@ -16,18 +16,18 @@ const RELEASE_PAGES = [
 // 发布页里这些是跳转/统计/图床/旧站域名，不能当站点入口。
 const EXCLUDED_HOST_RE = /(^|\.)(gmail\.com|x\.com|gitlab\.com|googletagmanager\.com|telegram\.org|t\.me|mmgbaa\.cn|hgdju\.com|hgdja[0-9]*\.com|0v2zng-t1t1\.icu)$/i;
 
-// 同一 group 让宿主使用「轮播 + 分类货架」的抽屉式首页，参考野果。
+// 不设置 group：让宿主走短剧插件的横向分类标签布局，而不是单一「精选」分组货架。
 const CATEGORIES = [
-  { id: 'newest', name: '最新上新', group: '精选' },
-  { id: 'yuanchuang', name: '黄瓜原创', group: '精选' },
-  { id: 'duanju', name: 'AI短剧', group: '精选' },
-  { id: 'manju', name: 'AI漫剧', group: '精选' },
+  { id: 'newest', name: '最新上新' },
+  { id: 'yuanchuang', name: '黄瓜原创' },
+  { id: 'duanju', name: 'AI短剧' },
+  { id: 'manju', name: 'AI漫剧' },
   // 官网热门标签分类，使用无冒号 ID，兼容宿主分类路由。
-  { id: 'tag-dushi', name: '都市', group: '精选' },
-  { id: 'tag-shunv', name: '熟女', group: '精选' },
-  { id: 'tag-luanlun', name: '乱伦', group: '精选' },
-  { id: 'tag-lvmao', name: '绿帽', group: '精选' },
-  { id: 'tag-nixi', name: '逆袭', group: '精选' }
+  { id: 'tag-dushi', name: '都市' },
+  { id: 'tag-shunv', name: '熟女' },
+  { id: 'tag-luanlun', name: '乱伦' },
+  { id: 'tag-lvmao', name: '绿帽' },
+  { id: 'tag-nixi', name: '逆袭' }
 ];
 
 function clean(value) {
