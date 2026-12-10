@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.huangguo",
   "name": "黄果短剧",
-  "version": "1.1.9",
+  "version": "1.1.10",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "移植上游黄果短剧插件：AI 站、视频站与 App 源三路内容；AI 封面按 pic.* 图床统一识别 AES 解密，适配 tukqxb、adjykj、gwvoos 等轮换域名。",
+  "description": "移植上游黄果短剧插件：AI 站、视频站与 App 源三路内容；AI 封面按 pic.* 图床统一识别 AES 解密，适配 tukqxb、adjykj、gwvoos、jshdwz 等轮换域名。",
   "type": "shortdrama",
   "adult": true,
   "minAppVersion": "1.5",
@@ -29,6 +29,7 @@
       "*.tukqxb.cn",
       "*.adjykj.com",
       "*.gwvoos.com",
+      "*.jshdwz.cn",
       "huangguo.video",
       "*.cloudfront.net",
       "*.lkkwip.cn"
@@ -40,6 +41,7 @@
       "*.tukqxb.cn",
       "*.adjykj.com",
       "*.gwvoos.com",
+      "*.jshdwz.cn",
       "hgaihub.com",
       "*.hgaihub.com",
       "*.lkkwip.cn",
