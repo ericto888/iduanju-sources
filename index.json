@@ -27,8 +27,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.huangguo/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.1.10",
-      "description": "上游黄果短剧移植，包含 AI 站、视频站、App 源三路子源；AI 封面按 pic.* 图床统一 AES 解密；补充 HLS 分片/CDN 域名权限。",
+      "version": "1.1.11",
+      "description": "黄果短剧：视频站搜索并行化并放宽超时，修复搜索超时拖慢结果；保留 AI 封面 AES 与 HLS CDN 适配。",
       "category": "shortdrama",
       "author": "Eric"
     },

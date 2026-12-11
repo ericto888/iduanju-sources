@@ -665,7 +665,7 @@ async function videoList(slug, page) {
 async function videoSearch(q, opt) {
   opt = opt || {};
   const u = VIDEO_BASE + '/search?q=' + urlEncode(q);
-  const r = await rq(u, { accept: 'text/html', referer: VIDEO_BASE + '/', timeout: 7000, cloudflare: opt.cloudflare });
+  const r = await rq(u, { accept: 'text/html', referer: VIDEO_BASE + '/', timeout: 15000, cloudflare: opt.cloudflare });
   if (r.status !== 200) throw host.error('E_HTTP', '黄果视频站 HTTP ' + r.status);
   let body = r.body;
   const a = body.indexOf('id="search-content"');
@@ -1100,6 +1100,10 @@ async function search(arg) {
   const groupsOut = [];
   let firstErr = null;
   let aiHasMore = false;
+  // 视频站搜索单独、并行请求；它慢或超时不能拖累 AI/App 源结果。
+  const videoPromise = page === 1
+    ? videoSearch(q).catch(function (e) { if (!firstErr) firstErr = e; return []; })
+    : Promise.resolve([]);
   const base = await ensureAIBase().catch(function (e) { if (!firstErr) firstErr = e; return ''; });
   if (base) {
     try {
@@ -1112,7 +1116,7 @@ async function search(arg) {
     } catch (e) { if (!firstErr) firstErr = e; }
   }
   if (page === 1) {
-    try { groupsOut.push(await videoSearch(q, { cloudflare: 'off' })); } catch (e) { if (!firstErr) firstErr = e; }
+    groupsOut.push(await videoPromise);
     try {
       let tabs = [];
       const s = lgLoad();
@@ -1140,17 +1144,6 @@ async function search(arg) {
       seen[it.id] = 1;
       merged.push(it);
     }
-  }
-  if (page === 1 && !merged.length) {
-    try {
-      const vHits = await videoSearch(q);
-      for (let k = 0; k < vHits.length; k++) {
-        const it = vHits[k];
-        if (!it || seen[it.id] || blocked(it.title)) continue;
-        seen[it.id] = 1;
-        merged.push(it);
-      }
-    } catch (e) { if (!firstErr) firstErr = e; }
   }
   if (!merged.length && !groupsOut.length && firstErr) throw firstErr;
   return { items: merged, page: page, hasMore: aiHasMore };
