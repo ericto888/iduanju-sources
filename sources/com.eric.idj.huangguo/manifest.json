@@ -32,7 +32,8 @@
       "*.jshdwz.cn",
       "huangguo.video",
       "*.cloudfront.net",
-      "*.lkkwip.cn"
+      "*.lkkwip.cn",
+      "*.hfdqcn.cn"
     ],
     "media": [
       "*.tjyyjk.cn",
@@ -46,7 +47,8 @@
       "*.hgaihub.com",
       "*.lkkwip.cn",
       "huangguo.video",
-      "*.cloudfront.net"
+      "*.cloudfront.net",
+      "*.hfdqcn.cn"
     ]
   },
   "capabilities": [
