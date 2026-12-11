@@ -1,0 +1,36 @@
+{
+  "adult": true,
+  "author": {
+    "contact": "https://github.com/ericto888/iduanju-sources",
+    "name": "Eric"
+  },
+  "capabilities": [
+    "home",
+    "category",
+    "search",
+    "detail",
+    "play"
+  ],
+  "description": "糖心Vlog 长视频插件：支持最新发布、标签与博主分类、搜索、详情及 HLS 播放解析。",
+  "entry": "main.js",
+  "id": "com.eric.idj.tangxin",
+  "minAppVersion": "1.5",
+  "name": "糖心Vlog",
+  "permissions": {
+    "http": [
+      "tangxinvlog.pro",
+      "t.5gcdn.xyz"
+    ],
+    "media": [
+      "t.5gcdn.xyz",
+      "*.5gcdn.xyz"
+    ]
+  },
+  "schema": 1,
+  "type": "video",
+  "update": {
+    "channel": "stable",
+    "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.tangxin/manifest.json"
+  },
+  "version": "1.0.0"
+}
