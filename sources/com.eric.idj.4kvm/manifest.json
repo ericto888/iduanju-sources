@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.4kvm",
   "name": "4KVM",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "4KVM 影视站：首页轮播取最新上映，分类顺序为最新上映/最受欢迎/最高评分/电影/电视剧/动漫，详情显示上映日期，不虚标 4K。",
+  "description": "4KVM 影视站：修复卡片更新集数串到相邻影片的问题，首页轮播取最新上映，分类榜单前置，详情显示上映日期。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.5",
