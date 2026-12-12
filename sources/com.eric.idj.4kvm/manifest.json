@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.4kvm",
   "name": "4KVM",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "4KVM 影视站：补充百度图片 CDN 域名权限，支持电影、电视剧、动漫、搜索与详情；播放按网站实际授权执行。",
+  "description": "4KVM 影视站：电影、电视剧、动漫、搜索与详情；播放通过站点签名接口获取公开 HLS 线路，并补充图片与视频 CDN 域名权限。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.5",
@@ -16,11 +16,16 @@
     "http": [
       "4kvm.net",
       "*.4kvm.net",
-      "gimg0.baidu.com"
+      "gimg0.baidu.com",
+      "*.douyinbit.com",
+      "*.douyinbit.top"
     ],
     "media": [
       "4kvm.net",
-      "*.4kvm.net"
+      "*.4kvm.net",
+      "gimg0.baidu.com",
+      "*.douyinbit.com",
+      "*.douyinbit.top"
     ]
   },
   "capabilities": [
