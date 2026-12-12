@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.4kvm",
   "name": "4KVM",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "4KVM 影视站：修正 VIP 宣传文案误判为会员墙，继续识别页面公开 MP4/HLS 地址；支持电影、电视剧、动漫、搜索与详情。",
+  "description": "4KVM 影视站：补充百度图片 CDN 域名权限，支持电影、电视剧、动漫、搜索与详情；播放按网站实际授权执行。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.5",
@@ -15,7 +15,8 @@
   "permissions": {
     "http": [
       "4kvm.net",
-      "*.4kvm.net"
+      "*.4kvm.net",
+      "gimg0.baidu.com"
     ],
     "media": [
       "4kvm.net",
