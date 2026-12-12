@@ -126,8 +126,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.4kvm/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "1.0.7",
-      "description": "4KVM 影视站：新增分类/地区/类型/年份/标签/排序筛选面板，修复剧集列表与分页，支持签名 MP4/HLS 线路。",
+      "version": "1.0.8",
+      "description": "4KVM 影视站：新增综艺分类；分类改用站点分页可无限加载，支持完整筛选面板与签名 MP4/HLS 播放。",
       "category": "video",
       "author": "Eric"
     }
