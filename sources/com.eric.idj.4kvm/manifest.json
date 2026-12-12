@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.4kvm",
   "name": "4KVM",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "4KVM 影视站：电影、电视剧、动漫、搜索与详情；播放通过站点签名接口获取公开 HLS 线路，并补充图片与视频 CDN 域名权限。",
+  "description": "4KVM 影视站：修复详情页剧集列表误把推荐位/脚本当剧集的问题；播放通过站点签名接口获取公开 HLS 线路，并补充图片与视频 CDN 域名权限。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.5",

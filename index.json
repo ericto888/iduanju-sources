@@ -126,8 +126,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.4kvm/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "1.0.4",
-      "description": "4KVM 影视站：通过站点签名接口获取公开 HLS 线路，补充图片与视频 CDN 域名权限。",
+      "version": "1.0.5",
+      "description": "4KVM 影视站：修复详情页剧集列表误把推荐位/脚本当剧集；播放通过站点签名接口获取公开 HLS 线路。",
       "category": "video",
       "author": "Eric"
     }
