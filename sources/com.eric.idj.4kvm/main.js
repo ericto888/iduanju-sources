@@ -12,24 +12,24 @@ function attr(tag,name){const re=new RegExp("(?:^|\\s)"+name+"\\s*=\\s*([\\\"'])
 async function request(url,referer){let r;try{r=await host.http.request({url,headers:{Accept:"text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8","Accept-Language":"zh-CN,zh;q=0.9","User-Agent":UA,Referer:referer||BASE+"/"},timeout:25000});}catch(e){fail("E_NETWORK","4KVM 网络请求失败："+str(e&&e.message||e));}if(!r||r.status<200||r.status>=300)fail(r&&r.status===404?"E_NOT_FOUND":"E_HTTP","4KVM 请求失败（HTTP "+(r?r.status:0)+"）");const body=str(r.body);if(/Just a moment|cf-chl-|挑战.*验证/i.test(body))fail("E_BLOCKED","4KVM 页面需要网站验证，当前网络无法直接访问");return {body,url:str(r.url)||url};}
 function pageUrl(id,page){const p=Math.max(1,Math.floor(Number(page)||1));const routes={movie:"/movie",tv:"/tv",anime:"/anime"};const root=routes[id]||"/";return p===1?root:root+"/page/"+p;}
 function parseCards(html,page){
- const source=String(html||""),re=/<a\\b[^>]*href\\s*=\\s*(['"])([^'"]+)\\1[^>]*>[\\s\\S]*?<\\/a>/gi;
+ const source=String(html||""),re=/<a\b[^>]*href\s*=\s*(['"])([^'"]+)\1[^>]*>[\s\S]*?<\/a>/gi;
  const seen=Object.create(null),items=[];let m;
  while((m=re.exec(source))!==null){
-  const raw=m[2],url=absURL(raw),path=/^https?:\\/\\/(?:www\\.)?4kvm\\.net(\\/play\\/[^?#]+)/i.exec(url);
-  const rel=path?path[1]:(/^\\/play\\//i.test(raw)?raw.split(/[?#]/)[0]:"");
+  const raw=m[2],url=absURL(raw),path=/^https?:\/\/(?:www\.)?4kvm\.net(\/play\/[^?#]+)/i.exec(url);
+  const rel=path?path[1]:(/^\/play\//i.test(raw)?raw.split(/[?#]/)[0]:"");
   if(!rel||seen[rel])continue;seen[rel]=true;
   const anchor=m[0],start=Math.max(0,m.index-2200),end=Math.min(source.length,re.lastIndex+4200),chunk=source.slice(start,end);
   let title=decodeText(attr(anchor,"title")||attr(anchor,"aria-label"));
   let img="";
-  const imgTag=/<img\\b[^>]*>/i.exec(anchor);
+  const imgTag=/<img\b[^>]*>/i.exec(anchor);
   if(imgTag){const tag=imgTag[0];title=title||decodeText(attr(tag,"alt")||attr(tag,"title"));img=absURL(attr(tag,"data-src")||attr(tag,"data-original")||attr(tag,"data-lazy-src")||attr(tag,"src"));}
-  if(!title){const h=/<(?:h[1-6]|div|span|p)[^>]*(?:class|id)=["'][^"']*(?:title|name|vod-name|video-name)[^"']*["'][^>]*>([\\s\\S]{1,500}?)<\\/(?:h[1-6]|div|span|p)>/i.exec(chunk);if(h)title=decodeText(h[1]);}
+  if(!title){const h=/<(?:h[1-6]|div|span|p)[^>]*(?:class|id)=["'][^"']*(?:title|name|vod-name|video-name)[^"']*["'][^>]*>([\s\S]{1,500}?)<\/(?:h[1-6]|div|span|p)>/i.exec(chunk);if(h)title=decodeText(h[1]);}
   if(!title){const text=decodeText(anchor);if(text.length>1&&text.length<100)title=text;}
   if(!title){const plain=decodeText(chunk);const candidate=plain.split(/评分|年份|类型|简介/)[0].trim();if(candidate.length>1&&candidate.length<100)title=candidate;}
   if(!title)continue;
-  if(!img){const im=/<img\\b[^>]*>/i.exec(chunk);if(im){const tag=im[0];img=absURL(attr(tag,"data-src")||attr(tag,"data-original")||attr(tag,"data-lazy-src")||attr(tag,"src"));}}
-  const rating=(/评分[\\s\\S]{0,100}?([0-9]\\.[0-9])/i.exec(chunk)||[])[1]||"";
-  const remarks=(/(?:全\\d+集|更新至\\d+集|4k|VIP)/i.exec(decodeText(chunk))||[])[0]||"";
+  if(!img){const im=/<img\b[^>]*>/i.exec(chunk);if(im){const tag=im[0];img=absURL(attr(tag,"data-src")||attr(tag,"data-original")||attr(tag,"data-lazy-src")||attr(tag,"src"));}}
+  const rating=(/评分[\s\S]{0,100}?([0-9]\.[0-9])/i.exec(chunk)||[])[1]||"";
+  const remarks=(/(?:全\d+集|更新至\d+集|4k|VIP)/i.exec(decodeText(chunk))||[])[0]||"";
   const item={id:rel,title};if(img)item.cover=img;if(rating)item.score=rating;if(remarks)item.remarks=remarks;items.push(item);
  }
  const current=Math.max(1,Number(page)||1);
