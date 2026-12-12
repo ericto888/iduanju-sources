@@ -126,8 +126,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.4kvm/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "1.0.12",
-      "description": "4KVM 影视站：修复更新集数错配到相邻卡片（如电影显示更新至52集），轮播取最新上映。",
+      "version": "1.0.13",
+      "description": "4KVM 影视站：新增热播榜/评分榜/新片榜（isRank），可在找剧-榜单中查看。",
       "category": "video",
       "author": "Eric"
     }
