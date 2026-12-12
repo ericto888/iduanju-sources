@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Eric的站源商店",
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-12",
   "categories": [
     {
       "id": "video",
@@ -117,6 +117,17 @@
       "adult": true,
       "version": "1.0.0",
       "description": "糖心Vlog 长视频插件：支持最新发布、标签与博主分类、搜索、详情及 HLS 播放解析。",
+      "category": "video",
+      "author": "Eric"
+    },
+    {
+      "id": "com.eric.idj.4kvm",
+      "name": "4KVM",
+      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.4kvm/manifest.json",
+      "type": "video",
+      "adult": false,
+      "version": "1.0.0",
+      "description": "4KVM 影视站：支持首页、电影、电视剧、动漫、搜索、详情及公开播放地址解析；4K/VIP 权限按网站实际授权执行。",
       "category": "video",
       "author": "Eric"
     }
