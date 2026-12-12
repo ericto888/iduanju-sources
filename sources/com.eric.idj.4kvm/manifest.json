@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.4kvm",
   "name": "4KVM",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "4KVM 影视站：分类含电影/电视剧/动漫与最新上映/最受欢迎/最高评分，站点分页可持续加载；仅在播放接口返回可播放线路时展示画质，不虚标 4K。",
+  "description": "4KVM 影视站：详情显示上映日期，分类含电影/电视剧/动漫与最新上映/最受欢迎/最高评分，站点分页持续加载，不虚标 4K。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.5",

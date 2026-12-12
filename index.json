@@ -126,8 +126,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.4kvm/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "1.0.9",
-      "description": "4KVM 影视站：移除空的综艺分类，新增最新上映/最受欢迎/最高评分；分类走站点分页持续加载，不再虚标 4K。",
+      "version": "1.0.10",
+      "description": "4KVM 影视站：详情新增上映日期；分类含最新上映/最受欢迎/最高评分，分页持续加载。",
       "category": "video",
       "author": "Eric"
     }
