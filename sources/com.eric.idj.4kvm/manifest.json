@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "id": "com.eric.idj.4kvm",
+  "name": "4KVM",
+  "version": "1.0.0",
+  "author": {
+    "name": "Eric",
+    "contact": "https://github.com/ericto888/iduanju-sources"
+  },
+  "description": "4KVM 影视站插件：支持首页、电影、电视剧、动漫、搜索、影片详情及公开播放地址解析。4K/VIP 权限按网站实际授权执行，不绕过会员鉴权。",
+  "type": "video",
+  "adult": false,
+  "minAppVersion": "1.5",
+  "entry": "main.js",
+  "permissions": {
+    "http": [
+      "4kvm.net",
+      "*.4kvm.net"
+    ],
+    "media": [
+      "4kvm.net",
+      "*.4kvm.net"
+    ]
+  },
+  "capabilities": [
+    "home",
+    "category",
+    "search",
+    "detail",
+    "play"
+  ],
+  "update": {
+    "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.4kvm/manifest.json",
+    "channel": "stable"
+  }
+}
