@@ -126,8 +126,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.4kvm/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "1.0.13",
-      "description": "4KVM 影视站：新增热播榜/评分榜/新片榜（isRank），可在找剧-榜单中查看。",
+      "version": "1.0.14",
+      "description": "4KVM 影视站：修复剧名固定显示“第1集”的问题，切集后标题不再残留集数。",
       "category": "video",
       "author": "Eric"
     }
