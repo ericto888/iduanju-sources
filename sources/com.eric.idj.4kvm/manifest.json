@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.4kvm",
   "name": "4KVM",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "4KVM 影视站：修复详情页剧集列表、分类分页，并支持站点签名播放接口返回的 MP4/HLS 线路（含 byteimg 签名 CDN）。",
+  "description": "4KVM 影视站：支持站点原生的分类、地区、类型、年份、标签与排序筛选面板，修复剧集列表和分类分页，并支持签名播放接口返回的 MP4/HLS 线路。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.5",
@@ -33,6 +33,7 @@
   "capabilities": [
     "home",
     "category",
+    "filterPanel",
     "search",
     "detail",
     "play"

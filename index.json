@@ -126,8 +126,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.4kvm/manifest.json",
       "type": "video",
       "adult": false,
-      "version": "1.0.6",
-      "description": "4KVM 影视站：修复剧集列表与分类分页，支持签名接口返回的 MP4/HLS 线路（含 byteimg CDN）。",
+      "version": "1.0.7",
+      "description": "4KVM 影视站：新增分类/地区/类型/年份/标签/排序筛选面板，修复剧集列表与分页，支持签名 MP4/HLS 线路。",
       "category": "video",
       "author": "Eric"
     }
