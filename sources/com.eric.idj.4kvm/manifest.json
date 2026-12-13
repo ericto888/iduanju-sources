@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.4kvm",
   "name": "4KVM",
-  "version": "1.0.16",
+  "version": "1.0.17",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "4KVM 影视站：按官网最新筛选页接入分类、地区、类型、年份、标签和排序的首页多维筛选；保留榜单、搜索、详情与公开线路播放。",
+  "description": "4KVM 影视站：对齐看剧AI首页分类组织，筛选入口由宿主置于分类栏首位，后接推荐、电影、电视剧、动漫等分类；保留原多维筛选、榜单、搜索、详情与公开线路播放。",
   "type": "video",
   "adult": false,
   "minAppVersion": "1.5",
