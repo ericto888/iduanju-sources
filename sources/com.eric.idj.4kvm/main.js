@@ -34,7 +34,50 @@ function qualityRank(q){const t=(str(q&&q.title)+" "+str(q&&q.description)).toLo
 function streamsFromPlayer(json,referer){const data=json&&json.data;if(!data||!data.quality_urls||!data.quality_urls.length)return[];const out=[];for(const q of data.quality_urls){const u=str(q&&q.url);if(!/^https?:\/\//i.test(u)||q.locked||q.isvip)continue;const mtype=str(q.mtype).toLowerCase(),format=(mtype==="m3u8"||mtype==="hls"||/\.m3u8(?:[?#]|$)/i.test(u))?"hls":((mtype==="mp4"||/\.mp4(?:[?#]|$)/i.test(u))?"mp4":"mp4");const label=[str(q.title),str(q.description)].filter(Boolean).join(" ")||"线路";out.push({url:u,format,name:label,headers:{Referer:referer,"User-Agent":UA},rank:qualityRank(q)});}out.sort(function(a,b){return b.rank-a.rank;});for(const s of out)delete s.rank;return out;}
 const FILTER_PAGE_SIZE=30,FILTER_MAP={classify:"classify",areas:"area",types:"type",years:"year",tags:"tag",sort_by:"sort"};
 let filterPanelCache=null;
-function parseFilterOptions(html){const out={classify:[],area:[],type:[],year:[],tag:[],sort:[]},seen=Object.create(null),re=/<a\b[^>]*href="(\?[^"]*)"[^>]*>\s*([^<]{1,24})\s*<\/a>/gi;let m;while((m=re.exec(String(html||"")))!==null){const label=decodeText(m[2]),parts=m[1].replace(/&amp;/g,"&").replace(/^\?/,"").split("&");if(!label)continue;for(let i=0;i<parts.length;i++){const eq=parts[i].indexOf("=");if(eq<0)continue;const dim=FILTER_MAP[parts[i].slice(0,eq)],v=parts[i].slice(eq+1);if(!dim||!v)continue;const id=dim+":"+v;if(seen[id])continue;seen[id]=1;out[dim].push({id,name:label});}}return out;}
+function parseFilterOptions(html){
+ const out={classify:[],area:[],type:[],year:[],tag:[],sort:[]},seen=Object.create(null);
+ const source=String(html||"");let pos=0;
+ while((pos=source.indexOf("<a",pos))>=0){
+  const parsed=readAnchorTag(source,pos);if(!parsed)break;
+  const href=attr(parsed.tag,"href").replace(/&amp;/g,"&");
+  const match=/(?:^|[?&])(classify|areas|types|years|tags|sort_by)=([^&#]+)/i.exec(href);
+  if(match){
+   const dim=FILTER_MAP[match[1].toLowerCase()];let value=match[2];try{value=decodeURIComponent(value);}catch(e){}
+   const close=source.indexOf("</a>",parsed.end),inner=close>=0?source.slice(parsed.end,close):"";
+   const label=decodeText(inner)||decodeText(attr(parsed.tag,"title"));
+   if(dim&&value&&label){const id=dim+":"+value;if(!seen[id]){seen[id]=1;out[dim].push({id,name:label});}}
+  }
+  pos=parsed.end;
+ }
+ return out;
+}
+async function filterPanel(arg){
+ const a=arg||{},genre=str(a.genre||a.id),cacheKey=genre||"all";
+ if(filterPanelCache&&filterPanelCache.key===cacheKey&&Date.now()-filterPanelCache.at<600000)return filterPanelCache.panel;
+ const r=await request(BASE+"/filter"+(genre&&CATS[genre]?"?"+CATS[genre].qs:""),BASE+"/");
+ const g=parseFilterOptions(r.body),rows=[];
+ if(g.classify.length)rows.push({type:"genre",name:"分类",selectType:"single",items:g.classify});
+ if(g.area.length)rows.push({type:"area",name:"地区",selectType:"single",items:g.area});
+ if(g.type.length)rows.push({type:"type",name:"类型",selectType:"single",items:g.type});
+ if(g.year.length)rows.push({type:"year",name:"年份",selectType:"single",items:g.year});
+ if(g.tag.length)rows.push({type:"tag",name:"标签",selectType:"single",items:g.tag});
+ if(g.sort.length)rows.push({type:"sort",name:"排序",selectType:"single",items:g.sort});
+ const panel={rows};filterPanelCache={key:cacheKey,at:Date.now(),panel};return panel;
+}
+async function filteredCategory(filters,offset){
+ const picked={},list=Array.isArray(filters)?filters:[];
+ for(const raw of list){const value=str(raw),i=value.indexOf(":");if(i<=0)continue;const key=value.slice(0,i),v=value.slice(i+1);if(v)picked[key]=v;}
+ const off=Math.max(0,Math.floor(Number(offset)||0)),sitePage=Math.floor(off/FILTER_PAGE_SIZE)+1,qs=[];
+ if(picked.classify)qs.push("classify="+encodeURIComponent(picked.classify));
+ if(picked.area)qs.push("areas="+encodeURIComponent(picked.area));
+ if(picked.type)qs.push("types="+encodeURIComponent(picked.type));
+ if(picked.year)qs.push("years="+encodeURIComponent(picked.year));
+ if(picked.tag)qs.push("tags="+encodeURIComponent(picked.tag));
+ if(picked.sort)qs.push("sort_by="+encodeURIComponent(picked.sort));
+ qs.push("page="+sitePage);
+ const r=await request(BASE+"/filter?"+qs.join("&"),BASE+"/filter"),parsed=parseCards(r.body,sitePage,0,FILTER_PAGE_SIZE);
+ return {items:parsed.items,page:sitePage,hasMore:parsed.items.length>0&&(maxSitePage(r.body)>sitePage||parsed.items.length>=FILTER_PAGE_SIZE),nextOffset:off+parsed.items.length};
+}
 function maxSitePage(html){let max=0;const re=/[?&]page=(\d+)/g,source=String(html||"").replace(/&amp;/g,"&");let m;while((m=re.exec(source))!==null){const n=Number(m[1]);if(n>max)max=n;}return max;}
 async function filterPanelData(){if(filterPanelCache&&Date.now()-filterPanelCache.at<600000)return filterPanelCache.panel;const r=await request(BASE+"/filter",BASE+"/"),g=parseFilterOptions(r.body),rows=[];if(g.classify.length)rows.push({type:"genre",name:"分类",items:g.classify});if(g.area.length)rows.push({type:"area",name:"地区",items:g.area});if(g.type.length)rows.push({type:"type",name:"类型",items:g.type});if(g.year.length)rows.push({type:"year",name:"年份",items:g.year});if(g.tag.length)rows.push({type:"tag",name:"标签",items:g.tag});if(g.sort.length)rows.push({type:"sort",name:"排序",items:g.sort,selectType:2});const panel={rows};filterPanelCache={at:Date.now(),panel};return panel;}
 async function filteredCategory(filters,offset){const picked={},list=Array.isArray(filters)?filters:[];for(const raw of list){const s=str(raw),i=s.indexOf(":");if(i<=0)continue;const k=s.slice(0,i),v=s.slice(i+1);if(v)picked[k]=v;}const off=Math.max(0,Math.floor(Number(offset)||0)),sitePage=Math.floor(off/FILTER_PAGE_SIZE)+1,qs=[];if(picked.classify)qs.push("classify="+encodeURIComponent(picked.classify));if(picked.area)qs.push("areas="+encodeURIComponent(picked.area));if(picked.type)qs.push("types="+encodeURIComponent(picked.type));if(picked.year)qs.push("years="+encodeURIComponent(picked.year));if(picked.tag)qs.push("tags="+encodeURIComponent(picked.tag));if(picked.sort)qs.push("sort_by="+encodeURIComponent(picked.sort)+"&order=desc");qs.push("page="+sitePage);const r=await request(BASE+"/filter?"+qs.join("&"),BASE+"/filter"),parsed=parseCards(r.body,sitePage,0,FILTER_PAGE_SIZE);return {items:parsed.items,page:sitePage,hasMore:parsed.items.length>0&&maxSitePage(r.body)>sitePage,nextOffset:off+parsed.items.length};}
@@ -43,7 +86,7 @@ function normaliseId(id){const v=str(id);if(!v)fail("E_PARSE","4KVM 缺少影片
 export default {
  async home(){const r=await request(BASE+"/filter?"+CATS.latest.qs+"&page=1",BASE+"/filter"),cats=Object.keys(CATS).map(function(key){const c=CATS[key];return {id:key,name:c.name,group:c.rank?"全部榜单":"分类",isRank:!!c.rank};});return {categories:cats,items:parseCards(r.body,1,0,FILTER_PAGE_SIZE).items};},
  async category({id="movie",page=1,offset,filters}={}){const key=str(id)||"movie";if(key==="__filter")return filteredCategory(filters,offset);const cat=CATS[key];if(!cat)fail("E_PARSE","4KVM 不支持该分类");const p=Math.max(1,Math.floor(Number(page)||1)),r=await request(BASE+"/filter?"+cat.qs+"&page="+p,BASE+"/filter"),parsed=parseCards(r.body,p,0,FILTER_PAGE_SIZE);return {items:parsed.items,page:p,hasMore:parsed.items.length>0&&maxSitePage(r.body)>p,nextOffset:p+1};},
- async filterPanel(){return filterPanelData();},
+ async filterPanel(arg){return filterPanel(arg);},
  async search({keyword="",page=1}={}){const q=str(keyword);if(!q)return {items:[],page:1,hasMore:false};const p=Math.max(1,Math.floor(Number(page)||1)),url=BASE+"/search?q="+encodeURIComponent(q),r=await request(url,BASE+"/");let result=parseCards(r.body,p,(p-1)*PAGE_SIZE);if(!result.items.length&&p===1){const alt=await request(BASE+"/search?keyword="+encodeURIComponent(q),BASE+"/");result=parseCards(alt.body,p,0);}return result;},
  async detail({id}={}){const path=normaliseId(id),r=await request(BASE+path,BASE+"/"),html=r.body,title=getTitle(html);if(!title)fail("E_PARSE","4KVM 未能读取影片标题");const cover=meta(html,"og:image")||meta(html,"twitter:image"),desc=meta(html,"og:description")||meta(html,"description"),eps=extractEpisodes(html),episodes=eps.length?eps:[{id:path,name:"正片"}],release=releaseDateOf(html),tags=release?["上映 "+release]:[];return {id:path,title,cover,desc,tags,episodes,chapters:episodes,lines:[{name:"默认线路",episodes}]};},
  async play({id,episodeId}={}){const path=normaliseId(episodeId||id),slug=(/\/play\/([^/?#]+)/i.exec(path)||[])[1]||"",r=await request(BASE+path,BASE+"/"),html=r.body,fetchedAt=Date.now();let streams=parseStreams(html,r.url);if(!streams.length&&slug){const dataid=episodeDataId(html,slug);if(dataid){const userlink=pageUserlink(html)||"0",nbSt=serverTimestamp(html),t=nbSt?nbSt+(Date.now()-fetchedAt):Date.now(),v=slug,s=hmacSha256Hex(utf8Bytes(v),utf8Bytes(dataid+":"+t+":"+v)).slice(0,32),k=playKeyParam(userlink),api=BASE+"/video/play?p="+encodeURIComponent(dataid)+"&v="+encodeURIComponent(v)+"&q=1080&s="+s+"&t="+t+"&k="+encodeURIComponent(k);let pr=null;try{pr=await host.http.request({url:api,headers:{Accept:"application/json, text/plain, */*","Accept-Language":"zh-CN,zh;q=0.9","User-Agent":UA,Referer:BASE+path},timeout:25000});}catch(e){pr=null;}if(pr&&pr.status>=200&&pr.status<300){let json=null;try{json=JSON.parse(str(pr.body));}catch(e){}if(json&&json.code===200){streams=streamsFromPlayer(json,BASE+path);if(!streams.length&&json.data&&json.data.quality_urls&&json.data.quality_urls.length&&json.data.quality_urls.every(function(q){return q&&(q.locked||q.isvip);}))fail("E_VIP","4KVM 该集线路标记为 VIP/锁定，插件不绕过站点限制。");}}try{host.log("[4KVM] play slug="+slug+" dataid="+dataid+" status="+(pr?pr.status:0)+" streams="+streams.length);}catch(e){}}}if(streams.length)return{streams};if(isVipWall(html))fail("E_VIP","4KVM 页面没有识别到公开播放地址；页面含有会员宣传信息，但这不等于该集必然需要 VIP。请在网页端确认是否有免费线路。");fail("E_PLAYBACK","4KVM 未能获取公开播放地址；该集可能需要登录/会员，或站点播放接口已变更。");}
