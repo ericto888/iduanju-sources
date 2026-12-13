@@ -64,22 +64,7 @@ async function filterPanel(arg){
  if(g.sort.length)rows.push({type:"sort",name:"排序",selectType:"single",items:g.sort});
  const panel={rows};filterPanelCache={key:cacheKey,at:Date.now(),panel};return panel;
 }
-async function filteredCategory(filters,offset){
- const picked={},list=Array.isArray(filters)?filters:[];
- for(const raw of list){const value=str(raw),i=value.indexOf(":");if(i<=0)continue;const key=value.slice(0,i),v=value.slice(i+1);if(v)picked[key]=v;}
- const off=Math.max(0,Math.floor(Number(offset)||0)),sitePage=Math.floor(off/FILTER_PAGE_SIZE)+1,qs=[];
- if(picked.classify)qs.push("classify="+encodeURIComponent(picked.classify));
- if(picked.area)qs.push("areas="+encodeURIComponent(picked.area));
- if(picked.type)qs.push("types="+encodeURIComponent(picked.type));
- if(picked.year)qs.push("years="+encodeURIComponent(picked.year));
- if(picked.tag)qs.push("tags="+encodeURIComponent(picked.tag));
- if(picked.sort)qs.push("sort_by="+encodeURIComponent(picked.sort));
- qs.push("page="+sitePage);
- const r=await request(BASE+"/filter?"+qs.join("&"),BASE+"/filter"),parsed=parseCards(r.body,sitePage,0,FILTER_PAGE_SIZE);
- return {items:parsed.items,page:sitePage,hasMore:parsed.items.length>0&&(maxSitePage(r.body)>sitePage||parsed.items.length>=FILTER_PAGE_SIZE),nextOffset:off+parsed.items.length};
-}
 function maxSitePage(html){let max=0;const re=/[?&]page=(\d+)/g,source=String(html||"").replace(/&amp;/g,"&");let m;while((m=re.exec(source))!==null){const n=Number(m[1]);if(n>max)max=n;}return max;}
-async function filterPanelData(){if(filterPanelCache&&Date.now()-filterPanelCache.at<600000)return filterPanelCache.panel;const r=await request(BASE+"/filter",BASE+"/"),g=parseFilterOptions(r.body),rows=[];if(g.classify.length)rows.push({type:"genre",name:"分类",items:g.classify});if(g.area.length)rows.push({type:"area",name:"地区",items:g.area});if(g.type.length)rows.push({type:"type",name:"类型",items:g.type});if(g.year.length)rows.push({type:"year",name:"年份",items:g.year});if(g.tag.length)rows.push({type:"tag",name:"标签",items:g.tag});if(g.sort.length)rows.push({type:"sort",name:"排序",items:g.sort,selectType:2});const panel={rows};filterPanelCache={at:Date.now(),panel};return panel;}
 async function filteredCategory(filters,offset){const picked={},list=Array.isArray(filters)?filters:[];for(const raw of list){const s=str(raw),i=s.indexOf(":");if(i<=0)continue;const k=s.slice(0,i),v=s.slice(i+1);if(v)picked[k]=v;}const off=Math.max(0,Math.floor(Number(offset)||0)),sitePage=Math.floor(off/FILTER_PAGE_SIZE)+1,qs=[];if(picked.classify)qs.push("classify="+encodeURIComponent(picked.classify));if(picked.area)qs.push("areas="+encodeURIComponent(picked.area));if(picked.type)qs.push("types="+encodeURIComponent(picked.type));if(picked.year)qs.push("years="+encodeURIComponent(picked.year));if(picked.tag)qs.push("tags="+encodeURIComponent(picked.tag));if(picked.sort)qs.push("sort_by="+encodeURIComponent(picked.sort)+"&order=desc");qs.push("page="+sitePage);const r=await request(BASE+"/filter?"+qs.join("&"),BASE+"/filter"),parsed=parseCards(r.body,sitePage,0,FILTER_PAGE_SIZE);return {items:parsed.items,page:sitePage,hasMore:parsed.items.length>0&&maxSitePage(r.body)>sitePage,nextOffset:off+parsed.items.length};}
 function releaseDateOf(html){const m=/上映\s*<\/div>\s*<div[^>]*>([\s\S]{1,160}?)<\/div>/i.exec(String(html||""));if(!m)return "";const text=decodeText(m[1]),d=/(\d{4}-\d{2}-\d{2})/.exec(text);return d?d[1]:"";}
 function normaliseId(id){const v=str(id);if(!v)fail("E_PARSE","4KVM 缺少影片 ID");if(/^https?:\/\//i.test(v)){const m=/https?:\/\/(?:www\.)?4kvm\.net(\/play\/[^?#]+)/i.exec(v);if(m)return m[1];}if(/^\/play\//i.test(v))return v;if(/^[a-z0-9_-]+$/i.test(v))return "/play/"+v;fail("E_PARSE","4KVM 影片 ID 格式无效");}
