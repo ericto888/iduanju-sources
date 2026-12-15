@@ -5,11 +5,14 @@
 const WEB_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1';
 
 const AI_MIRRORS = [
-  'https://huangguoai.io', 'https://thu.agdkczeyx.cc', 'https://ttvoij.ediayikma.cc',
+  // 官方 /api/site/go-home 公布的高速线路（2026-12-15 实测：首页与 /api/videos/category 均 200）。
+  // 注意 hgai12.com / hgai56.com / huangguoai.ai 只是地址中转页、huangguoai.me 只是静态落地页，
+  // 首页能打开但 /api/* 全是 404，不能再当目录镜像用，1.1.12 已从列表里删掉。
+  'https://d2f1636icqru0f.cloudfront.net', 'https://d2prlw64zv3q3a.cloudfront.net',
+  'https://f17d8.gcnvuvpqf.cc', 'https://db5e.ebjztzjm.cc',
+  'https://huangguoai.com', 'https://huangguoai.io', 'https://thu.agdkczeyx.cc', 'https://ttvoij.ediayikma.cc',
   'https://00b4b.adihsppe.cc', 'https://bsl8m.adihsppe.cc', 'https://brma.adihsppe.cc',
   'https://mzofzp.adihsppe.cc', 'https://rpb7bz.adihsppe.cc', 'https://v2tg.adihsppe.cc',
-  'https://huangguoai.com', 'https://hgai12.com', 'https://huangguoai.me',
-  'https://huangguoai.ai',
 ];
 const AI_CHANNELS = [
   { slug: 'recommend', name: '精选推荐', kind: 'html' },
@@ -273,11 +276,34 @@ async function aiLearnMirrors(base) {
   let at = 0;
   try { at = int(host.storage.get('ai.mirrorsAt')); } catch (e) {}
   if (at && Date.now() - at < 12 * 3600 * 1000) return;
+  // 先读官方 JSON（/api/site/go-home 的 permanent + routes），再回落到 /go-home/ 页面抓取。
+  // 只收目录镜像：过滤掉 hgaiNN.com 这类地址中转页、huangguoai.ai/me 这类落地页和 pages.dev。
+  function keepMirror(d) {
+    const h = String(d || '').toLowerCase();
+    if (!h || h.indexOf('.') < 0) return false;
+    if (/^hgai\d*\.com$/.test(h) || h === 'huangguoai.ai' || h === 'huangguoai.me') return false;
+    if (h.indexOf('pages.dev') >= 0) return false;
+    return true;
+  }
+  try {
+    const rj = await rq(base + '/api/site/go-home', { accept: 'application/json', referer: base + '/', timeout: 4000 });
+    if (rj.status === 200) {
+      const j = JSON.parse(rj.body);
+      const d = (j && j.data) || {};
+      const found = [];
+      const lists = (Array.isArray(d.permanent) ? d.permanent : []).concat(Array.isArray(d.routes) ? d.routes : []);
+      for (let i = 0; i < lists.length; i++) {
+        const dom = str(lists[i] && lists[i].domain);
+        if (keepMirror(dom)) { const o = 'https://' + dom; if (found.indexOf(o) < 0) found.push(o); }
+      }
+      if (found.length) { host.storage.set('ai.mirrors', found.slice(0, 24)); host.storage.set('ai.mirrorsAt', Date.now()); return; }
+    }
+  } catch (e) {}
   try {
     const r = await rq(base + '/go-home/', { accept: 'text/html', referer: base + '/', timeout: 4000 });
     if (r.status !== 200) return;
     const found = [];
-    const re = /https:\/\/((?:[a-z0-9-]+\.)?(?:adihsppe\.cc|huangguoai\.(?:com|io|me|ai)|hgai\d*\.com))(?=[\/"'\s<])/gi;
+    const re = /https:\/\/((?:[a-z0-9-]+\.)?(?:adihsppe\.cc|huangguoai\.(?:com|io)|[a-z0-9-]+\.cloudfront\.net|[a-z0-9-]+\.(?:gcnvuvpqf|ebjztzjm)\.cc))(?=[\/"'\s<])/gi;
     let m;
     while ((m = re.exec(r.body)) !== null) {
       const o = 'https://' + m[1];
