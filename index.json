@@ -130,6 +130,17 @@
       "description": "4KVM 网站真实导航：首页、电影、电视剧、动漫、片单、求片、富豪榜；首页限制4条避免宿主海报轮播，筛选入口由新版宿主置于分类栏首位。",
       "category": "video",
       "author": "Eric"
+    },
+    {
+      "id": "com.iduanju.video.kanju",
+      "name": "看剧AI",
+      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.iduanju.video.kanju/manifest.json",
+      "type": "video",
+      "adult": false,
+      "version": "1.0.2",
+      "description": "kanju.ai 影视聚合源：推荐/分类/多维筛选/搜索/联想/详情/4K及官方多线路解析播放与分片弹幕。",
+      "category": "video",
+      "author": "iDuanJu"
     }
   ]
 }

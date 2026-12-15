@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "id": "com.iduanju.video.kanju",
+  "name": "看剧AI",
+  "version": "1.0.2",
+  "author": {
+    "name": "iDuanJu",
+    "contact": "https://kanju.ai/"
+  },
+  "description": "kanju.ai 影视聚合源：推荐/分类/多维筛选/搜索/联想/详情/4K及官方多线路解析播放与分片弹幕。",
+  "type": "video",
+  "adult": false,
+  "minAppVersion": "1.6.50",
+  "entry": "main.js",
+  "permissions": {
+    "http": [
+      "kanju.ai",
+      "*.wikjdd.cn"
+    ],
+    "media": [
+      "gimg0.baidu.com",
+      "*.wikjdd.cn",
+      "*.vvvip-plays33.cc",
+      "*.bfvvs.com",
+      "*.ymuuy.com",
+      "*.xlzyd.com",
+      "*.baisiweiting.com",
+      "*.hhwenjian.com",
+      "*.jisuts.com",
+      "*.xluuss.com",
+      "*.xgplay17.com",
+      "*.jisuzyv.com",
+      "*.wsyzym3u8.com",
+      "*.fengbao12.com",
+      "*.fengbao14.com",
+      "*.rstu6.com",
+      "*.hhuus.com",
+      "*.modujx17.com",
+      "*.modujx11.com",
+      "*.play-cdn14.com",
+      "*.ajupf.com",
+      "*.xgplay6.com",
+      "*.ryplay9.com",
+      "*.ddbbffcdn.com",
+      "*.uvjtih.cn",
+      "*.cdnlz29.com",
+      "*.dytt-movie.com",
+      "*.feifei-kan.com",
+      "*.ukubf4.com",
+      "*.guoluche.com",
+      "*.subokk.com",
+      "*.ly166.com",
+      "*.kuktxu.com",
+      "*.bfikuncdn.com",
+      "*.ppqrrs.com",
+      "*.maoyanplay.top",
+      "*.zuidazym3u8.com",
+      "*.gghijk.com",
+      "*.dyttplay1.com",
+      "*.lzcdn28.com",
+      "*.maowushi.com",
+      "*.onewsvod.com",
+      "*.byteimg.com",
+      "*.bytetos.com",
+      "*.toutiaovod.com",
+      "*.cmecloud.cn",
+      "*.play-cdn17.com",
+      "*.ixigua.com",
+      "*.bytedance.com",
+      "*.volccdn.com",
+      "*.pstatp.com",
+      "*.douyinvod.com"
+    ],
+    "storage": true,
+    "login": false
+  },
+  "settings": [
+    {
+      "key": "account",
+      "name": "看剧AI 账号（可选，留空自动匿名会话）",
+      "type": "text",
+      "default": ""
+    },
+    {
+      "key": "password",
+      "name": "密码（填账号时必填）",
+      "type": "secret",
+      "default": ""
+    }
+  ],
+  "capabilities": [
+    "home",
+    "category",
+    "filterPanel",
+    "search",
+    "suggestions",
+    "detail",
+    "play",
+    "danmaku"
+  ],
+  "integrity": {
+    "files": {
+      "main.js": "sha256-skAyerXCHPd/qGwAtUIjKQdqFRhmIwSZESe87g7+WQI="
+    }
+  },
+  "update": {
+    "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.iduanju.video.kanju/manifest.json",
+    "channel": "stable"
+  }
+}
