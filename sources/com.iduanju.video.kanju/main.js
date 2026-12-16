@@ -56,7 +56,7 @@ async function apiCall(method, pathQuery, body) {
   let status = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
     const h = signedHeaders(method, pathQuery);
-    const opt = { url: BASE + pathQuery, method: method, headers: h, timeout: 20000 };
+    const opt = { url: BASE + pathQuery, method: method, headers: h, timeout: 20000, direct: useDirect() };
     if (body !== undefined && body !== null) {
       h['content-type'] = 'application/json';
       opt.body = JSON.stringify(body);
@@ -97,6 +97,14 @@ function manualCredentials() {
   const account = typeof st.account === 'string' ? st.account.trim() : '';
   const password = typeof st.password === 'string' ? st.password : '';
   return (account && password) ? { account: account, password: password } : null;
+}
+
+/* 网络方式设置：插件设置页“网络方式”选“直连”时，所有 API 请求绕过系统代理直连；
+   默认“系统代理”时走手机系统代理。播放取流仍由宿主按 manifest 的 permissions.proxy 决定。 */
+function useDirect() {
+  const st = (host && host.settings && typeof host.settings === 'object') ? host.settings : {};
+  const v = typeof st.proxyMode === 'string' ? st.proxyMode.trim() : '';
+  return v === '直连';
 }
 
 async function ensurePlaybackSession(forceRefresh) {
@@ -749,7 +757,7 @@ function dmMode(v) {
 async function fetchJsonish(url) {
   let r;
   try {
-    r = await host.http.request({ url: url, method: 'GET', headers: { 'user-agent': UA }, timeout: 15000 });
+    r = await host.http.request({ url: url, method: 'GET', headers: { 'user-agent': UA }, timeout: 15000, direct: useDirect() });
   } catch (e) {
     return null;
   }
@@ -765,7 +773,8 @@ async function fetchJsonish(url) {
       method: 'GET',
       headers: { 'user-agent': UA },
       responseType: 'base64',
-      timeout: 15000
+      timeout: 15000,
+      direct: useDirect()
     });
     if (!rb || Number(rb.status) < 200 || Number(rb.status) >= 300 || typeof rb.body !== 'string') return null;
     const unzipped = host.codec.gunzip(rb.body);
