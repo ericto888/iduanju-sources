@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "com.iduanju.video.kanju",
   "name": "看剧AI",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "author": {
     "name": "iDuanJu",
     "contact": "https://kanju.ai/"
@@ -72,7 +72,8 @@
       "*.douyinvod.com"
     ],
     "storage": true,
-    "login": false
+    "login": false,
+    "proxy": "direct"
   },
   "settings": [
     {
@@ -86,16 +87,6 @@
       "name": "密码（填账号时必填）",
       "type": "secret",
       "default": ""
-    },
-    {
-      "key": "proxyMode",
-      "name": "网络方式（系统代理 / 直连）",
-      "type": "select",
-      "default": "系统代理",
-      "options": [
-        "系统代理",
-        "直连"
-      ]
     }
   ],
   "capabilities": [
@@ -110,7 +101,7 @@
   ],
   "integrity": {
     "files": {
-      "main.js": "sha256-R6e4jA8PaRkP7Y6ihqYtUbDb9TTHRWurlHqg3y5EomA="
+      "main.js": "sha256-skAyerXCHPd/qGwAtUIjKQdqFRhmIwSZESe87g7+WQI="
     }
   },
   "update": {
