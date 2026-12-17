@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.9.19",
+  "version": "0.9.20",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "足球直播插件：修复 JRS 解密后 123kq.live HLS CDN 拦截；保留原公共 CDN 白名单与球队中文匹配。",
+  "description": "足球直播插件：同步印度超球队中文名称及 JRS 别名匹配；保留现有直播线路与球队中文匹配。",
   "type": "live",
   "adult": false,
   "minAppVersion": "1.6",
