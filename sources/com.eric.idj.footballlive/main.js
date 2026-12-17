@@ -2427,8 +2427,8 @@ function normalizedTeamToken(value) {
     .replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
 }
 // 只写入无冲突或已有明确同义关系的别名；保留前面已有的人工高优先级映射。
-Object.keys(FIVE_LEAGUE_TEAM_NAME_ALIASES).forEach(function (canonical) {
-  FIVE_LEAGUE_TEAM_NAME_ALIASES[canonical].forEach(function (alias) {
+Object.keys(FIVE_LEAGUE_ALIASES).forEach(function (canonical) {
+  FIVE_LEAGUE_ALIASES[canonical].forEach(function (alias) {
     const token = normalizedTeamToken(alias);
     if (token && token !== canonical && !TEAM_MATCH_ALIASES[token]) {
       TEAM_MATCH_ALIASES[token] = canonical;
