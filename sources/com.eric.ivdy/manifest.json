@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "id": "com.eric.ivdy",
+  "name": "爱电影",
+  "version": "1.2.1",
+  "author": {
+    "name": "Eric"
+  },
+  "description": "爱电影 m.2bwmv4.com 电影/电视剧/综艺/动漫/体育直播，搜索详情播放；插件管理里登录（手机号验证码）解锁蓝光/高清画质；支持类型/地区/年份/语言/排序筛选，默认优先蓝光",
+  "type": "video",
+  "adult": false,
+  "language": [
+    "zh"
+  ],
+  "minAppVersion": "1.5",
+  "entry": "main.js",
+  "loginUrl": "https://m.2bwmv4.com/login",
+  "permissions": {
+    "http": [
+      "2bwmv4.com",
+      "*.2bwmv4.com",
+      "*.kqgfbs.com",
+      "sujijwp.com",
+      "*.sujijwp.com"
+    ],
+    "media": [
+      "*.2bwmv4.com",
+      "*.3688baihuo.com",
+      "*.kqgfbs.com",
+      "*.yaokun1985.com",
+      "*.livehwc4.com",
+      "*.blcbwwe.com"
+    ],
+    "cloudflare": false,
+    "storage": true,
+    "login": true,
+    "proxy": "direct"
+  },
+  "capabilities": [
+    "home",
+    "category",
+    "search",
+    "detail",
+    "play",
+    "accountProfile",
+    "filterPanel"
+  ],
+  "settings": [
+    {
+      "key": "authToken",
+      "name": "登录Token（可选，网页登录后仍不解锁时手动填）",
+      "type": "secret"
+    }
+  ],
+  "integrity": {
+    "files": {
+      "main.js": "sha256-O5u++nfPAcaXeAuKP4BvbWLKG5zXR5pY7BthQAS05Yw="
+    }
+  }
+}

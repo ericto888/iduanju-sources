@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Eric的站源商店",
-  "updatedAt": "2026-12-17",
+  "updatedAt": "2026-12-18",
   "categories": [
     {
       "id": "video",
@@ -141,6 +141,17 @@
       "description": "kanju.ai 影视聚合源：推荐/分类/多维筛选/搜索/联想/详情/4K及官方多线路解析播放与分片弹幕。",
       "category": "video",
       "author": "iDuanJu"
+    },
+    {
+      "id": "com.eric.ivdy",
+      "name": "爱电影",
+      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.ivdy/manifest.json",
+      "type": "video",
+      "adult": false,
+      "version": "1.2.1",
+      "description": "爱电影 m.2bwmv4.com 电影/电视剧/综艺/动漫/体育直播，搜索详情播放；插件管理里登录（手机号验证码）解锁蓝光/高清画质；支持类型/地区/年份/语言/排序筛选，默认优先蓝光",
+      "category": "video",
+      "author": "Eric"
     }
   ]
 }
