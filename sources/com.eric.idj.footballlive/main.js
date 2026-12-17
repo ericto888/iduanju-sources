@@ -2495,6 +2495,7 @@ const FIVE_LEAGUE_ALIASES = {
     "Columbus",
     "哥伦布机员"
   ]
+};
 const TEAM_CHINESE_TO_KEY = Object.create(null);
 Object.keys(TEAM_CHINESE_NAMES).forEach(function (key) {
   const chinese = TEAM_CHINESE_NAMES[key];
