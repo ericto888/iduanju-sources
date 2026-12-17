@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "com.eric.ivdy",
   "name": "爱电影",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "author": {
     "name": "Eric"
   },
@@ -54,7 +54,7 @@
   ],
   "integrity": {
     "files": {
-      "main.js": "sha256-O5u++nfPAcaXeAuKP4BvbWLKG5zXR5pY7BthQAS05Yw="
+      "main.js": "sha256-ZWVFpF11K1q89lQJ/2DQAKRlLYmtdW9n9xM5qMLE7bw="
     }
   }
 }

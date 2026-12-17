@@ -246,10 +246,10 @@ export default {
     var list=(d.list||[]).filter(function(x){return x.url;});
     if(!list.length)throw host.error('E_NOT_FOUND','暂无播放源');
     var loggedIn=await checkLoggedIn();
-    // 蓝光（1080P）默认排第一；未登录时蓝光/高清仍标“（需登录）”，播不动可手动切标清。
+    // 蓝光（1080P）默认排第一；未登录时蓝光/高清播不动可手动切标清。
     list.sort(function(a,b){return (b.resolution||0)-(a.resolution||0);});
     var headers={'User-Agent':UA,'Referer':'https://www.2bwmv4.com/'};
-    var streams=list.map(function(x){return{name:(x.resolutionName||x.resolution||'')+((x.needLogin&&!loggedIn)?'（需登录）':''),url:x.url,format:'hls',headers:headers};});
+    var streams=list.map(function(x){return{name:(x.resolutionName||x.resolution||''),url:x.url,format:'hls',headers:headers};});
     try{var mr=await host.http.request({url:streams[0].url,method:'GET',timeout:15000,direct:true,cloudflare:'off',headers:headers});
       var mt=String(mr.body||'');if(mt.indexOf('#EXTM3U')>=0)streams[0].hlsManifest=mt;}catch(e){}
     return {streams:streams};
