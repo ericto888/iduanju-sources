@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.9.20",
+  "version": "0.9.21",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "足球直播插件：同步印度超球队中文名称及 JRS 别名匹配；保留现有直播线路与球队中文匹配。",
+  "description": "足球直播插件：修复球队别名初始化变量错误；同步印度超球队中文名称及 JRS 别名匹配。",
   "type": "live",
   "adult": false,
   "minAppVersion": "1.6",
