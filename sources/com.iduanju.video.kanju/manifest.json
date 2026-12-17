@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "com.iduanju.video.kanju",
   "name": "看剧AI",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "author": {
     "name": "iDuanJu",
     "contact": "https://kanju.ai/"
@@ -87,6 +87,16 @@
       "name": "密码（填账号时必填）",
       "type": "secret",
       "default": ""
+    },
+    {
+      "key": "quality4k",
+      "name": "4K 线路（屏蔽 4K / 放行 4K）",
+      "type": "select",
+      "default": "屏蔽 4K",
+      "options": [
+        "屏蔽 4K",
+        "放行 4K"
+      ]
     }
   ],
   "capabilities": [
@@ -101,7 +111,7 @@
   ],
   "integrity": {
     "files": {
-      "main.js": "sha256-skAyerXCHPd/qGwAtUIjKQdqFRhmIwSZESe87g7+WQI="
+      "main.js": "sha256-9q8QX09nwW5WRmwIPUG9T8D9ymmj47pg2lQ+WaNemD0="
     }
   },
   "update": {

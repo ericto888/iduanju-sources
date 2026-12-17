@@ -555,6 +555,14 @@ function isHlsStream(url, urlKind) {
   return true;
 }
 
+// TEMP 2026-12-17：4K 线路开关（mpv 播 4K 旋转卡顿/缓冲，临时屏蔽）。默认屏蔽；
+// 后续恢复时把 manifest 里 quality4k 的 default 改回“放行 4K”即可，或删掉本开关。
+function block4K() {
+  const st = (host && host.settings && typeof host.settings === 'object') ? host.settings : {};
+  const v = typeof st.quality4k === 'string' ? st.quality4k.trim() : '';
+  return v !== '放行 4K';
+}
+
 function is4KOption(o) {
   const lbl = txt(o && o.label);
   const pid = txt(o && o.provider_id).toLowerCase();
@@ -642,6 +650,10 @@ async function play(arg) {
   const j = await api('/v1/playback/episodes/' + encodeURIComponent(epId));
   const opts = Array.isArray(j.line_options) ? j.line_options.slice() : [];
 
+  // TEMP：4K 开关。仅当存在非 4K 选项时屏蔽 4K；全是 4K 的集不屏蔽（总比播不了强）。
+  const hasNon4k = opts.some(function (o) { return o && typeof o === 'object' && !is4KOption(o); });
+  const skip4k = block4K() && hasNon4k;
+
   const fourKStreams = [];
   const officialStreams = [];
   const otherStreams = [];
@@ -661,6 +673,7 @@ async function play(arg) {
   for (let i = 0; i < opts.length; i++) {
     const o = opts[i];
     if (!o || typeof o !== 'object') continue;
+    if (skip4k && is4KOption(o)) { skipped.push(txt(o.label) || txt(o.provider_id) || '未命名'); continue; }
     const tk = ticketOf(o);
     if (tk) {
       unresolvedTickets.push({ opt: o, ticket: tk, idx: i, rank: ticketPriority(o), is4k: is4KOption(o) });
@@ -720,6 +733,7 @@ async function play(arg) {
 
   cachePlayResult(epId, streams);
   host.log('info', 'kanju 线路 ' + streams.length + ' 条（4K ' + fourKStreams.length + '，官方 ' + officialStreams.length + '）' +
+           (skip4k ? '，4K 已屏蔽' : '') +
            (skipped.length ? '，跳过 ' + skipped.length + ' 条' : ''));
   return { streams: streams };
 }
