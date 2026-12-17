@@ -93,7 +93,7 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.19",
+      "version": "0.9.20",
       "description": "足球直播插件：同步印度超球队中文名称及 JRS 别名匹配；保留现有直播线路与球队中文匹配。",
       "category": "live",
       "author": "Eric"
