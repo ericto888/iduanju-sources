@@ -1485,7 +1485,25 @@ const TEAM_CHINESE_NAMES = {
   "northeastunitedfc": "东北联",
   "odishafc": "奥里萨",
   "punjabfc": "旁遮普",
-  "sportingclubdelhi": "德里体育俱乐部"
+  "sportingclubdelhi": "德里体育俱乐部",
+  "alhilal": "利雅得新月",
+  "alnassr": "利雅得胜利",
+  "alqadsiah": "卡迪西亚",
+  "alahli": "吉达国民",
+  "alittihad": "吉达联合",
+  "neomsc": "尼奥姆",
+  "alshabab": "利雅得青年",
+  "alettifaq": "达曼协作",
+  "alkholood": "阿尔科鲁德",
+  "alkhaleej": "赛哈特海湾",
+  "diriyah": "迪里耶",
+  "alfayha": "费哈",
+  "alhazem": "哈森姆",
+  "alriyadh": "利雅得",
+  "alfaisaly": "费萨里",
+  "alfateh": "哈萨征服",
+  "altaawoun": "布赖代合作",
+  "abha": "艾卜哈"
 };
 const TEAM_MATCH_ALIASES = {
   "staderennais": "rennes",
@@ -1862,552 +1880,76 @@ const TEAM_MATCH_ALIASES = {
   "punjabfootballclub": "punjabfc",
   "sportingclubdelhifc": "sportingclubdelhi",
   "delhifc": "sportingclubdelhi",
-  "德里": "sportingclubdelhi"
-};
-const FIVE_LEAGUE_ALIASES = {
-  "arsenal": [
-    "Arsenal",
-    "阿森纳"
-  ],
-  "astonvilla": [
-    "Aston Villa",
-    "阿斯顿维拉"
-  ],
-  "bournemouth": [
-    "AFC Bournemouth",
-    "Bournemouth",
-    "伯恩茅斯"
-  ],
-  "brentford": [
-    "Brentford",
-    "布伦特福德"
-  ],
-  "brighton": [
-    "Brighton & Hove Albion",
-    "Brighton and Hove Albion",
-    "布莱顿",
-    "布莱顿霍夫阿尔比恩"
-  ],
-  "chelsea": [
-    "Chelsea",
-    "切尔西"
-  ],
-  "coventrycity": [
-    "Coventry City",
-    "Coventry",
-    "考文垂"
-  ],
-  "crystalpalace": [
-    "Crystal Palace",
-    "水晶宫"
-  ],
-  "everton": [
-    "Everton",
-    "埃弗顿"
-  ],
-  "fulham": [
-    "Fulham",
-    "富勒姆"
-  ],
-  "hullcity": [
-    "Hull City",
-    "Hull",
-    "赫尔城"
-  ],
-  "ipswichtown": [
-    "Ipswich Town",
-    "Ipswich",
-    "伊普斯维奇",
-    "伊普斯维奇镇"
-  ],
-  "leedsunited": [
-    "Leeds United",
-    "Leeds",
-    "利兹",
-    "利兹联"
-  ],
-  "liverpool": [
-    "Liverpool",
-    "利物浦"
-  ],
-  "manchestercity": [
-    "Manchester City",
-    "Man City",
-    "Man. City",
-    "MCI",
-    "曼城",
-    "曼彻斯特城"
-  ],
-  "manchesterunited": [
-    "Manchester United",
-    "Man United",
-    "Man Utd",
-    "曼联",
-    "曼彻斯特联"
-  ],
-  "newcastleunited": [
-    "Newcastle United",
-    "Newcastle",
-    "Newcastle Utd",
-    "纽卡斯尔",
-    "纽卡斯尔联"
-  ],
-  "nottinghamforest": [
-    "Nottingham Forest",
-    "Nottm Forest",
-    "Forest",
-    "诺丁汉森林",
-    "森林"
-  ],
-  "sunderland": [
-    "Sunderland",
-    "桑德兰"
-  ],
-  "tottenhamhotspur": [
-    "Tottenham Hotspur",
-    "Tottenham",
-    "Spurs",
-    "热刺",
-    "托特纳姆热刺"
-  ],
-  "alaves": [
-    "Deportivo Alaves",
-    "Deportivo Alavés",
-    "Alaves",
-    "Alavés",
-    "阿拉维斯"
-  ],
-  "athleticclub": [
-    "Athletic Club",
-    "Athletic Bilbao",
-    "Athletic de Bilbao",
-    "毕尔巴鄂",
-    "毕尔巴鄂竞技"
-  ],
-  "atleticomadrid": [
-    "Atletico Madrid",
-    "Atlético Madrid",
-    "Atletico de Madrid",
-    "Atlético de Madrid",
-    "马竞",
-    "马德里竞技"
-  ],
-  "osasuna": [
-    "CA Osasuna",
-    "Osasuna",
-    "奥萨苏纳"
-  ],
-  "celtavigo": [
-    "Celta",
-    "Celta Vigo",
-    "RC Celta",
-    "塞尔塔",
-    "维戈塞尔塔"
-  ],
-  "elche": [
-    "Elche CF",
-    "Elche",
-    "埃尔切"
-  ],
-  "barcelona": [
-    "FC Barcelona",
-    "Barcelona",
-    "Barça",
-    "巴萨",
-    "巴塞罗那"
-  ],
-  "getafe": [
-    "Getafe CF",
-    "Getafe",
-    "赫塔费",
-    "赫塔菲"
-  ],
-  "levante": [
-    "Levante UD",
-    "Levante",
-    "莱万特"
-  ],
-  "malaga": [
-    "Malaga CF",
-    "Málaga CF",
-    "Malaga",
-    "Málaga",
-    "马拉加"
-  ],
-  "racingsantander": [
-    "Racing Santander",
-    "Real Racing Club",
-    "R. Racing Club",
-    "桑坦德竞技",
-    "桑坦德"
-  ],
-  "rayovallecano": [
-    "Rayo Vallecano",
-    "巴列卡诺"
-  ],
-  "deportivolacoruna": [
-    "Deportivo",
-    "Deportivo La Coruna",
-    "Deportivo La Coruña",
-    "Deportivo de La Coruna",
-    "RC Deportivo",
-    "拉科鲁尼亚"
-  ],
-  "espanyol": [
-    "RCD Espanyol",
-    "RCD Espanyol de Barcelona",
-    "Espanyol",
-    "西班牙人"
-  ],
-  "realbetis": [
-    "Real Betis",
-    "Betis",
-    "皇家贝蒂斯",
-    "贝蒂斯"
-  ],
-  "realmadrid": [
-    "Real Madrid",
-    "皇马",
-    "皇家马德里"
-  ],
-  "realsociedad": [
-    "Real Sociedad",
-    "皇家社会"
-  ],
-  "sevilla": [
-    "Sevilla FC",
-    "Sevilla",
-    "塞维利亚"
-  ],
-  "valencia": [
-    "Valencia CF",
-    "Valencia",
-    "瓦伦西亚"
-  ],
-  "villarreal": [
-    "Villarreal CF",
-    "Villarreal",
-    "比利亚雷亚尔"
-  ],
-  "milan": [
-    "AC Milan",
-    "Milan",
-    "AC米兰",
-    "米兰"
-  ],
-  "roma": [
-    "AS Roma",
-    "Roma",
-    "罗马"
-  ],
-  "atalanta": [
-    "Atalanta BC",
-    "Atalanta",
-    "亚特兰大"
-  ],
-  "bologna": [
-    "Bologna FC 1909",
-    "Bologna",
-    "博洛尼亚"
-  ],
-  "cagliari": [
-    "Cagliari Calcio",
-    "Cagliari",
-    "卡利亚里"
-  ],
-  "como": [
-    "Como 1907",
-    "Como",
-    "科莫"
-  ],
-  "fiorentina": [
-    "ACF Fiorentina",
-    "Fiorentina",
-    "佛罗伦萨"
-  ],
-  "frosinone": [
-    "Frosinone Calcio",
-    "Frosinone",
-    "弗罗西诺内"
-  ],
-  "genoa": [
-    "Genoa CFC",
-    "Genoa",
-    "热那亚"
-  ],
-  "inter": [
-    "Internazionale",
-    "Inter Milan",
-    "Inter Milano",
-    "FC Internazionale Milano",
-    "Inter",
-    "国米",
-    "国际米兰"
-  ],
-  "juventus": [
-    "Juventus FC",
-    "Juventus",
-    "尤文",
-    "尤文图斯"
-  ],
-  "lazio": [
-    "SS Lazio",
-    "Lazio",
-    "拉齐奥"
-  ],
-  "lecce": [
-    "US Lecce",
-    "Lecce",
-    "莱切"
-  ],
-  "monza": [
-    "AC Monza",
-    "Monza",
-    "蒙扎"
-  ],
-  "napoli": [
-    "SSC Napoli",
-    "Napoli",
-    "那不勒斯"
-  ],
-  "parma": [
-    "Parma Calcio 1913",
-    "Parma",
-    "帕尔马"
-  ],
-  "sassuolo": [
-    "US Sassuolo Calcio",
-    "Sassuolo",
-    "萨索洛"
-  ],
-  "torino": [
-    "Torino FC",
-    "Torino",
-    "都灵"
-  ],
-  "udinese": [
-    "Udinese Calcio",
-    "Udinese",
-    "乌迪内斯"
-  ],
-  "venezia": [
-    "Venezia FC",
-    "Venezia",
-    "威尼斯"
-  ],
-  "koln": [
-    "1. FC Köln",
-    "1 FC Koln",
-    "FC Köln",
-    "FC Koln",
-    "Cologne",
-    "科隆"
-  ],
-  "hoffenheim": [
-    "TSG Hoffenheim",
-    "Hoffenheim",
-    "霍芬海姆"
-  ],
-  "bayerleverkusen": [
-    "Bayer 04 Leverkusen",
-    "Bayer Leverkusen",
-    "Leverkusen",
-    "勒沃库森"
-  ],
-  "bayernmunich": [
-    "Bayern Munich",
-    "Bayern München",
-    "Bayern Muenchen",
-    "拜仁",
-    "拜仁慕尼黑"
-  ],
-  "borussiadortmund": [
-    "Borussia Dortmund",
-    "Dortmund",
-    "BVB",
-    "多特",
-    "多特蒙德"
-  ],
-  "borussiamonchengladbach": [
-    "Borussia Mönchengladbach",
-    "Borussia Monchengladbach",
-    "Borussia M'gladbach",
-    "Gladbach",
-    "门兴",
-    "门兴格拉德巴赫"
-  ],
-  "eintrachtfrankfurt": [
-    "Eintracht Frankfurt",
-    "Frankfurt",
-    "法兰克福"
-  ],
-  "augsburg": [
-    "FC Augsburg",
-    "Augsburg",
-    "奥格斯堡"
-  ],
-  "schalke04": [
-    "FC Schalke 04",
-    "Schalke 04",
-    "Schalke",
-    "沙尔克04"
-  ],
-  "mainz": [
-    "FSV Mainz 05",
-    "Mainz 05",
-    "Mainz",
-    "美因茨",
-    "美因茨05"
-  ],
-  "hamburg": [
-    "Hamburger SV",
-    "Hamburg SV",
-    "Hamburg",
-    "汉堡"
-  ],
-  "rbleipzig": [
-    "RB Leipzig",
-    "Leipzig",
-    "莱比锡",
-    "莱比锡红牛"
-  ],
-  "freiburg": [
-    "SC Freiburg",
-    "Freiburg",
-    "弗赖堡"
-  ],
-  "paderborn": [
-    "SC Paderborn 07",
-    "Paderborn 07",
-    "Paderborn",
-    "帕德博恩"
-  ],
-  "elversberg": [
-    "SV Elversberg",
-    "Elversberg",
-    "埃尔弗斯贝格",
-    "埃尔沃斯贝格"
-  ],
-  "unionberlin": [
-    "1. FC Union Berlin",
-    "Union Berlin",
-    "柏林联合"
-  ],
-  "stuttgart": [
-    "VfB Stuttgart",
-    "Stuttgart",
-    "斯图加特"
-  ],
-  "werderbremen": [
-    "Werder Bremen",
-    "Bremen",
-    "云达不来梅"
-  ],
-  "angers": [
-    "Angers SCO",
-    "Angers",
-    "昂热"
-  ],
-  "auxerre": [
-    "AJ Auxerre",
-    "Auxerre",
-    "欧塞尔"
-  ],
-  "troyes": [
-    "ESTAC Troyes",
-    "Troyes",
-    "特鲁瓦"
-  ],
-  "lehavre": [
-    "Le Havre AC",
-    "Le Havre",
-    "勒阿弗尔"
-  ],
-  "lemans": [
-    "Le Mans FC",
-    "Le Mans",
-    "勒芒"
-  ],
-  "lens": [
-    "RC Lens",
-    "Lens",
-    "朗斯"
-  ],
-  "lille": [
-    "LOSC Lille",
-    "Lille OSC",
-    "Lille",
-    "里尔"
-  ],
-  "lorient": [
-    "FC Lorient",
-    "Lorient",
-    "洛里昂"
-  ],
-  "lyon": [
-    "Olympique Lyonnais",
-    "Lyon",
-    "里昂"
-  ],
-  "marseille": [
-    "Olympique de Marseille",
-    "Marseille",
-    "马赛"
-  ],
-  "monaco": [
-    "AS Monaco",
-    "Monaco",
-    "摩纳哥"
-  ],
-  "nice": [
-    "OGC Nice",
-    "Nice",
-    "尼斯"
-  ],
-  "parisfc": [
-    "Paris FC",
-    "巴黎FC"
-  ],
-  "parissaintgermain": [
-    "Paris Saint-Germain",
-    "Paris SG",
-    "PSG",
-    "巴黎圣日耳曼",
-    "大巴黎"
-  ],
-  "rennes": [
-    "Stade Rennais",
-    "Rennes",
-    "雷恩"
-  ],
-  "strasbourg": [
-    "RC Strasbourg Alsace",
-    "Strasbourg Alsace",
-    "Strasbourg",
-    "斯特拉斯堡"
-  ],
-  "toulouse": [
-    "Toulouse FC",
-    "Toulouse",
-    "图卢兹"
-  ],
-  "brest": [
-    "Stade Brestois 29",
-    "Stade Brestois",
-    "Brest",
-    "布雷斯特"
-  ],
-  "newenglandrevolution": [
-    "New England Revolution",
-    "New England",
-    "New England Rev",
-    "新英格兰革命"
-  ],
-  "columbuscrew": [
-    "Columbus Crew",
-    "Columbus",
-    "哥伦布机员"
-  ]
+  "德里": "sportingclubdelhi",
+  "利雅得新月": "alhilal",
+  "希拉尔": "alhilal",
+  "新月": "alhilal",
+  "alhilal": "alhilal",
+  "hilal": "alhilal",
+  "利雅得胜利": "alnassr",
+  "艾纳斯": "alnassr",
+  "胜利": "alnassr",
+  "alnassr": "alnassr",
+  "nassr": "alnassr",
+  "卡迪西亚": "alqadsiah",
+  "卡迪西亚俱乐部": "alqadsiah",
+  "阿尔卡迪西亚": "alqadsiah",
+  "alqadsiah": "alqadsiah",
+  "qadsiah": "alqadsiah",
+  "吉达国民": "alahli",
+  "吉达阿赫利": "alahli",
+  "阿尔阿赫利": "alahli",
+  "阿赫利": "alahli",
+  "alahli": "alahli",
+  "吉达联合": "alittihad",
+  "伊蒂哈德": "alittihad",
+  "吉达伊蒂哈德": "alittihad",
+  "alittihad": "alittihad",
+  "尼奥姆": "neomsc",
+  "新未来城": "neomsc",
+  "新未来城体育": "neomsc",
+  "neom": "neomsc",
+  "neomsc": "neomsc",
+  "利雅得青年": "alshabab",
+  "利雅得青年人": "alshabab",
+  "沙巴布": "alshabab",
+  "alshabab": "alshabab",
+  "达曼协作": "alettifaq",
+  "伊蒂法克": "alettifaq",
+  "达曼伊蒂法克": "alettifaq",
+  "alettifaq": "alettifaq",
+  "阿尔科鲁德": "alkholood",
+  "科鲁德": "alkholood",
+  "alkholood": "alkholood",
+  "赛哈特海湾": "alkhaleej",
+  "海湾": "alkhaleej",
+  "阿尔 khaleej": "alkhaleej",
+  "alkhaleej": "alkhaleej",
+  "迪里耶": "diriyah",
+  "阿尔迪里耶": "diriyah",
+  "diriyah": "diriyah",
+  "费哈": "alfayha",
+  "阿尔费哈": "alfayha",
+  "alfayha": "alfayha",
+  "哈森姆": "alhazem",
+  "阿尔哈森姆": "alhazem",
+  "alhazem": "alhazem",
+  "利雅得体育": "alriyadh",
+  "利雅得俱乐部": "alriyadh",
+  "alriyadh": "alriyadh",
+  "费萨里": "alfaisaly",
+  "阿尔费萨里": "alfaisaly",
+  "alfaisaly": "alfaisaly",
+  "哈萨征服": "alfateh",
+  "阿尔法特赫": "alfateh",
+  "alfateh": "alfateh",
+  "布赖代合作": "altaawoun",
+  "布雷代合作": "altaawoun",
+  "塔亚文": "altaawoun",
+  "altaawoun": "altaawoun",
+  "艾卜哈": "abha",
+  "阿卜哈": "abha",
+  "abha": "abha"
 };
 const TEAM_CHINESE_TO_KEY = Object.create(null);
 Object.keys(TEAM_CHINESE_NAMES).forEach(function (key) {
