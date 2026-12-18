@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Build the embedded football team dictionary from the single JSON source.
-const fs = require('node:fs');
-const path = require('node:path');
-const root = path.resolve(__dirname, '..');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataPath = path.join(root, 'data/football-team-names-zh.json');
 const mainPath = path.join(root, 'sources/com.eric.idj.footballlive/main.js');
 const data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
@@ -64,7 +65,7 @@ const generated = [
   '// BEGIN GENERATED FOOTBALL TEAM DATA — edit data/football-team-names-zh.json instead.',
   'const TEAM_CHINESE_NAMES = ' + JSON.stringify(data.teamChineseNames, null, 2) + ';',
   'const TEAM_MATCH_ALIASES = ' + JSON.stringify(data.teamMatchAliases, null, 2) + ';',
-  'const FIVE_LEAGUE_TEAM_NAME_ALIASES = ' + JSON.stringify(data.fiveLeagueAliases, null, 2) + ';',
+  'const FIVE_LEAGUE_ALIASES = ' + JSON.stringify(data.fiveLeagueAliases, null, 2) + ';',
   'const TEAM_CHINESE_TO_KEY = Object.create(null);',
   'Object.keys(TEAM_CHINESE_NAMES).forEach(function (key) {',
   '  const chinese = TEAM_CHINESE_NAMES[key];',

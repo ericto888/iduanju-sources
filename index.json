@@ -93,8 +93,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.23",
-      "description": "足球直播插件：补齐沙特联18支球队中文名称及 JRS/88 中文别名匹配。",
+      "version": "0.9.24",
+      "description": "足球直播插件：球队中文名与别名对齐 JRS 叫法，修复沙特联塞哈特海湾/迪里耶等匹配不到直播线路的问题，补齐德乙/英冠/土超/澳超/日职联等球队映射。",
       "category": "live",
       "author": "Eric"
     },
