@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "com.iduanju.hp.rouvideo",
+  "name": "肉视频",
+  "version": "1.0.1",
+  "author": {
+    "name": "twobirdsfly (Hentai-Park)",
+    "contact": "https://github.com/twobirdsfly/Hentai-Park"
+  },
+  "description": "成人视频库，支持分类、搜索与原生 HLS 播放 ｜ 来源：github.com/twobirdsfly/Hentai-Park",
+  "type": "video",
+  "adult": true,
+  "language": [
+    "zh"
+  ],
+  "minAppVersion": "1.6",
+  "entry": "main.js",
+  "permissions": {
+    "storage": true,
+    "cloudflare": true,
+    "http": [
+      "*.rn252.xyz",
+      "*.rou.video",
+      "rn252.xyz",
+      "rou.video"
+    ],
+    "media": [
+      "*.rn252.xyz",
+      "*.rou.video",
+      "rn252.xyz",
+      "rou.video"
+    ]
+  },
+  "capabilities": [
+    "home",
+    "category",
+    "search",
+    "detail",
+    "play"
+  ],
+  "integrity": {
+    "files": {
+      "main.js": "sha256-StaUJMrcMN3+PxQiny7fnueDs4nkvccJ4xB/SgZBbH0="
+    }
+  },
+  "update": {
+    "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.iduanju.hp.rouvideo/manifest.json"
+  }
+}

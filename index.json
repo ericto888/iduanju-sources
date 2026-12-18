@@ -152,6 +152,17 @@
       "description": "爱电影 m.2bwmv4.com 电影/电视剧/综艺/动漫/体育直播，搜索详情播放；插件管理里登录（手机号验证码）解锁蓝光/高清画质；支持类型/地区/年份/语言/排序筛选，默认优先蓝光",
       "category": "video",
       "author": "Eric"
+    },
+    {
+      "id": "com.iduanju.hp.rouvideo",
+      "name": "肉视频",
+      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.iduanju.hp.rouvideo/manifest.json",
+      "type": "video",
+      "adult": true,
+      "version": "1.0.1",
+      "description": "成人视频库，支持分类、搜索与原生 HLS 播放（普通列表形式）｜ 来源：github.com/twobirdsfly/Hentai-Park",
+      "category": "video",
+      "author": "twobirdsfly (Hentai-Park)"
     }
   ]
 }
