@@ -159,7 +159,7 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.iduanju.hp.rouvideo/manifest.json",
       "type": "video",
       "adult": true,
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "成人视频库，支持分类、搜索与原生 HLS 播放（普通列表形式）｜ 来源：github.com/twobirdsfly/Hentai-Park",
       "category": "video",
       "author": "twobirdsfly (Hentai-Park)"

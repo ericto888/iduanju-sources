@@ -2088,7 +2088,9 @@ function __buildCategories() {
     }
   }
   const cats = [];
-  // 普通列表形式：分类不带 group，宿主渲染为扁平分类列表，不走分组货架。
+  // 普通列表形式：分类不带 group，宿主渲染为扁平分类列表，不走分组货架；
+  // 默认 feed 不单列分类，宿主自带“推荐”页签显示 home() 内容，避免出现两个推荐。
+  const defKey = __PARK_DEF.anonymousDefaultFeed || __PARK_DEF.defaultFeed || '';
   const hasGrouped = feeds.some(f => Array.isArray(f.options) && f.options.some(o => Array.isArray(o.values) && o.values.length > 1));
   for (let i = 0; i < feeds.length; i++) {
     const f = feeds[i];
@@ -2107,6 +2109,7 @@ function __buildCategories() {
         cats.push(c);
       }
     } else {
+      if (defKey && String(f.key) === defKey) continue;
       const c = { id: String(f.key), name: String(f.label || f.key) };
       if (isRank) c.isRank = true;
       cats.push(c);

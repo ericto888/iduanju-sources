@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "com.iduanju.hp.rouvideo",
   "name": "肉视频",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": {
     "name": "twobirdsfly (Hentai-Park)",
     "contact": "https://github.com/twobirdsfly/Hentai-Park"
@@ -40,7 +40,7 @@
   ],
   "integrity": {
     "files": {
-      "main.js": "sha256-StaUJMrcMN3+PxQiny7fnueDs4nkvccJ4xB/SgZBbH0="
+      "main.js": "sha256-ofZvGgGjVUnYirY8U+XPFtFGNOlHct58KoneTV8c8kc="
     }
   },
   "update": {
