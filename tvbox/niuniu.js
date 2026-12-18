@@ -2,6 +2,8 @@
 // 接口：https://nn.123xiangshang.com:35620（非标准端口，idj1 插件被主程序拦截，故走 TVBox）
 // 响应为 AES-128-ECB 加密的 base64，密钥 = 请求相对路径前 16 字符、不足补 "0"。
 // 电影/剧集/综艺/动漫/短剧多为直链 m3u8；成人分类走 IP 解析线路，play 时现解析。
+// 成人分类封面在各源站图床上，App 直接加载被图床拦（原作者与仓插件均未解决）；
+// 这里把封面改走本地代理，proxy() 带源站 Referer + 浏览器 UA 现取图片。
 
 const BASE = 'https://nn.123xiangshang.com:35620';
 const UA = 'okhttp/4.9.3';
@@ -67,6 +69,43 @@ function clean(v) {
   return v.replace(/\s+/g, ' ').trim();
 }
 
+// 已知被图床拦截的成人封面域名；阿里/虎牙/网易图床能直连，不走代理
+const COVER_PROXY_HOSTS = ['91gc.com', 'xjimg.com', 'hsck.com', 'ppcg.com', 'hgai.com', 'mgsp.com', 'dle.com'];
+const BROWSER_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+
+function cover(pic) {
+  const url = clean(pic);
+  if (!/^https?:\/\//i.test(url) || typeof getProxy !== 'function') return url;
+  const host = (url.match(/^https?:\/\/([^/:]+)/i) || [])[1] || '';
+  const blocked = COVER_PROXY_HOSTS.some((h) => host === h || host.endsWith('.' + h));
+  if (!blocked) return url;
+  try {
+    return getProxy(true) + '&pic=' + encodeURIComponent(url);
+  } catch (e) {
+    return url;
+  }
+}
+
+// 本地代理入口：带源站 Referer 现取封面图，base64 原样返回
+function proxyCover(params) {
+  const pic = clean(params && params.pic);
+  if (!/^https?:\/\//i.test(pic)) return [404, 'text/plain; charset=utf-8', ''];
+  const origin = (pic.match(/^(https?:\/\/[^/]+)/i) || [])[1] || '';
+  const r = req(pic, {
+    headers: { Referer: origin + '/', 'User-Agent': BROWSER_UA, Accept: 'image/avif,image/webp,image/*,*/*;q=0.8' },
+    buffer: 2,
+    timeout: 15000,
+  });
+  if (!r || r.code < 200 || r.code >= 300 || !r.content) return [404, 'text/plain; charset=utf-8', ''];
+  let type = '';
+  for (const key of Object.keys(r.headers || {})) {
+    if (key.toLowerCase() === 'content-type') type = String(r.headers[key]).split(';')[0].trim();
+  }
+  if (!/^image\//i.test(type)) type = 'image/jpeg';
+  return { code: 200, type, content: r.content, buffer: 2 };
+}
+
 function decodeBody(relative, body) {
   const text = String(body || '').trim();
   if (!text) throw new Error('牛牛视频接口返回空数据');
@@ -122,7 +161,7 @@ function listPage(page, category, keyword) {
     list.push({
       vod_id: id,
       vod_name: name,
-      vod_pic: clean(row.vod_pic),
+      vod_pic: cover(row.vod_pic),
       vod_remarks: clean(row.vod_remarks),
     });
   }
@@ -248,7 +287,7 @@ export default {
         {
           vod_id: vodId,
           vod_name: clean(data.vod_name),
-          vod_pic: clean(data.vod_pic),
+          vod_pic: cover(data.vod_pic),
           vod_remarks: clean(data.vod_remarks),
           vod_year: clean(data.vod_year),
           vod_area: clean(data.vod_area),
@@ -277,5 +316,9 @@ export default {
     const out = { parse: 0, url: resolved.url };
     if (Object.keys(resolved.header).length) out.header = resolved.header;
     return out;
+  },
+
+  proxy(params) {
+    return proxyCover(params);
   },
 };
