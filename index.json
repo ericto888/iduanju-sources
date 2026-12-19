@@ -93,8 +93,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.27",
-      "description": "足球直播插件：新增西西直播线路（赛程匹配+详情页 m3u8 直取，可在设置中开关）；英冠映射对齐 JRS，请求统一关闭 CF 认证弹窗。",
+      "version": "0.9.28",
+      "description": "足球直播插件：西西直播线路；加载优化（详情线路缓存、JRS 域名记忆与超时缩短、单来源 12 秒上限、索引缓存延长）。",
       "category": "live",
       "author": "Eric"
     },

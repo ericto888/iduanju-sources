@@ -250,14 +250,14 @@ function parseMatches(html, fallbackLeague, forceFallbackLeague) {
     return true;
   });
 }
-async function requestText(url, referer) {
+async function requestText(url, referer, timeoutMs) {
   // JRS/88 按 IP 拦截（挂 VPN 或境外 IP 直接拦），CF 验证弹窗过不去也无意义；
   // 关掉宿主 CF 弹窗，挑战页原样返回后快速失败，自动换域名/来源。
   const res = await host.http.request({
     url: url,
     headers: { 'User-Agent': UA, 'Referer': referer || ORIGIN + '/',
       'Accept': 'text/html,application/json, text/plain, */*', 'Accept-Language': 'zh-CN,zh;q=0.9' },
-    timeout: 25000,
+    timeout: timeoutMs || 25000,
     cloudflare: 'off'
   });
   if (!res || res.status < 200 || res.status >= 300) {
@@ -747,28 +747,75 @@ function jrsChannelLines(html, base) {
   }
   return channels;
 }
-async function jrsDetailLines(steamId) {
-  for (let i = 0; i < JRS_PLAYER_BASES.length; i++) {
-    const base = JRS_PLAYER_BASES[i];
-    let html = '';
-    try {
-      html = await requestText(base + '/play/steam' + steamId + '.html', base + '/');
-      host.log('足球直播 jrs 赛事页：' + JSON.stringify({ steamId: steamId, base: base, pageLength: html.length }));
-    } catch (e) {
-      host.log('足球直播 jrs 赛事页失败：' + JSON.stringify({
-        steamId: steamId, base: base, error: clean(e && e.message ? e.message : e).slice(0, 120)
-      }));
+// 详情线路短缓存：getChannels 取过一次后，resolve 直接复用，不再重复请求详情页。
+const DETAIL_LINES_CACHE_MS = 120000;
+const detailLinesCache = Object.create(null);
+const detailLinesInflight = Object.create(null);
+function cachedDetailLines(key, loader) {
+  const cached = detailLinesCache[key];
+  if (cached && Date.now() - cached.at < DETAIL_LINES_CACHE_MS) return Promise.resolve(cached.items);
+  if (detailLinesInflight[key]) return detailLinesInflight[key];
+  const task = (async function () {
+    const items = await loader();
+    if (items && items.length) {
+      detailLinesCache[key] = { at: Date.now(), items: items };
+      const keys = Object.keys(detailLinesCache);
+      if (keys.length > 60) {
+        keys.sort(function (a, b) { return detailLinesCache[a].at - detailLinesCache[b].at; });
+        for (let i = 0; i < keys.length - 60; i++) delete detailLinesCache[keys[i]];
+      }
     }
-    if (!html) continue;
-    const channels = jrsChannelLines(html, base);
-    host.log('足球直播 jrs 线路解析：' + JSON.stringify({
-      steamId: steamId, base: base, channels: channels.length,
-      names: channels.map(function (c) { return c.name; }),
-      paths: channels.map(function (c) { return c.url.replace(/^https?:\/\/[^/]+/i, ''); })
-    }));
-    if (channels.length) return channels;
+    return items;
+  })();
+  detailLinesInflight[key] = task;
+  return task.then(function (items) {
+    delete detailLinesInflight[key];
+    return items;
+  }, function (error) {
+    delete detailLinesInflight[key];
+    throw error;
+  });
+}
+let jrsLastGoodBase = '';
+async function jrsDetailLines(steamId) {
+  return cachedDetailLines('jrs:' + clean(steamId), function () { return jrsDetailLinesFresh(steamId); });
+}
+async function jrsDetailLinesFresh(steamId) {
+  // 四个播放域名并行竞速，第一个解析出线路的胜出；串行逐个试在被拦时
+  // 要叠加四次超时，是线路表加载慢的主因。上次成功的域名排最前。
+  const bases = JRS_PLAYER_BASES.slice();
+  if (jrsLastGoodBase) {
+    const idx = bases.indexOf(jrsLastGoodBase);
+    if (idx > 0) { bases.splice(idx, 1); bases.unshift(jrsLastGoodBase); }
   }
-  return [];
+  return new Promise(function (resolveRace) {
+    let pending = bases.length, settled = false;
+    bases.forEach(function (base) {
+      (async function () {
+        let channels = [];
+        try {
+          const html = await requestText(base + '/play/steam' + steamId + '.html', base + '/', 8000);
+          channels = jrsChannelLines(html, base);
+          host.log('足球直播 jrs 线路解析：' + JSON.stringify({
+            steamId: steamId, base: base, pageLength: html.length, channels: channels.length,
+            names: channels.map(function (c) { return c.name; })
+          }));
+        } catch (e) {
+          host.log('足球直播 jrs 赛事页失败：' + JSON.stringify({
+            steamId: steamId, base: base, error: clean(e && e.message ? e.message : e).slice(0, 120)
+          }));
+        }
+        if (channels.length && !settled) {
+          settled = true;
+          jrsLastGoodBase = base;
+          resolveRace(channels);
+          return;
+        }
+        pending--;
+        if (pending === 0 && !settled) { settled = true; resolveRace([]); }
+      })();
+    });
+  });
 }
 /// 插件设置里的「直播来源」：auto（jrs 优先，88 回退）/ jrs（仅 jrs）/ 88（仅 88）。
 /// 仅用于测试 jrs 链路，默认 auto 不影响其他分支。
@@ -781,7 +828,7 @@ function sourceMode() {
 
 // jrs 赛程索引：只用于把 ESPN / 赛程信息匹配到 sportsteam 赛事页（steamId），不请求比分。
 const JRS_INDEX_URL = 'https://im-imgs-bucket.oss-accelerate.aliyuncs.com/index.js';
-const JRS_INDEX_CACHE_MS = 60000;
+const JRS_INDEX_CACHE_MS = 120000;
 let jrsIndexCache = { at: 0, items: [] };
 let jrsIndexInflight = null;
 function jrsDecodeWrites(raw) {
@@ -3801,7 +3848,7 @@ const MIGU_ORIGIN = 'https://vms-sc.miguvideo.com';
 const MIGU_MATCH_LIST = 'https://v0-sc.miguvideo.com/vms-match/v6/staticcache/basic/match-list/normal-match-list/0/all/default/1/miguvideo';
 const MIGU_UA = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 const MIGU_CLIENT_ID = miguMd5(String(Date.now()));
-const MIGU_INDEX_CACHE_MS = 90000;
+const MIGU_INDEX_CACHE_MS = 180000;
 let miguIndexCache = { at: 0, items: [] };
 let miguIndexInflight = null;
 async function miguJson(url) {
@@ -3921,6 +3968,9 @@ async function getMiguSourceIndex() {
   finally { miguIndexInflight = null; }
 }
 async function miguDetailLines(mgdbId) {
+  return cachedDetailLines('migu:' + clean(mgdbId), function () { return miguDetailLinesFresh(mgdbId); });
+}
+async function miguDetailLinesFresh(mgdbId) {
   const id = clean(mgdbId);
   if (!/^\d{1,16}$/.test(id)) fail('E_PARSE', '咪咕赛事编号无效');
   const payload = await miguJson(MIGU_ORIGIN + '/vms-match/v6/staticcache/basic/basic-data/' +
@@ -4040,7 +4090,7 @@ function miguPlayUrl(pid) {
 }
 
 const XIXI_ORIGIN = 'https://www.xixizb.com';
-const XIXI_INDEX_CACHE_MS = 60000;
+const XIXI_INDEX_CACHE_MS = 180000;
 let xixiIndexCache = { at: 0, items: [] };
 let xixiIndexInflight = null;
 async function xixiText(url) {
@@ -4104,6 +4154,9 @@ async function getXixiSourceIndex() {
   finally { xixiIndexInflight = null; }
 }
 async function xixiDetailLines(matchId) {
+  return cachedDetailLines('xixi:' + clean(matchId), function () { return xixiDetailLinesFresh(matchId); });
+}
+async function xixiDetailLinesFresh(matchId) {
   const id = clean(matchId);
   if (!/^\d{1,12}$/.test(id)) fail('E_PARSE', '西西赛事编号无效');
   const html = await xixiText(XIXI_ORIGIN + '/matches/' + encodeURIComponent(id));
@@ -4429,7 +4482,20 @@ export default {
         return [];
       }) : Promise.resolve([])
     ];
-    const providerLines = await Promise.all(tasks);
+    // 单个来源卡住不能拖住整张线路表：每来源上限 12 秒，超时按无线路处理，
+    // 其余来源先展示（JRS 挂 VPN 时逐个域名失败是最常见的慢因）。
+    const cappedTasks = tasks.map(function (task, index) {
+      return Promise.race([
+        task,
+        new Promise(function (resolveRace) {
+          setTimeout(function () {
+            host.log('足球直播 频道读取超时跳过：来源序号 ' + index);
+            resolveRace([]);
+          }, 12000);
+        })
+      ]);
+    });
+    const providerLines = await Promise.all(cappedTasks);
     // Keep provider ordering stable regardless of which network request finishes first.
     const lines = providerLines[0].concat(providerLines[1], providerLines[2], providerLines[3]);
     if (!lines.length) {
