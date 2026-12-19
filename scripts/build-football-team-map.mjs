@@ -56,7 +56,7 @@ assert(data.teamChineseNames.parisfc === '巴黎FC', 'Paris FC canonical name ch
 assert(data.teamChineseNames.parissaintgermain === '巴黎圣日耳曼', 'PSG canonical name changed');
 assert(data.teamMatchAliases['巴黎'] === 'parissaintgermain', 'The explicit 巴黎 alias must retain its PSG priority');
 assert(data.teamMatchAliases['巴黎FC'] === 'parisfc', '巴黎FC must remain distinct from PSG');
-for (const key of ['cerclebrugge', 'mechelen', 'machidazelvia', 'tokyoverdy', 'royalantwerp', 'unionsg']) {
+for (const key of ['cerclebrugge', 'mechelen', 'royalantwerp', 'unionsg']) {
   assert(!Object.prototype.hasOwnProperty.call(data.teamChineseNames, key),
     'Do not invent an unconfirmed Chinese name for ' + key);
 }

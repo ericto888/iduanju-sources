@@ -64,7 +64,7 @@ test("keeps Paris FC, Paris Saint-Germain, and youth teams distinct", () => {
   assert.notEqual(api.normalizeTeamName("Argentina U20"), api.normalizeTeamName("Argentina"));
   assert.equal(api.sameTeamNameInCompetition("Argentina U20", "阿根廷", "fifa.world.u20", "U20世界杯"), true);
   assert.equal(api.sameTeamNameInCompetition("Argentina U20", "阿根廷", "fifa.world.u20", "成年国家队"), false);
-  for (const key of ["cerclebrugge", "mechelen", "machidazelvia", "tokyoverdy", "royalantwerp", "unionsg"]) {
+  for (const key of ["cerclebrugge", "mechelen", "royalantwerp", "unionsg"]) {
     assert.equal(Object.prototype.hasOwnProperty.call(teamMapData.teamChineseNames, key), false);
   }
 });

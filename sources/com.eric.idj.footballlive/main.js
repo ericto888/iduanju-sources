@@ -251,11 +251,14 @@ function parseMatches(html, fallbackLeague, forceFallbackLeague) {
   });
 }
 async function requestText(url, referer) {
+  // JRS/88 按 IP 拦截（挂 VPN 或境外 IP 直接拦），CF 验证弹窗过不去也无意义；
+  // 关掉宿主 CF 弹窗，挑战页原样返回后快速失败，自动换域名/来源。
   const res = await host.http.request({
     url: url,
     headers: { 'User-Agent': UA, 'Referer': referer || ORIGIN + '/',
       'Accept': 'text/html,application/json, text/plain, */*', 'Accept-Language': 'zh-CN,zh;q=0.9' },
-    timeout: 25000
+    timeout: 25000,
+    cloudflare: 'off'
   });
   if (!res || res.status < 200 || res.status >= 300) {
     fail(res && res.status === 404 ? 'E_NOT_FOUND' : 'E_HTTP',
@@ -981,7 +984,7 @@ function apiDateParts(value) {
 async function scoreJson(url) {
   const res = await host.http.request({ url: url,
     headers: { 'Accept': 'application/json', 'User-Agent': UA },
-    timeout: 12000 });
+    timeout: 12000, cloudflare: 'off' });
   if (!res || res.status < 200 || res.status >= 300) throw new Error('比分 API HTTP ' + (res ? res.status : 0));
   if (res.body && typeof res.body === 'object') return res.body;
   return JSON.parse(String(res.body || '{}'));
@@ -1555,6 +1558,8 @@ const TEAM_CHINESE_NAMES = {
   "gambaosaka": "大阪钢巴",
   "kawasakifrontale": "川崎前锋",
   "kashiwareysol": "柏太阳神",
+  "machidazelvia": "町田泽维亚",
+  "tokyoverdy": "东京绿茵",
   "volosnfc": "沃洛斯NPS",
   "levadiakos": "莱瓦贾科斯",
   "farulconstanta": "法鲁尔",
@@ -2017,6 +2022,8 @@ const TEAM_MATCH_ALIASES = {
   "卡尔斯鲁厄": "karlsruher",
   "德累斯顿": "dynamodresden",
   "比勒菲尔德": "arminiabielefeld",
+  "vflwolfsburg": "wolfsburg",
+  "沃尔夫斯堡": "wolfsburg",
   "西布罗姆维奇": "westbromwichalbion",
   "谢菲联": "sheffieldunited",
   "伯明翰": "birminghamcity",
@@ -3786,7 +3793,8 @@ async function miguJson(url) {
     url: url,
     headers: { 'User-Agent': MIGU_UA, 'Referer': 'https://www.miguvideo.com/',
       'Accept': 'application/json, text/plain, */*', 'Accept-Language': 'zh-CN,zh;q=0.9' },
-    timeout: 15000
+    timeout: 15000,
+    cloudflare: 'off'
   });
   if (!res || res.status < 200 || res.status >= 300) {
     throw new Error('咪咕 API HTTP ' + (res ? res.status : 0));
@@ -3987,7 +3995,7 @@ function miguPlayUrl(pid) {
   const endpoint = 'https://play.miguvideo.com/playurl/v1/play/playurl?sign=' + sign +
     '&rateType=3&contId=' + encodeURIComponent(id) + '&timestamp=' + timestamp +
     '&salt=' + salt + '&flvEnable=true&super4k=true';
-  return host.http.request({ url: endpoint, headers: headers, timeout: 15000 }).then(function (res) {
+  return host.http.request({ url: endpoint, headers: headers, timeout: 15000, cloudflare: 'off' }).then(function (res) {
     if (!res || res.status < 200 || res.status >= 300) {
       throw new Error('咪咕播放地址 API HTTP ' + (res ? res.status : 0));
     }

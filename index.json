@@ -93,8 +93,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.24",
-      "description": "足球直播插件：球队中文名与别名对齐 JRS 叫法，修复沙特联塞哈特海湾/迪里耶等匹配不到直播线路的问题，补齐德乙/英冠/土超/澳超/日职联等球队映射。",
+      "version": "0.9.25",
+      "description": "足球直播插件：球队中文名与别名对齐 JRS 叫法，补町田泽维亚、东京绿茵中文名与 VfL Wolfsburg 别名，修复沙特联等匹配不到直播线路的问题。",
       "category": "live",
       "author": "Eric"
     },
