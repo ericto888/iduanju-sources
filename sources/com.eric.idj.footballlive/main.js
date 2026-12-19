@@ -3750,7 +3750,7 @@ function sourceProvidersEnabled() {
     return fallback;
   }
   return { jrs: resolve('jrsEnabled', legacyJrs), source88: resolve('source88Enabled', legacy88),
-    migu: resolve('miguEnabled', true) };
+    migu: resolve('miguEnabled', true), xixi: resolve('xixiEnabled', true) };
 }
 function miguMd5(input) {
   const source = unescape(encodeURIComponent(String(input)));
@@ -4039,6 +4039,151 @@ function miguPlayUrl(pid) {
   });
 }
 
+const XIXI_ORIGIN = 'https://www.xixizb.com';
+const XIXI_INDEX_CACHE_MS = 60000;
+let xixiIndexCache = { at: 0, items: [] };
+let xixiIndexInflight = null;
+async function xixiText(url) {
+  const res = await host.http.request({
+    url: url,
+    headers: { 'User-Agent': UA, 'Referer': XIXI_ORIGIN + '/', 'Accept-Language': 'zh-CN,zh;q=0.9' },
+    timeout: 20000, cloudflare: 'off'
+  });
+  if (!res || res.status < 200 || res.status >= 300) {
+    throw new Error('西西直播请求失败：HTTP ' + (res ? res.status : 0));
+  }
+  return String(res.body || '');
+}
+function xixiParseIndex(html) {
+  const items = [], seen = Object.create(null);
+  const rowRe = /<li class="fixture-row[\s\S]*?<\/li>/g;
+  let row;
+  while ((row = rowRe.exec(html)) !== null) {
+    const text = row[0];
+    const dt = /datetime="([^"]+)"/.exec(text);
+    const lg = /fixture-league" title="([^"]+)"/.exec(text);
+    const mid = /href="\/matches\/(\d+)"/.exec(text);
+    const aria = /aria-label="(.+?) vs (.+?) (?:观看直播|比赛详情)"/.exec(text);
+    if (!dt || !lg || !mid || !aria) continue;
+    const id = mid[1];
+    if (seen[id]) continue;
+    const league = clean(lg[1]);
+    const home = clean(aria[1]), away = clean(aria[2]);
+    if (!league || NON_FOOTBALL.test(league) || !home || !away) continue;
+    const kickoffMs = Date.parse(dt[1]);
+    if (!isFinite(kickoffMs)) continue;
+    const shanghai = new Date(kickoffMs + 8 * 3600000);
+    const pad = function (n) { return String(n).padStart(2, '0'); };
+    seen[id] = true;
+    items.push({
+      id: id, xixiId: id, provider: 'xixi', league: league,
+      sourceLeagueName: league, home: home, away: away,
+      date: shanghai.getUTCFullYear() + '-' + pad(shanghai.getUTCMonth() + 1) + '-' + pad(shanghai.getUTCDate()),
+      kickoff: pad(shanghai.getUTCHours()) + ':' + pad(shanghai.getUTCMinutes()),
+      status: /is-live/.test(text) ? 'live' : 'upcoming'
+    });
+  }
+  return items;
+}
+async function getXixiSourceIndex() {
+  if (Date.now() - xixiIndexCache.at < XIXI_INDEX_CACHE_MS) return xixiIndexCache.items;
+  if (xixiIndexInflight) return xixiIndexInflight;
+  xixiIndexInflight = (async function () {
+    const html = await xixiText(XIXI_ORIGIN + '/');
+    const items = xixiParseIndex(html);
+    host.log('足球直播 西西赛事索引：' + JSON.stringify({
+      matches: items.length,
+      sample: items.slice(0, 5).map(function (item) {
+        return { id: item.id, league: item.league, home: item.home, away: item.away, date: item.date, kickoff: item.kickoff };
+      })
+    }));
+    xixiIndexCache = { at: Date.now(), items: items };
+    return items;
+  })();
+  try { return await xixiIndexInflight; }
+  finally { xixiIndexInflight = null; }
+}
+async function xixiDetailLines(matchId) {
+  const id = clean(matchId);
+  if (!/^\d{1,12}$/.test(id)) fail('E_PARSE', '西西赛事编号无效');
+  const html = await xixiText(XIXI_ORIGIN + '/matches/' + encodeURIComponent(id));
+  const lines = [], seen = Object.create(null);
+  const pairRe = /"([^"]{1,40})","(https?:(?:\\u002F|\/){2}[^"]+?\.m3u8[^"]*)"/g;
+  let m;
+  while ((m = pairRe.exec(html)) !== null) {
+    const url = m[2].replace(/\\u002F/g, '/');
+    if (seen[url]) continue;
+    seen[url] = true;
+    lines.push({ name: clean(m[1]) || ('西西线路 ' + (lines.length + 1)), url: url });
+  }
+  if (!lines.length) {
+    const urlRe = /https?:(?:\\u002F|\/){2}[^\s"'<>]+?\.m3u8[^\s"'<>]*/g;
+    while ((m = urlRe.exec(html)) !== null) {
+      const url = m[0].replace(/\\u002F/g, '/');
+      if (seen[url]) continue;
+      seen[url] = true;
+      lines.push({ name: '西西线路 ' + (lines.length + 1), url: url });
+    }
+  }
+  return lines;
+}
+function findXixiSourceMatch(apiMatch, sourceMatches, diagnostics) {
+  const diag = diagnostics || {};
+  diag.sourceCount = Array.isArray(sourceMatches) ? sourceMatches.length : 0;
+  diag.teamMismatch = 0; diag.dateMismatch = 0; diag.ambiguous = false;
+  if (!apiMatch || !apiMatch.home || !apiMatch.away) { diag.reason = 'invalid-api-teams'; return null; }
+  const apiCompetition = clean(apiMatch.apiLeague || apiMatch.league);
+  const apiLeague = normalizedLeagueToken(apiMatch.league || apiMatch.apiLeague);
+  const candidates = [];
+  (sourceMatches || []).forEach(function (source) {
+    if (!source || !/^\d{1,12}$/.test(clean(source.xixiId || source.id))) return;
+    const direct = sameTeamNameInCompetition(apiMatch.home, source.home, apiCompetition, source.sourceLeagueName || source.league) &&
+      sameTeamNameInCompetition(apiMatch.away, source.away, apiCompetition, source.sourceLeagueName || source.league);
+    const reverse = sameTeamNameInCompetition(apiMatch.home, source.away, apiCompetition, source.sourceLeagueName || source.league) &&
+      sameTeamNameInCompetition(apiMatch.away, source.home, apiCompetition, source.sourceLeagueName || source.league);
+    if (!direct && !reverse) { diag.teamMismatch++; return; }
+    let score = direct ? 120 : 112;
+    const sourceDate = clean(source.date), apiDate = clean(apiMatch.date);
+    let dayDiff = null;
+    if (sourceDate && apiDate) {
+      const a = Date.parse(sourceDate + 'T00:00:00Z'), b = Date.parse(apiDate + 'T00:00:00Z');
+      if (isFinite(a) && isFinite(b)) dayDiff = Math.round((a - b) / 86400000);
+      if (dayDiff === 0) score += 25;
+      else if (dayDiff !== null && Math.abs(dayDiff) === 1) score += 8;
+      else if (dayDiff !== null) { diag.dateMismatch++; return; }
+    } else { score -= 15; }
+    const sourceLeague = normalizedLeagueToken(source.sourceLeagueName || source.league);
+    if (apiLeague && sourceLeague) {
+      if (apiLeague === sourceLeague) score += 18;
+      else score -= 8;
+    }
+    const sourceKickoff = clean(source.kickoff), apiKickoff = clean(apiMatch.kickoff);
+    if (sourceKickoff && apiKickoff) {
+      const a = /^(\d{1,2}):(\d{2})$/.exec(sourceKickoff);
+      const b = /^(\d{1,2}):(\d{2})$/.exec(apiKickoff);
+      if (a && b) {
+        const delta = Math.abs((Number(a[1]) * 60 + Number(a[2])) - (Number(b[1]) * 60 + Number(b[2])));
+        const diff = Math.min(delta, 1440 - delta);
+        if (diff <= 30) score += 12;
+        else if (diff > 180) return;
+      }
+    }
+    candidates.push({ source: source, score: score, direct: direct, dayDiff: dayDiff });
+  });
+  candidates.sort(function (a, b) { return b.score - a.score; });
+  if (!candidates.length) { diag.reason = 'no-team-date-match'; return null; }
+  if (candidates.length > 1 && candidates[0].score - candidates[1].score < 8) {
+    diag.ambiguous = true; diag.reason = 'ambiguous-xixi-matches';
+    diag.candidates = candidates.slice(0, 4).map(function (item) {
+      return { id: item.source.xixiId || item.source.id, score: item.score, dayDiff: item.dayDiff };
+    });
+    return null;
+  }
+  diag.reason = 'matched';
+  diag.selectedXixiId = clean(candidates[0].source.xixiId || candidates[0].source.id);
+  return candidates[0].source;
+}
+
 function localizedLiveMatchInfo(matchInfo) {
   if (!matchInfo || typeof matchInfo !== 'object') return matchInfo;
   function localizedTeam(team) {
@@ -4114,6 +4259,20 @@ function matchLiveEvent(espnMatch, sourceMatches, enabled) {
     }
     diagnostics.migu = miguDiag;
   }
+  if (flags.xixi) {
+    const xixiItems = candidates.filter(function (item) { return item && item.provider === 'xixi'; });
+    const xixiDiag = {};
+    try {
+      const found = findXixiSourceMatch(apiMatch, xixiItems, xixiDiag);
+      if (found && /^\d{1,12}$/.test(clean(found.xixiId || found.id))) {
+        matched.push({ provider: 'xixi', id: clean(found.xixiId || found.id) });
+      }
+    } catch (e) {
+      xixiDiag.reason = 'error';
+      xixiDiag.error = clean(e && e.message ? e.message : e).slice(0, 120);
+    }
+    diagnostics.xixi = xixiDiag;
+  }
   const eventId = matched.map(function (item) { return item.provider + ':' + item.id; }).join(';');
   return {
     matched: !!eventId,
@@ -4143,7 +4302,7 @@ export default {
     const enabled = sourceProvidersEnabled();
     return { protocol: 1, ready: true, providers: {
       jrs: { enabled: enabled.jrs }, '88': { enabled: enabled.source88 },
-      migu: { enabled: enabled.migu }
+      migu: { enabled: enabled.migu }, xixi: { enabled: enabled.xixi }
     }, messages: liveMessages() };
   },
   getLeagueCatalog({ protocol } = {}) {
@@ -4177,19 +4336,27 @@ export default {
       }).catch(function (error) {
         host.log('足球直播 咪咕赛事索引独立失败：' + clean(error && error.message ? error.message : error));
         return [];
+      }) : Promise.resolve([]),
+      enabled.xixi ? getXixiSourceIndex().then(function (items) {
+        return items.map(function (item) { return Object.assign({}, item, { provider: 'xixi' }); });
+      }).catch(function (error) {
+        host.log('足球直播 西西赛事索引独立失败：' + clean(error && error.message ? error.message : error));
+        return [];
       }) : Promise.resolve([])
     ]);
-    const matches = results[0].concat(results[1], results[2]);
+    const matches = results[0].concat(results[1], results[2], results[3]);
     host.log('足球直播 live getMatches：' + JSON.stringify({
       requestedDate: clean(date), requestedLeague: clean(league), requestedStatus: clean(status),
       jrsEnabled: enabled.jrs, jrsCount: results[0].length,
       source88Enabled: enabled.source88, source88Count: results[1].length,
-      miguEnabled: enabled.migu, miguCount: results[2].length, total: matches.length
+      miguEnabled: enabled.migu, miguCount: results[2].length,
+      xixiEnabled: enabled.xixi, xixiCount: results[3].length, total: matches.length
     }));
     return { matches: matches, providers: {
       jrs: { enabled: enabled.jrs, count: results[0].length },
       '88': { enabled: enabled.source88, count: results[1].length },
-      migu: { enabled: enabled.migu, count: results[2].length }
+      migu: { enabled: enabled.migu, count: results[2].length },
+      xixi: { enabled: enabled.xixi, count: results[3].length }
     }, errorCode: matches.length ? '' : 'NO_MATCH',
       message: matches.length ? '' : LIVE_MESSAGES.no_match };
   },
@@ -4212,6 +4379,7 @@ export default {
     const jrsIdMatch = /(?:^|;)jrs:(\d{4,12})(?:;|$)/.exec(value);
     const source88IdMatch = /(?:^|;)88:(\d{1,12})(?:;|$)/.exec(value);
     const miguIdMatch = /(?:^|;)migu:(\d{1,16})(?:;|$)/.exec(value);
+    const xixiIdMatch = /(?:^|;)xixi:(\d{1,12})(?:;|$)/.exec(value);
     const title = jrsTitle(espnMatch);
     const tasks = [
       jrsIdMatch ? jrsDetailLines(jrsIdMatch[1]).then(function (channels) {
@@ -4248,20 +4416,31 @@ export default {
       }).catch(function (error) {
         host.log('足球直播 咪咕频道读取独立失败：' + clean(error && error.message ? error.message : error));
         return [];
+      }) : Promise.resolve([]),
+      xixiIdMatch ? xixiDetailLines(xixiIdMatch[1]).then(function (items) {
+        return items.map(function (item, index) {
+          const channelId = stableLineFingerprint({ url: item.url });
+          if (!channelId) return null;
+          return { id: 'xixi-' + (index + 1), name: sourceTaggedName('西西', item.name),
+            channels: [{ id: channelId, name: sourceTaggedName('西西', item.name) }] };
+        }).filter(Boolean);
+      }).catch(function (error) {
+        host.log('足球直播 西西频道读取独立失败：' + clean(error && error.message ? error.message : error));
+        return [];
       }) : Promise.resolve([])
     ];
     const providerLines = await Promise.all(tasks);
     // Keep provider ordering stable regardless of which network request finishes first.
-    const lines = providerLines[0].concat(providerLines[1], providerLines[2]);
+    const lines = providerLines[0].concat(providerLines[1], providerLines[2], providerLines[3]);
     if (!lines.length) {
       return { title: title,
         description: 'JRS ' + providerLines[0].length + ' 条，88 ' + providerLines[1].length +
-          ' 条，咪咕 ' + providerLines[2].length + ' 条',
+          ' 条，咪咕 ' + providerLines[2].length + ' 条，西西 ' + providerLines[3].length + ' 条',
         lines: [], errorCode: 'NO_CHANNELS', message: LIVE_MESSAGES.no_channels };
     }
     return { title: title,
       description: 'JRS ' + providerLines[0].length + ' 条，88 ' + providerLines[1].length +
-        ' 条，咪咕 ' + providerLines[2].length + ' 条',
+        ' 条，咪咕 ' + providerLines[2].length + ' 条，西西 ' + providerLines[3].length + ' 条',
       lines: lines };
   },
   async resolve({ protocol, eventId, lineId, channelId } = {}) {
@@ -4285,6 +4464,19 @@ export default {
       }));
       return { streams: [{ name: sourceTaggedName('咪咕', selected[0].name), url: resolvedMigu.url,
         format: 'hls', headers: resolvedMigu.headers }] };
+    } else if (/^xixi-/.test(line)) {
+      const idMatch = /(?:^|;)xixi:(\d{1,12})(?:;|$)/.exec(value);
+      if (!idMatch) fail('E_PARSE', '西西赛事编号无效');
+      const items = await xixiDetailLines(idMatch[1]);
+      const selected = items.filter(function (item) {
+        return stableLineFingerprint({ url: item.url }) === channel;
+      });
+      if (selected.length !== 1) fail('E_NOT_FOUND', '西西频道已更新，请刷新线路列表');
+      host.log('足球直播 西西解析成功：' + JSON.stringify({
+        xixiId: idMatch[1], lineName: selected[0].name, urlHost: hostOf(selected[0].url)
+      }));
+      return { streams: [{ name: sourceTaggedName('西西', selected[0].name), url: selected[0].url,
+        format: 'hls', headers: { Referer: XIXI_ORIGIN + '/', 'User-Agent': UA } }] };
     } else if (/^jrs-/.test(line)) {
       const idMatch = /(?:^|;)jrs:(\d{4,12})(?:;|$)/.exec(value);
       if (!idMatch) fail('E_PARSE', 'JRS 赛事编号无效');

@@ -799,13 +799,13 @@ test("accepts an 88 fixture when kickoff time is the only matching dimension", (
 
 
 test("migrates the legacy source selector and allows independent JRS/88/Migu switches", () => {
-  assert.equal(JSON.stringify(loadPlugin({}).sourceProvidersEnabled()), JSON.stringify({ jrs: true, source88: true, migu: true }));
-  assert.equal(JSON.stringify(loadPlugin({ source: "仅 jrs" }).sourceProvidersEnabled()), JSON.stringify({ jrs: true, source88: false, migu: true }));
-  assert.equal(JSON.stringify(loadPlugin({ source: "仅 88" }).sourceProvidersEnabled()), JSON.stringify({ jrs: false, source88: true, migu: true }));
+  assert.equal(JSON.stringify(loadPlugin({}).sourceProvidersEnabled()), JSON.stringify({ jrs: true, source88: true, migu: true, xixi: true }));
+  assert.equal(JSON.stringify(loadPlugin({ source: "仅 jrs" }).sourceProvidersEnabled()), JSON.stringify({ jrs: true, source88: false, migu: true, xixi: true }));
+  assert.equal(JSON.stringify(loadPlugin({ source: "仅 88" }).sourceProvidersEnabled()), JSON.stringify({ jrs: false, source88: true, migu: true, xixi: true }));
   assert.equal(JSON.stringify(loadPlugin({ jrsEnabled: "关闭", source88Enabled: "开启" }).sourceProvidersEnabled()),
-    JSON.stringify({ jrs: false, source88: true, migu: true }));
+    JSON.stringify({ jrs: false, source88: true, migu: true, xixi: true }));
   assert.equal(JSON.stringify(loadPlugin({ jrsEnabled: "开启", source88Enabled: "关闭", miguEnabled: "关闭" }).sourceProvidersEnabled()),
-    JSON.stringify({ jrs: true, source88: false, migu: false }));
+    JSON.stringify({ jrs: true, source88: false, migu: false, xixi: true }));
 });
 
 test("normalizes English team names for the legacy detail entry point", () => {
@@ -839,7 +839,7 @@ test("maps ESPN English full names to Chinese before matching JRS, 88 and Migu",
       home: "曼彻斯特联", away: "考文垂城", league: "英格兰足总杯",
       sourceLeagueName: "英格兰足总杯", date: "2026-12-06", kickoff: "20:00" }
   ];
-  const result = api.matchLiveEvent(espnMatch, matches, { jrs: true, source88: true, migu: true });
+  const result = api.matchLiveEvent(espnMatch, matches, { jrs: true, source88: true, migu: true, xixi: true });
   assert.equal(result.matched, true);
   assert.equal(result.eventId, "jrs:828999;88:4672999;migu:900001");
   assert.deepEqual(Array.from(result.providers), ["jrs", "88", "migu"]);
