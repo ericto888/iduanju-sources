@@ -188,7 +188,7 @@ test("batch localizeTeams reads only confirmed plugin mappings and preserves you
   assert.equal(result.inputCount, 4);
   assert.equal(result.mappedCount, 3);
   assert.deepEqual(
-    result.teams.map(({ id, chineseName, confirmed, source }) => ({ id, chineseName, confirmed, source })),
+    JSON.parse(JSON.stringify(result.teams.map(({ id, chineseName, confirmed, source }) => ({ id, chineseName, confirmed, source })))),
     [
       { id: "home-1", chineseName: "曼联", confirmed: true, source: "football-team-map" },
       { id: "away-1", chineseName: "考文垂", confirmed: true, source: "football-team-map" },
@@ -226,13 +226,16 @@ test("uses league, home-away direction, date and kickoff to disambiguate source 
   assert.equal(diagnostics.matchDirection, "home-away");
 });
 
-test("rejects adjacent-day candidates without matching kickoff evidence", () => {
+test("accepts adjacent-day dual-team candidates as shifted fixtures, rejects beyond two days", () => {
   const api = loadPlugin();
   const match = { home: "LAFC", away: "St. Louis City SC", date: "2026-11-29", kickoff: "" };
-  const sources = [{ id: "222", home: "洛杉矶FC", away: "圣路易斯城", date: "2026-11-30", kickoff: "" }];
   const diagnostics = {};
-  assert.equal(api.find88SourceMatch(match, sources, diagnostics), null);
-  assert.equal(diagnostics.reason, "date-mismatch");
+  const selected = api.find88SourceMatch(match,
+    [{ id: "222", home: "洛杉矶FC", away: "圣路易斯城", date: "2026-11-30", kickoff: "" }], diagnostics);
+  assert.equal(selected && selected.id, "222");
+  assert.equal(diagnostics.shiftedDateMatch, true);
+  assert.equal(api.find88SourceMatch(match,
+    [{ id: "223", home: "洛杉矶FC", away: "圣路易斯城", date: "2026-12-02", kickoff: "" }]), null);
 });
 
 test("keeps a selected line stable when source ordering changes", () => {
@@ -555,7 +558,8 @@ test("matches ESPN fixtures to jrs steam ids by teams, league and date", () => {
   assert.equal(items[0].steamId, "827852");
   const liveMatch = { home: { name: "Everton" }, away: { name: "Liverpool" }, league: "Premier League", matchDate: "2026-11-29", kickoff: "20:00" };
   assert.equal(api.jrsFindMatch(items, liveMatch, "eng.1").steamId, "827852");
-  assert.equal(api.jrsFindMatch(items, { ...liveMatch, matchDate: "2026-11-30" }, "eng.1"), null);
+  assert.equal(api.jrsFindMatch(items, { ...liveMatch, matchDate: "2026-11-30" }, "eng.1").steamId, "827852");
+  assert.equal(api.jrsFindMatch(items, { ...liveMatch, matchDate: "2026-12-02" }, "eng.1"), null);
   assert.equal(api.jrsFindMatch(items, { ...liveMatch, home: { name: "Arsenal" }, away: { name: "Chelsea" } }, "eng.1"), null);
 });
 
@@ -582,7 +586,7 @@ test("matches JRS U17 fixtures when team age is supplied by the competition cont
   const selected = api.jrsFindMatch(items, liveMatch, "fifa.world.u17", diagnostics);
   assert.equal(selected && selected.steamId, "828263");
   assert.equal(diagnostics.reason, "matched");
-  assert.equal(diagnostics.matchType, "both-teams");
+  assert.equal(diagnostics.matchType, "normal-both-teams-time");
 });
 
 test("does not match JRS youth fixtures to senior or different-age competitions", () => {
@@ -626,7 +630,7 @@ test("matches JRS fixtures when either one of the two teams matches on either si
   const selected = api.jrsFindMatch(items, liveMatch, "fra.1", diagnostics);
   assert.equal(selected && selected.steamId, "827864");
   assert.equal(diagnostics.reason, "matched");
-  assert.equal(diagnostics.matchType, "one-team");
+  assert.equal(diagnostics.matchType, "normal-one-team-time");
   assert.equal(diagnostics.matchDirection, "away-team-only");
 });
 
@@ -644,17 +648,20 @@ test("matches a single JRS team regardless of whether it is home or away", () =>
   assert.equal(diagnostics.matchDirection, "home-team-only");
 });
 
-test("rejects one-team JRS matches outside the date or kickoff window", () => {
+test("accepts one-team JRS matches shifted by a day with the same league, rejects beyond two days", () => {
   const api = loadPlugin();
   const liveMatch = {
     home: { name: "Toulouse" }, away: { name: "Stade Rennais" },
     league: "French Ligue 1", matchDate: "2026-11-30", kickoff: "00:15"
   };
-  assert.equal(api.jrsFindMatch([
+  const diagnostics = {};
+  const selected = api.jrsFindMatch([
     { id: "1", home: "雷恩", away: "里尔", league: "法甲", time: "12-01 00:15" }
-  ], liveMatch, "fra.1"), null);
+  ], liveMatch, "fra.1", diagnostics);
+  assert.equal(selected && selected.id, "1");
+  assert.equal(diagnostics.matchType, "shifted-one-team-league");
   assert.equal(api.jrsFindMatch([
-    { id: "2", home: "雷恩", away: "里尔", league: "法甲", time: "11-30 01:00" }
+    { id: "2", home: "雷恩", away: "里尔", league: "法甲", time: "12-03 00:15" }
   ], liveMatch, "fra.1"), null);
 });
 
@@ -775,7 +782,7 @@ test("accepts an 88 fixture when at least one reliable dimension matches (date o
     diagnostics
   );
   assert.equal(selected && selected.id, "7001");
-  assert.equal(diagnostics.matchedDimensions, 1);
+  assert.equal(diagnostics.matchedDimensions, 2);
 });
 
 test("accepts an 88 fixture when kickoff time is the only matching dimension", () => {
@@ -867,7 +874,7 @@ test("publishes the native live protocol manifest and all required entry points"
   const manifest = JSON.parse(readFileSync(new URL("../sources/com.eric.idj.footballlive/manifest.json", import.meta.url), "utf8"));
   assert.equal(manifest.type, "live");
   assert.deepEqual(Array.from(manifest.capabilities).sort(),
-    ["getChannels", "getMatches", "getStatus", "matchEvent", "resolve"].sort());
+    ["getChannels", "getLeagueCatalog", "getMatches", "getStatus", "localizeTeams", "matchEvent", "resolve"].sort());
   for (const method of manifest.capabilities) {
     assert.ok(pluginSource.includes(method + "("), method + " entry point missing");
   }
