@@ -93,8 +93,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.25",
-      "description": "足球直播插件：球队中文名与别名对齐 JRS 叫法，补町田泽维亚、东京绿茵中文名与 VfL Wolfsburg 别名，修复沙特联等匹配不到直播线路的问题。",
+      "version": "0.9.26",
+      "description": "足球直播插件：英冠 24 队中文名对齐 JRS 叫法（补博尔顿/查尔顿/林肯城/雷克瑟姆，修斯旺西），请求统一关闭 CF 认证弹窗。",
       "category": "live",
       "author": "Eric"
     },

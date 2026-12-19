@@ -1194,9 +1194,9 @@ const TEAM_CHINESE_NAMES = {
   "rangers": "格拉斯哥流浪者",
   "norwichcity": "诺维奇",
   "middlesbrough": "米德尔斯堡",
-  "sheffieldunited": "谢菲尔德联",
+  "sheffieldunited": "谢菲联",
   "sheffieldwednesday": "谢菲尔德星期三",
-  "westbromwichalbion": "西布朗",
+  "westbromwichalbion": "西布罗姆维奇",
   "stokecity": "斯托克城",
   "blackburnrovers": "布莱克本",
   "queensparkrangers": "女王公园巡游者",
@@ -1205,7 +1205,7 @@ const TEAM_CHINESE_NAMES = {
   "portsmouth": "朴茨茅斯",
   "swansea": "斯旺西",
   "cardiffcity": "卡迪夫城",
-  "bristolcity": "布里斯托尔城",
+  "bristolcity": "布里斯托城",
   "millwall": "米尔沃尔",
   "prestonnorthend": "普雷斯顿",
   "oxfordunited": "牛津联",
@@ -1564,7 +1564,11 @@ const TEAM_CHINESE_NAMES = {
   "levadiakos": "莱瓦贾科斯",
   "farulconstanta": "法鲁尔",
   "arges": "阿格斯",
-  "csikszereda": "FK米耶尔库雷亚丘克"
+  "csikszereda": "FK米耶尔库雷亚丘克",
+  "boltonwanderers": "博尔顿",
+  "charltonathletic": "查尔顿",
+  "lincolncity": "林肯城",
+  "wrexham": "雷克瑟姆"
 };
 const TEAM_MATCH_ALIASES = {
   "staderennais": "rennes",
@@ -2072,7 +2076,19 @@ const TEAM_MATCH_ALIASES = {
   "法鲁尔": "farulconstanta",
   "阿格斯": "arges",
   "米耶尔库雷亚丘克": "csikszereda",
-  "aldiriyah": "diriyah"
+  "aldiriyah": "diriyah",
+  "博尔顿": "boltonwanderers",
+  "bolton": "boltonwanderers",
+  "查尔顿": "charltonathletic",
+  "charlton": "charltonathletic",
+  "林肯城": "lincolncity",
+  "lincoln": "lincolncity",
+  "雷克瑟姆": "wrexham",
+  "布里斯托城": "bristolcity",
+  "布里斯托尔城": "bristolcity",
+  "谢菲尔德联": "sheffieldunited",
+  "西布朗": "westbromwichalbion",
+  "swanseacity": "swansea"
 };
 const FIVE_LEAGUE_ALIASES = {
   "arsenal": [
