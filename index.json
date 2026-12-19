@@ -82,8 +82,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.yeguodj/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "0.4.14",
-      "description": "野果短剧：支持竖版海报、AES 封面解密及封面 CDN 诊断日志；首页、分类及搜索封面显示更新集数或完结总集数。",
+      "version": "0.4.15",
+      "description": "野果短剧：主域名被拦时从入口门户 ygdj38.com 自学习最新线路域名；支持竖版海报、AES 封面解密，首页、分类及搜索封面显示更新集数或完结总集数。",
       "category": "shortdrama",
       "author": "Eric"
     },

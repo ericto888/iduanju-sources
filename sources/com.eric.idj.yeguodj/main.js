@@ -1,6 +1,14 @@
-// 野果短剧（yeguodj.com）· iDuanJu idj1 短剧插件
+// 野果短剧 · iDuanJu idj1 短剧插件
 // 站点使用 /drama/detail/<id>/ 详情页与 /drama/video/<id>/ 播放页。
-const ORIGIN = 'https://yeguodj.com';
+// 主域名被拦时从入口门户 ygdj38.com 自学习最新线路域名（ECDH 握手取加密线路表），
+// 学到的线路存 storage，下次启动直接用。
+const DEFAULT_ORIGIN = 'https://yeguodj.com';
+const PORTAL_ORIGIN = 'https://ygdj38.com';
+let ORIGIN = DEFAULT_ORIGIN;
+try {
+  const savedOrigin = host.storage.get('origin');
+  if (typeof savedOrigin === 'string' && /^https:\/\/[a-z0-9.-]+$/i.test(savedOrigin)) ORIGIN = savedOrigin;
+} catch (_) {}
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1';
 const CATEGORIES = [
   { id: 'rec-sweet-romance', name: '野果原创短剧' , group: '精选' },
@@ -31,6 +39,7 @@ function responseContentType(res) {
 }
 function requestUrl(url, referer, attempt) {
   const retry = Number(attempt) || 0;
+  const requestOrigin = ORIGIN;
   return host.http.request({
     url: url,
     headers: {
@@ -45,14 +54,179 @@ function requestUrl(url, referer, attempt) {
         '野果短剧请求失败：HTTP ' + (res ? res.status : 0));
     }
     return { body: String(res.body || ''), url: res.url || url, contentType: responseContentType(res) };
-  }).catch(function (err) {
+  }).catch(async function (err) {
     const message = clean(err && (err.message || err));
-    const networkFailure = /无法连接服务器|网络错误|network|timeout|timed out|连接失败/i.test(message);
-    if (networkFailure && retry < 1) {
-      return requestUrl(url, referer, retry + 1);
+    const networkFailure = /无法连接服务器|网络错误|network|timeout|timed out|连接失败|网络连接已中断/i.test(message) ||
+      (err && (err.code === 'E_NETWORK' || err.code === 'E_TIMEOUT'));
+    if (!networkFailure || retry >= 2) throw err;
+    if (url.indexOf(requestOrigin + '/') === 0 || url === requestOrigin) {
+      // 站点域名连不上：先自学习新线路（并行请求共用一次发现），换域名重试。
+      if (ORIGIN === requestOrigin) await ensureOriginDiscovery(requestOrigin);
+      if (ORIGIN !== requestOrigin) {
+        return requestUrl(ORIGIN + url.slice(requestOrigin.length), referer, retry + 1);
+      }
+      throw err;
     }
+    if (retry < 1) return requestUrl(url, referer, retry + 1);
     throw err;
   });
+}
+// ---- 入口门户线路自学习 ----
+// ygdj38.com 是加密中转门户：POST 自己的 ECDH P-256 公钥（SPKI），服务端回
+// {publicKey, iv, ciphertext}，HKDF-SHA256(salt=iv, info='ygdj-transit-v1:<host>')
+// 派生 AES-256-GCM 密钥（AAD 同 info）解密得 {lines, backup} 线路域名表。
+// 宿主没有 ECDH 接口，P-256 用 BigInt Jacobian 坐标纯 JS 实现。
+const P256 = {
+  p: BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'),
+  b: BigInt('0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b'),
+  gx: BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'),
+  gy: BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5'),
+  n: BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551')
+};
+function p256Mod(v) { const r = v % P256.p; return r < 0n ? r + P256.p : r; }
+function p256Inv(v) {
+  let base = p256Mod(v), exp = P256.p - 2n, result = 1n;
+  while (exp > 0n) {
+    if (exp & 1n) result = p256Mod(result * base);
+    base = p256Mod(base * base);
+    exp >>= 1n;
+  }
+  return result;
+}
+// Jacobian 点 [X, Y, Z]，仿射 x=X/Z^2, y=Y/Z^3；Z=0 为无穷远点。曲线 a=-3。
+function p256Double(pt) {
+  const x = pt[0], y = pt[1], z = pt[2];
+  if (z === 0n || y === 0n) return [0n, 1n, 0n];
+  const yy = p256Mod(y * y);
+  const s = p256Mod(4n * x * yy);
+  const zz = p256Mod(z * z);
+  const m = p256Mod(3n * (x - zz) * (x + zz));
+  const nx = p256Mod(m * m - 2n * s);
+  const ny = p256Mod(m * (s - nx) - 8n * yy * yy);
+  const nz = p256Mod(2n * y * z);
+  return [nx, ny, nz];
+}
+function p256Add(p1, p2) {
+  if (p1[2] === 0n) return p2;
+  if (p2[2] === 0n) return p1;
+  const z1z1 = p256Mod(p1[2] * p1[2]);
+  const z2z2 = p256Mod(p2[2] * p2[2]);
+  const u1 = p256Mod(p1[0] * z2z2);
+  const u2 = p256Mod(p2[0] * z1z1);
+  const s1 = p256Mod(p1[1] * p2[2] * z2z2);
+  const s2 = p256Mod(p2[1] * p1[2] * z1z1);
+  if (u1 === u2) {
+    if (s1 !== s2) return [0n, 1n, 0n];
+    return p256Double(p1);
+  }
+  const h = p256Mod(u2 - u1);
+  const r = p256Mod(s2 - s1);
+  const hh = p256Mod(h * h);
+  const hhh = p256Mod(h * hh);
+  const nx = p256Mod(r * r - hhh - 2n * u1 * hh);
+  const ny = p256Mod(r * (u1 * hh - nx) - s1 * hhh);
+  const nz = p256Mod(h * p1[2] * p2[2]);
+  return [nx, ny, nz];
+}
+function p256Mul(k, affine) {
+  let result = [0n, 1n, 0n];
+  let addend = [affine[0], affine[1], 1n];
+  let scalar = k;
+  while (scalar > 0n) {
+    if (scalar & 1n) result = p256Add(result, addend);
+    addend = p256Double(addend);
+    scalar >>= 1n;
+  }
+  if (result[2] === 0n) return null;
+  const zInv = p256Inv(result[2]);
+  const zInv2 = p256Mod(zInv * zInv);
+  return [p256Mod(result[0] * zInv2), p256Mod(result[1] * zInv2 * zInv)];
+}
+function hex64(v) { return v.toString(16).padStart(64, '0'); }
+
+async function portalLines() {
+  const priv = (BigInt('0x' + host.crypto.randomHex(32)) % (P256.n - 1n)) + 1n;
+  const pub = p256Mul(priv, [P256.gx, P256.gy]);
+  if (!pub) throw host.error('E_INTERNAL', 'ECDH 公钥生成失败');
+  const spkiHex = '3059301306072a8648ce3d020106082a8648ce3d03010703420004' + hex64(pub[0]) + hex64(pub[1]);
+  const res = await host.http.request({
+    url: PORTAL_ORIGIN + '/',
+    method: 'POST',
+    headers: { 'User-Agent': UA, 'Content-Type': 'application/octet-stream' },
+    body: host.codec.convert(spkiHex, 'hex', 'base64'),
+    bodyType: 'base64',
+    timeout: 15000,
+    cloudflare: 'off'
+  });
+  if (!res || res.status < 200 || res.status >= 300) {
+    throw host.error('E_HTTP', '野果入口门户请求失败：HTTP ' + (res ? res.status : 0));
+  }
+  const packet = JSON.parse(String(res.body || ''));
+  if (!packet || packet.v !== 1 || !packet.publicKey || !packet.iv || !packet.ciphertext) {
+    throw host.error('E_PARSE', '野果入口门户响应格式无效');
+  }
+  const peerHex = host.codec.convert(String(packet.publicKey), 'base64', 'hex');
+  const pointHex = peerHex.slice(-130);
+  if (pointHex.slice(0, 2) !== '04') throw host.error('E_PARSE', '野果入口门户公钥格式无效');
+  const peer = [BigInt('0x' + pointHex.slice(2, 66)), BigInt('0x' + pointHex.slice(66, 130))];
+  const shared = p256Mul(priv, peer);
+  if (!shared) throw host.error('E_INTERNAL', 'ECDH 密钥协商失败');
+  const ivHex = host.codec.convert(String(packet.iv), 'base64', 'hex');
+  const context = 'ygdj-transit-v1:' + PORTAL_ORIGIN.replace(/^https:\/\//, '');
+  const prk = host.crypto.hmac('sha256', ivHex, hex64(shared[0]),
+    { keyEncoding: 'hex', in: 'hex', out: 'hex' });
+  const infoHex = host.codec.convert(context, 'utf8', 'hex');
+  const keyHex = host.crypto.hmac('sha256', prk, infoHex + '01',
+    { keyEncoding: 'hex', in: 'hex', out: 'hex' });
+  const plain = host.crypto.aes({
+    op: 'decrypt', mode: 'gcm',
+    key: keyHex, keyEncoding: 'hex',
+    iv: ivHex, ivEncoding: 'hex',
+    aad: context, aadEncoding: 'utf8',
+    data: String(packet.ciphertext), in: 'base64', out: 'utf8'
+  });
+  const payload = JSON.parse(String(plain || ''));
+  const lines = (Array.isArray(payload.lines) ? payload.lines : [])
+    .concat(Array.isArray(payload.backup) ? payload.backup : [])
+    .map(function (u) { return clean(u).replace(/\/+$/, ''); })
+    .filter(function (u) { return /^https:\/\/[a-z0-9.-]+$/i.test(u); });
+  if (!lines.length) throw host.error('E_PARSE', '野果入口门户未返回可用线路');
+  return lines;
+}
+
+let originDiscovery = null;
+function ensureOriginDiscovery(failedOrigin) {
+  if (!originDiscovery) {
+    originDiscovery = discoverOrigin(failedOrigin).catch(function () { return false; })
+      .then(function (ok) { originDiscovery = null; return ok; });
+  }
+  return originDiscovery;
+}
+async function discoverOrigin(failedOrigin) {
+  let candidates = [];
+  try { candidates = await portalLines(); } catch (_) {}
+  if (failedOrigin !== DEFAULT_ORIGIN) candidates.push(DEFAULT_ORIGIN);
+  for (let i = 0; i < candidates.length; i++) {
+    const candidate = candidates[i];
+    if (!candidate || candidate === failedOrigin || candidate === ORIGIN) continue;
+    try {
+      const res = await host.http.request({
+        url: candidate + '/',
+        headers: { 'User-Agent': UA, 'Referer': candidate + '/', 'Accept-Language': 'zh-CN,zh;q=0.9' },
+        timeout: 8000,
+        cloudflare: 'off'
+      });
+      const body = String((res && res.body) || '');
+      if (res && res.status >= 200 && res.status < 300 && (body.indexOf('野果') >= 0 || body.indexOf('_nuxt') >= 0)) {
+        ORIGIN = candidate;
+        yeguoAccessCache = null;
+        try { host.storage.set('origin', candidate); } catch (_) {}
+        try { host.log('[野果] 站点域名已切换到 ' + candidate); } catch (_) {}
+        return true;
+      }
+    } catch (_) {}
+  }
+  return false;
 }
 function parseDoc(body, url) { return host.html.parse(body, url); }
 function text(node) { return node ? clean(node.text()) : ''; }
@@ -392,7 +566,7 @@ async function discoverYeguoAccess() {
   }
   if (!config) throw host.error('E_PARSE', '野果接口加密配置未找到（入口依赖 ' + orderedImports.length + ' 个，已扫描 ' + scannedModules + ' 个），站点前端可能已更新');
   if (!apiBase) apiBase = origin + '/api.php';
-  if (!/^https:\/\/(?:[a-z0-9-]+\.)?yeguodj\.com(?::443)?(?:\/|$)/i.test(apiBase)) throw host.error('E_PERMISSION', '野果接口地址不在已授权站点内');
+  if (!/^https:\/\/(?:[a-z0-9-]+\.)?(?:yeguodj\.com|ygdj38\.com|qzbidsdw\.cc|fdeizvfw\.cc)(?::443)?(?:\/|$)/i.test(apiBase)) throw host.error('E_PERMISSION', '野果接口地址不在已授权站点内');
   const access = {
     base: apiBase, site: origin, key: config.key, iv: config.iv, signKey: config.signKey,
     identifier: host.crypto.randomHex(16), loadedAt: Date.now()
