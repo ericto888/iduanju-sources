@@ -93,8 +93,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.31",
-      "description": "足球直播插件：线路加载提速，每来源超时 8 秒。",
+      "version": "0.9.32",
+      "description": "足球直播插件：加载提速（JRS 早停+索引缓存）与 mgxl 线路白名单修复。",
       "category": "live",
       "author": "Eric"
     },

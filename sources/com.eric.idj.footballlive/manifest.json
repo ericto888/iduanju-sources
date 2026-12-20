@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.9.31",
+  "version": "0.9.32",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "足球直播插件：详情线路每来源超时压到 8 秒（88 原 25 秒、西西 20 秒、咪咕 15 秒），整表最慢约 8 秒；加每来源耗时日志。",
+  "description": "足球直播插件：JRS 详情改逐域名早停（host.http 同步串行，竞速无效）、索引缓存延长到 10 分钟、CDN 白名单补 qdpengsen（mgxl 线路）。",
   "type": "live",
   "adult": false,
   "minAppVersion": "1.6",
@@ -45,7 +45,8 @@
       "*.hunbiad.cn",
       "*.gkykp.com",
       "*.yjjcfw.com",
-      "*.123kq.live"
+      "*.123kq.live",
+      "*.qdpengsen.com"
     ],
     "storage": false,
     "login": false

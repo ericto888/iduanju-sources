@@ -501,6 +501,7 @@ function isAllowedMediaHost(host) {
     h === 'hlsz.yjjcfw.com' || /(?:^|\.)yjjcfw\.com$/.test(h) ||
     /(?:^|\.)hunbiad\.cn$/.test(h) ||
     /(?:^|\.)gkykp\.com$/.test(h) ||
+    /(?:^|\.)qdpengsen\.com$/.test(h) ||
     h === 'play.aarray.cn' || h === 'pul-tenm.gkykp.com';
 }
 function isAllowedJrsDecodedMedia(url) {
@@ -748,7 +749,7 @@ function jrsChannelLines(html, base) {
   return channels;
 }
 // 详情线路短缓存：getChannels 取过一次后，resolve 直接复用，不再重复请求详情页。
-const DETAIL_LINES_CACHE_MS = 120000;
+const DETAIL_LINES_CACHE_MS = 300000;
 const detailLinesCache = Object.create(null);
 const detailLinesInflight = Object.create(null);
 function cachedDetailLines(key, loader) {
@@ -781,41 +782,35 @@ async function jrsDetailLines(steamId) {
   return cachedDetailLines('jrs:' + clean(steamId), function () { return jrsDetailLinesFresh(steamId); });
 }
 async function jrsDetailLinesFresh(steamId) {
-  // 四个播放域名并行竞速，第一个解析出线路的胜出；串行逐个试在被拦时
-  // 要叠加四次超时，是线路表加载慢的主因。上次成功的域名排最前。
+  // idj1 的 host.http 是同步阻塞调用，Promise 并行竞速实际串行执行，
+  // 四个域名全请求一遍要叠加四次耗时。改为逐个试、上次成功域名排最前，
+  // 第一个解析出线路立即返回；只有失败/无线路才换下一个域名。
   const bases = JRS_PLAYER_BASES.slice();
   if (jrsLastGoodBase) {
     const idx = bases.indexOf(jrsLastGoodBase);
     if (idx > 0) { bases.splice(idx, 1); bases.unshift(jrsLastGoodBase); }
   }
-  return new Promise(function (resolveRace) {
-    let pending = bases.length, settled = false;
-    bases.forEach(function (base) {
-      (async function () {
-        let channels = [];
-        try {
-          const html = await requestText(base + '/play/steam' + steamId + '.html', base + '/', 8000);
-          channels = jrsChannelLines(html, base);
-          host.log('足球直播 jrs 线路解析：' + JSON.stringify({
-            steamId: steamId, base: base, pageLength: html.length, channels: channels.length,
-            names: channels.map(function (c) { return c.name; })
-          }));
-        } catch (e) {
-          host.log('足球直播 jrs 赛事页失败：' + JSON.stringify({
-            steamId: steamId, base: base, error: clean(e && e.message ? e.message : e).slice(0, 120)
-          }));
-        }
-        if (channels.length && !settled) {
-          settled = true;
-          jrsLastGoodBase = base;
-          resolveRace(channels);
-          return;
-        }
-        pending--;
-        if (pending === 0 && !settled) { settled = true; resolveRace([]); }
-      })();
-    });
-  });
+  for (let i = 0; i < bases.length; i++) {
+    const base = bases[i];
+    let channels = [];
+    try {
+      const html = await requestText(base + '/play/steam' + steamId + '.html', base + '/', 8000);
+      channels = jrsChannelLines(html, base);
+      host.log('足球直播 jrs 线路解析：' + JSON.stringify({
+        steamId: steamId, base: base, pageLength: html.length, channels: channels.length,
+        names: channels.map(function (c) { return c.name; })
+      }));
+    } catch (e) {
+      host.log('足球直播 jrs 赛事页失败：' + JSON.stringify({
+        steamId: steamId, base: base, error: clean(e && e.message ? e.message : e).slice(0, 120)
+      }));
+    }
+    if (channels.length) {
+      jrsLastGoodBase = base;
+      return channels;
+    }
+  }
+  return [];
 }
 /// 插件设置里的「直播来源」：auto（jrs 优先，88 回退）/ jrs（仅 jrs）/ 88（仅 88）。
 /// 仅用于测试 jrs 链路，默认 auto 不影响其他分支。
@@ -828,7 +823,7 @@ function sourceMode() {
 
 // jrs 赛程索引：只用于把 ESPN / 赛程信息匹配到 sportsteam 赛事页（steamId），不请求比分。
 const JRS_INDEX_URL = 'https://im-imgs-bucket.oss-accelerate.aliyuncs.com/index.js';
-const JRS_INDEX_CACHE_MS = 120000;
+const JRS_INDEX_CACHE_MS = 600000;
 let jrsIndexCache = { at: 0, items: [] };
 let jrsIndexInflight = null;
 function jrsDecodeWrites(raw) {
@@ -3930,7 +3925,7 @@ const MIGU_ORIGIN = 'https://vms-sc.miguvideo.com';
 const MIGU_MATCH_LIST = 'https://v0-sc.miguvideo.com/vms-match/v6/staticcache/basic/match-list/normal-match-list/0/all/default/1/miguvideo';
 const MIGU_UA = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 const MIGU_CLIENT_ID = miguMd5(String(Date.now()));
-const MIGU_INDEX_CACHE_MS = 180000;
+const MIGU_INDEX_CACHE_MS = 600000;
 let miguIndexCache = { at: 0, items: [] };
 let miguIndexInflight = null;
 async function miguJson(url, timeoutMs) {
@@ -4172,7 +4167,7 @@ function miguPlayUrl(pid) {
 }
 
 const XIXI_ORIGIN = 'https://www.xixizb.com';
-const XIXI_INDEX_CACHE_MS = 180000;
+const XIXI_INDEX_CACHE_MS = 600000;
 let xixiIndexCache = { at: 0, items: [] };
 let xixiIndexInflight = null;
 async function xixiText(url, timeoutMs) {
