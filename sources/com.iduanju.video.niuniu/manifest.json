@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "id": "com.iduanju.video.niuniu",
+  "name": "牛牛视频",
+  "version": "1.0.0",
+  "author": {
+    "name": "iDuanJu",
+    "contact": "https://nn.123xiangshang.com/"
+  },
+  "description": "电影 · 剧集 · 综艺 · 动漫 · 短剧 · 直播 · 热舞 · 传媒 · 吃瓜 · 福利 · 午夜 · AI短剧 · 滴滴 · 嗒嗒（含成人内容）",
+  "type": "video",
+  "adult": true,
+  "language": [
+    "zh"
+  ],
+  "minAppVersion": "1.6.50",
+  "entry": "main.js",
+  "permissions": {
+    "http": [
+      "nn.123xiangshang.com"
+    ],
+    "media": [
+      "*.alicdn.com",
+      "*.nosdn.127.net",
+      "*.byteimg.com",
+      "*.msstatic.com",
+      "*.xjimg.com",
+      "*.hsck.com",
+      "*.ppcg.com",
+      "*.91gc.com",
+      "*.hgai.com",
+      "*.mgsp.com",
+      "*.dle.com"
+    ],
+    "storage": true
+  },
+  "settings": [
+    {
+      "key": "coverProxy",
+      "name": "18+ 封面代理前缀（可选，前缀+编码后的图片地址；留空直连）",
+      "type": "text",
+      "default": ""
+    }
+  ],
+  "capabilities": [
+    "home",
+    "category",
+    "search",
+    "detail",
+    "play"
+  ],
+  "integrity": {
+    "files": {
+      "main.js": "sha256-ZnBoL7/s8Km2HpEX4fzj0zhIS2Vo0lMu+j10eqlnKpw="
+    }
+  },
+  "update": {
+    "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.iduanju.video.niuniu/manifest.json",
+    "channel": "stable"
+  }
+}
