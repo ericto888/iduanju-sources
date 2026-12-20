@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.9.30",
+  "version": "0.9.31",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "足球直播插件：修复 getChannels setTimeout 报错（idj1 运行时无 setTimeout，移除单来源超时竞速，保留每请求超时）。",
+  "description": "足球直播插件：详情线路每来源超时压到 8 秒（88 原 25 秒、西西 20 秒、咪咕 15 秒），整表最慢约 8 秒；加每来源耗时日志。",
   "type": "live",
   "adult": false,
   "minAppVersion": "1.6",

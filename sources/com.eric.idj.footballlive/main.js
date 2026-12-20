@@ -3812,13 +3812,13 @@ async function sourceLinks(matchId) {
     const playUrl = ORIGIN + '/live/' + id + '/play';
     // 两个公开入口独立请求：任一接口异常都不能阻断另一入口返回的线路。
     const results = await Promise.all([
-      requestText(ORIGIN + '/live/' + id + '/source', playUrl).then(function (raw) {
+      requestText(ORIGIN + '/live/' + id + '/source', playUrl, 8000).then(function (raw) {
         try { return { kind: 'source-api', items: parseSourceList(raw) }; }
         catch (e) { return { kind: 'source-api', items: [], error: clean(e && e.message ? e.message : e) }; }
       }).catch(function (e) {
         return { kind: 'source-api', items: [], error: clean(e && e.message ? e.message : e) };
       }),
-      requestText(playUrl, ORIGIN + '/').then(function (html) {
+      requestText(playUrl, ORIGIN + '/', 8000).then(function (html) {
         return { kind: 'play-page', items: parsePlayPageLinks(html) };
       }).catch(function (e) {
         return { kind: 'play-page', items: [], error: clean(e && e.message ? e.message : e) };
@@ -3933,12 +3933,12 @@ const MIGU_CLIENT_ID = miguMd5(String(Date.now()));
 const MIGU_INDEX_CACHE_MS = 180000;
 let miguIndexCache = { at: 0, items: [] };
 let miguIndexInflight = null;
-async function miguJson(url) {
+async function miguJson(url, timeoutMs) {
   const res = await host.http.request({
     url: url,
     headers: { 'User-Agent': MIGU_UA, 'Referer': 'https://www.miguvideo.com/',
       'Accept': 'application/json, text/plain, */*', 'Accept-Language': 'zh-CN,zh;q=0.9' },
-    timeout: 15000,
+    timeout: timeoutMs || 15000,
     cloudflare: 'off'
   });
   if (!res || res.status < 200 || res.status >= 300) {
@@ -4056,7 +4056,7 @@ async function miguDetailLinesFresh(mgdbId) {
   const id = clean(mgdbId);
   if (!/^\d{1,16}$/.test(id)) fail('E_PARSE', '咪咕赛事编号无效');
   const payload = await miguJson(MIGU_ORIGIN + '/vms-match/v6/staticcache/basic/basic-data/' +
-    encodeURIComponent(id) + '/miguvideo');
+    encodeURIComponent(id) + '/miguvideo', 8000);
   const body = payload && (payload.body || payload.data || payload);
   const multi = body && body.multiPlayList || {};
   const liveList = Array.isArray(multi.liveList) ? multi.liveList : [];
@@ -4175,11 +4175,11 @@ const XIXI_ORIGIN = 'https://www.xixizb.com';
 const XIXI_INDEX_CACHE_MS = 180000;
 let xixiIndexCache = { at: 0, items: [] };
 let xixiIndexInflight = null;
-async function xixiText(url) {
+async function xixiText(url, timeoutMs) {
   const res = await host.http.request({
     url: url,
     headers: { 'User-Agent': UA, 'Referer': XIXI_ORIGIN + '/', 'Accept-Language': 'zh-CN,zh;q=0.9' },
-    timeout: 20000, cloudflare: 'off'
+    timeout: timeoutMs || 20000, cloudflare: 'off'
   });
   if (!res || res.status < 200 || res.status >= 300) {
     throw new Error('西西直播请求失败：HTTP ' + (res ? res.status : 0));
@@ -4241,7 +4241,7 @@ async function xixiDetailLines(matchId) {
 async function xixiDetailLinesFresh(matchId) {
   const id = clean(matchId);
   if (!/^\d{1,12}$/.test(id)) fail('E_PARSE', '西西赛事编号无效');
-  const html = await xixiText(XIXI_ORIGIN + '/matches/' + encodeURIComponent(id));
+  const html = await xixiText(XIXI_ORIGIN + '/matches/' + encodeURIComponent(id), 8000);
   const lines = [], seen = Object.create(null);
   const pairRe = /"([^"]{1,40})","(https?:(?:\\u002F|\/){2}[^"]+?\.m3u8[^"]*)"/g;
   let m;
@@ -4565,8 +4565,17 @@ export default {
       }) : Promise.resolve([])
     ];
     // idj1 运行时没有 setTimeout，不能用 Promise.race 做单来源超时上限；
-    // 每来源请求自带超时（requestText 等），失败各自 catch 成空线路，不拖住整表。
-    const providerLines = await Promise.all(tasks);
+    // 每来源详情请求超时统一压到 8 秒，失败各自 catch 成空线路，整表最慢约 8 秒。
+    const sourceNames = ['jrs', '88', 'migu', 'xixi'];
+    const timedTasks = tasks.map(function (task, index) {
+      const startedAt = Date.now();
+      return task.then(function (items) {
+        host.log('足球直播 频道读取耗时：' + sourceNames[index] + ' ' +
+          (Date.now() - startedAt) + 'ms，' + items.length + ' 条');
+        return items;
+      });
+    });
+    const providerLines = await Promise.all(timedTasks);
     // Keep provider ordering stable regardless of which network request finishes first.
     const lines = providerLines[0].concat(providerLines[1], providerLines[2], providerLines[3]);
     if (!lines.length) {
