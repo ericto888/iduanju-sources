@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "com.iduanju.video.niuniu",
   "name": "牛牛视频",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": {
     "name": "iDuanJu",
     "contact": "https://nn.123xiangshang.com/"
@@ -36,6 +36,12 @@
   },
   "settings": [
     {
+      "key": "apiBase",
+      "name": "接口地址（可选，留空用默认；TLS 失败可填 http://nn.123xiangshang.com 或自建镜像）",
+      "type": "text",
+      "default": ""
+    },
+    {
       "key": "coverProxy",
       "name": "18+ 封面代理前缀（可选，前缀+编码后的图片地址；留空直连）",
       "type": "text",
@@ -51,7 +57,7 @@
   ],
   "integrity": {
     "files": {
-      "main.js": "sha256-ZnBoL7/s8Km2HpEX4fzj0zhIS2Vo0lMu+j10eqlnKpw="
+      "main.js": "sha256-PSL/ncS2l2esA0Hp7x4PSDV906rHSnBcQZwzKvO7UZQ="
     }
   },
   "update": {

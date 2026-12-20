@@ -2,8 +2,9 @@
  * 牛牛视频（idj1 · type: "video"）
  *
  * 由 guoapp 版 niuniu 1.1.0 移植：
- * - 接口域名改为同站 HTTPS 443（App 只允许 80/443，原 baseUrl 的 :35620 会被宿主直接拒绝），
+ * - 接口域名默认 https://nn.123xiangshang.com（App 只允许 80/443，原 baseUrl 的 :35620 会被宿主拒绝），
  *   AES-128-ECB + base64 的响应协议、/list /detail 参数全部保持原样；
+ *   https 握手失败（TLS 错误）时会自动降级试一次同站 http，并支持在设置里填自定义「接口地址」镜像；
  * - 18+ 分类封面修复：18+ 各线路的封面走各自的品牌图床（xjimg / hsck / ppcg / 91gc /
  *   hgai / mgsp / dle），原 manifest 只声明了接口主机，宿主会因「图片域名未授权」整片不显示。
  *   这里把图床域名全部写进 permissions.media，封面统一升到 https，并按图床补上 Referer；
@@ -13,7 +14,7 @@
  *   App 的网络安全策略禁止脚本访问 IP 与非标准端口，这类线路在 idj1 里无法解析（详见 play()）。
  */
 
-const BASE = 'https://nn.123xiangshang.com';
+const DEFAULT_BASE = 'https://nn.123xiangshang.com';
 const UA = 'okhttp/4.9.3';
 const PAGE_SIZE = 12;
 const DETAIL_TTL_MS = 5 * 60 * 1000;
@@ -70,6 +71,13 @@ const LINE_NAMES = {
 /** 18+ 各线路的品牌图床：需要按图片自身域名补 Referer，否则多数站点会 403。 */
 const BRAND_IMAGE_DOMAINS = ['xjimg.com', 'hsck.com', 'ppcg.com', '91gc.com', 'hgai.com', 'mgsp.com', 'dle.com'];
 
+/** 可选：用户自填的接口镜像（如 http://nn.123xiangshang.com 或自建反代），留空用默认域名。 */
+const API_BASE = (function () {
+  const value = host.settings && host.settings.apiBase;
+  const text = typeof value === 'string' ? value.trim().replace(/\/+$/, '') : '';
+  return /^https?:\/\/[^/\s]+/i.test(text) ? text : '';
+})();
+
 /** 可选：用户自填的图片代理前缀（形如 https://proxy.example.com/?url=），只作用于上面这些图床。 */
 const COVER_PROXY = (function () {
   const value = host.settings && host.settings.coverProxy;
@@ -117,19 +125,18 @@ function decryptBody(relative, body) {
   return String(plain === undefined || plain === null ? '' : plain);
 }
 
-async function apiGet(path, params) {
-  const relative = buildRelative(path, params);
+async function requestOnce(url, relative, timeout) {
   let response;
   try {
     response = await host.http.request({
-      url: BASE + relative,
+      url: url,
       method: 'GET',
       headers: { 'User-Agent': UA, Accept: 'application/json' },
-      timeout: 15000,
+      timeout: timeout,
       responseType: 'text',
     });
   } catch (error) {
-    throw host.error('E_NETWORK', '牛牛视频请求失败，请检查网络后重试');
+    throw host.error('E_NETWORK', '牛牛视频请求失败：' + (error && error.message ? error.message : '网络不可用'));
   }
   const status = Number(response && response.status);
   if (!(status >= 200 && status < 300)) {
@@ -149,6 +156,49 @@ async function apiGet(path, params) {
     throw host.error('E_PARSE', '牛牛视频接口返回：' + (cleanText(payload.msg) || '请求未完成'));
   }
   return payload.data;
+}
+
+function isRetryable(error) {
+  const code = error && error.code;
+  return !code || code === 'E_NETWORK' || code === 'E_TIMEOUT' || code === 'E_HTTP';
+}
+
+/** 接口地址候选：用户自定义镜像 → 默认域名；https 失败时再降级试一次同站 http（部分网络会拦 SNI）。 */
+function apiBases() {
+  const list = [];
+  if (API_BASE !== '') list.push(API_BASE);
+  if (list.indexOf(DEFAULT_BASE) < 0) list.push(DEFAULT_BASE);
+  return list;
+}
+
+async function apiGet(path, params) {
+  const relative = buildRelative(path, params);
+  const bases = apiBases();
+  let lastError = null;
+  for (let i = 0; i < bases.length; i++) {
+    const url = bases[i] + relative;
+    try {
+      return await requestOnce(url, relative, 15000);
+    } catch (error) {
+      lastError = error;
+      if (!isRetryable(error)) throw error;
+    }
+    if (/^https:\/\//i.test(url)) {
+      try {
+        return await requestOnce(url.replace(/^https:\/\//i, 'http://'), relative, 8000);
+      } catch (error) {
+        lastError = error;
+        if (!isRetryable(error)) throw error;
+      }
+    }
+  }
+  if (lastError && lastError.code) {
+    throw host.error(
+      lastError.code,
+      (lastError.message || '牛牛视频请求失败') + '（可尝试关闭代理/切换网络，或在插件设置里填写「接口地址」镜像）'
+    );
+  }
+  throw host.error('E_NETWORK', '牛牛视频请求失败，请检查网络后重试');
 }
 
 // ---------- 本地详情缓存（插件私有 KV，TTL 5 分钟） ----------
