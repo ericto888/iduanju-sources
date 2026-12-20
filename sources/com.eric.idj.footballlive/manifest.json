@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.9.29",
+  "version": "0.9.30",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "足球直播插件：西西直播线路；加载优化（详情线路缓存、JRS 域名记忆与超时缩短、单来源 12 秒上限、索引缓存延长）。",
+  "description": "足球直播插件：修复 getChannels setTimeout 报错（idj1 运行时无 setTimeout，移除单来源超时竞速，保留每请求超时）。",
   "type": "live",
   "adult": false,
   "minAppVersion": "1.6",

@@ -93,8 +93,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.29",
-      "description": "足球直播插件：补齐西乙/德乙/意乙/荷甲/葡超/苏超/土超/比甲/澳超/希腊超球队中文名（今明两天赛程核查）。",
+      "version": "0.9.30",
+      "description": "足球直播插件：修复线路加载 setTimeout 报错。",
       "category": "live",
       "author": "Eric"
     },

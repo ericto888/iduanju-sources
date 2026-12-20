@@ -4564,20 +4564,9 @@ export default {
         return [];
       }) : Promise.resolve([])
     ];
-    // 单个来源卡住不能拖住整张线路表：每来源上限 12 秒，超时按无线路处理，
-    // 其余来源先展示（JRS 挂 VPN 时逐个域名失败是最常见的慢因）。
-    const cappedTasks = tasks.map(function (task, index) {
-      return Promise.race([
-        task,
-        new Promise(function (resolveRace) {
-          setTimeout(function () {
-            host.log('足球直播 频道读取超时跳过：来源序号 ' + index);
-            resolveRace([]);
-          }, 12000);
-        })
-      ]);
-    });
-    const providerLines = await Promise.all(cappedTasks);
+    // idj1 运行时没有 setTimeout，不能用 Promise.race 做单来源超时上限；
+    // 每来源请求自带超时（requestText 等），失败各自 catch 成空线路，不拖住整表。
+    const providerLines = await Promise.all(tasks);
     // Keep provider ordering stable regardless of which network request finishes first.
     const lines = providerLines[0].concat(providerLines[1], providerLines[2], providerLines[3]);
     if (!lines.length) {
