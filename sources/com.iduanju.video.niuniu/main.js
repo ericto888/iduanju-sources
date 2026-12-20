@@ -24,20 +24,19 @@ const CACHE_PREFIX = 'd:';
 const CACHE_MAX = 24;
 
 const CATEGORIES = [
-  { id: 'c1', name: '电影', type: '1', group: '影视' },
-  { id: 'c2', name: '剧集', type: '2', group: '影视' },
-  { id: 'c3', name: '综艺', type: '3', group: '影视' },
-  { id: 'c4', name: '动漫', type: '4', group: '影视' },
-  { id: 'c5', name: '短剧', type: '5', group: '影视' },
-  { id: 'c11', name: '直播', type: '11', group: '直播' },
-  { id: 'c10', name: '热舞', type: '10', group: '成人' },
-  { id: 'c7', name: '传媒', type: '7', group: '成人' },
-  { id: 'c8', name: '吃瓜', type: '8', group: '成人' },
-  { id: 'c6', name: '福利', type: '6', group: '成人' },
-  { id: 'c9', name: '午夜', type: '9', group: '成人' },
-  { id: 'c12', name: 'AI短剧', type: '12', group: '成人' },
-  { id: 'c13', name: '滴滴', type: '13', group: '成人' },
-  { id: 'c14', name: '嗒嗒', type: '14', group: '成人' },
+  { id: 'c1', name: '电影', type: '1' },
+  { id: 'c2', name: '剧集', type: '2' },
+  { id: 'c3', name: '综艺', type: '3' },
+  { id: 'c4', name: '动漫', type: '4' },
+  { id: 'c5', name: '短剧', type: '5' },
+  { id: 'c10', name: '热舞', type: '10' },
+  { id: 'c7', name: '传媒', type: '7' },
+  { id: 'c8', name: '吃瓜', type: '8' },
+  { id: 'c6', name: '福利', type: '6' },
+  { id: 'c9', name: '午夜', type: '9' },
+  { id: 'c12', name: 'AI短剧', type: '12' },
+  { id: 'c13', name: '滴滴', type: '13' },
+  { id: 'c14', name: '嗒嗒', type: '14' },
 ];
 
 const LINE_NAMES = {
@@ -534,7 +533,6 @@ export default {
     const categories = CATEGORIES.map((entry) => ({
       id: entry.id,
       name: entry.name,
-      group: entry.group,
     }));
     let items = [];
     try {

@@ -169,9 +169,9 @@
       "name": "牛牛视频",
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.iduanju.video.niuniu/manifest.json",
       "type": "video",
-      "adult": true,
-      "version": "1.0.3",
-      "description": "牛牛视频（nn.123xiangshang.com:35620）影视聚合：电影/剧集/综艺/动漫/短剧/直播/热舞/传媒/吃瓜/福利/午夜/AI短剧/滴滴/嗒嗒。接口走 AES-128-ECB 加密；需打开 App「允许不安全的订阅/插件地址」放行非标准端口与 IP 解析线路；18+ 封面补齐图床白名单与防盗链 Referer。",
+      "adult": false,
+      "version": "1.0.4",
+      "description": "牛牛视频（nn.123xiangshang.com:35620）影视聚合：电影/剧集/综艺/动漫/短剧/热舞/传媒/吃瓜/福利/午夜/AI短剧/滴滴/嗒嗒。接口走 AES-128-ECB 加密；需打开 App「允许不安全的订阅/插件地址」放行非标准端口与 IP 解析线路；18+ 封面补齐图床白名单与防盗链 Referer。",
       "category": "video",
       "author": "iDuanJu"
     }
