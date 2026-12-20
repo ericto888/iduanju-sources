@@ -78,6 +78,15 @@ const API_BASE = (function () {
   return /^https?:\/\/[^/\s]+/i.test(text) ? text : '';
 })();
 
+/** 可选：用户自填的接口转发前缀（形如 https://relay.example.com/?url=），用于域名被本地网络拦截时走中转。 */
+const API_PROXY = (function () {
+  const value = host.settings && host.settings.apiProxy;
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!/^https?:\/\//i.test(text)) return '';
+  const tail = text.charAt(text.length - 1);
+  return tail === '/' || tail === '=' ? text : text + '/';
+})();
+
 /** 可选：用户自填的图片代理前缀（形如 https://proxy.example.com/?url=），只作用于上面这些图床。 */
 const COVER_PROXY = (function () {
   const value = host.settings && host.settings.coverProxy;
@@ -173,6 +182,18 @@ function apiBases() {
 
 async function apiGet(path, params) {
   const relative = buildRelative(path, params);
+
+  // 走了中转：只请求中转，不再做 base/scheme 轮询（连通性由中转负责）。
+  if (API_PROXY !== '') {
+    const target = DEFAULT_BASE + relative;
+    try {
+      return await requestOnce(API_PROXY + encodeURIComponent(target), relative, 20000);
+    } catch (error) {
+      host.log('✕ 接口中转失败 ' + target + ' · ' + (error && error.message ? error.message : '未知错误'));
+      throw error;
+    }
+  }
+
   const bases = apiBases();
   let lastError = null;
   for (let i = 0; i < bases.length; i++) {
@@ -181,13 +202,16 @@ async function apiGet(path, params) {
       return await requestOnce(url, relative, 15000);
     } catch (error) {
       lastError = error;
+      host.log('✕ 请求失败 ' + url + ' · ' + (error && error.message ? error.message : '未知错误'));
       if (!isRetryable(error)) throw error;
     }
     if (/^https:\/\//i.test(url)) {
+      const fallback = url.replace(/^https:\/\//i, 'http://');
       try {
-        return await requestOnce(url.replace(/^https:\/\//i, 'http://'), relative, 8000);
+        return await requestOnce(fallback, relative, 8000);
       } catch (error) {
         lastError = error;
+        host.log('✕ 请求失败 ' + fallback + ' · ' + (error && error.message ? error.message : '未知错误'));
         if (!isRetryable(error)) throw error;
       }
     }
@@ -195,7 +219,7 @@ async function apiGet(path, params) {
   if (lastError && lastError.code) {
     throw host.error(
       lastError.code,
-      (lastError.message || '牛牛视频请求失败') + '（可尝试关闭代理/切换网络，或在插件设置里填写「接口地址」镜像）'
+      (lastError.message || '牛牛视频请求失败') + '（可尝试关闭代理/切换网络，或在插件设置里填写「接口地址」镜像/「接口转发」）'
     );
   }
   throw host.error('E_NETWORK', '牛牛视频请求失败，请检查网络后重试');

@@ -170,7 +170,7 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.iduanju.video.niuniu/manifest.json",
       "type": "video",
       "adult": true,
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "牛牛视频（nn.123xiangshang.com）影视聚合：电影/剧集/综艺/动漫/短剧/直播/热舞/传媒/吃瓜/福利/午夜/AI短剧/滴滴/嗒嗒。接口走 AES-128-ECB 加密；18+ 封面补齐图床白名单、防盗链 Referer 与可选封面代理；仅播放直链 m3u8/mp4，IP:端口 解析线路受宿主安全策略限制不可用。",
       "category": "video",
       "author": "iDuanJu"
