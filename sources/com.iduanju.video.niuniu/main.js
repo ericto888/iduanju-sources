@@ -2,7 +2,8 @@
  * 牛牛视频（idj1 · type: "video"）
  *
  * 由 guoapp 版 niuniu 1.1.0 移植：
- * - 接口域名默认 https://nn.123xiangshang.com（App 只允许 80/443，原 baseUrl 的 :35620 会被宿主拒绝），
+ * - 接口默认 https://nn.123xiangshang.com:35620（443 入口 TLS 握手大面积失败，:35620 稳定；
+ *   需在 App 插件页打开「允许不安全的订阅/插件地址」，宿主才会放行非标准端口与 IP 解析线路），
  *   AES-128-ECB + base64 的响应协议、/list /detail 参数全部保持原样；
  *   https 握手失败（TLS 错误）时会自动降级试一次同站 http，并支持在设置里填自定义「接口地址」镜像；
  * - 18+ 分类封面修复：18+ 各线路的封面走各自的品牌图床（xjimg / hsck / ppcg / 91gc /
@@ -10,11 +11,11 @@
  *   这里把图床域名全部写进 permissions.media，封面统一升到 https，并按图床补上 Referer；
  *   另外提供可选的「封面代理」设置：这些品牌图床经常整站失联/被墙，填一个自己的图片代理前缀
  *   即可让 18+ 封面走代理加载（不填则按原图地址直连）。
- * - 播放线路只保留可直接播放的直链 m3u8/mp4：原插件的 token 解析服务全部是 IP:端口，
- *   App 的网络安全策略禁止脚本访问 IP 与非标准端口，这类线路在 idj1 里无法解析（详见 play()）。
+ * - 播放线路：直链 m3u8/mp4 直接播放；token 解析线路（IP:端口）在不安全模式下
+ *   现请求解析服务拿签名 m3u8（见 PARSERS / resolveParser）。
  */
 
-const DEFAULT_BASE = 'https://nn.123xiangshang.com';
+const DEFAULT_BASE = 'https://nn.123xiangshang.com:35620';
 const UA = 'okhttp/4.9.3';
 const PAGE_SIZE = 12;
 const DETAIL_TTL_MS = 5 * 60 * 1000;
@@ -205,7 +206,7 @@ async function apiGet(path, params) {
       host.log('✕ 请求失败 ' + url + ' · ' + (error && error.message ? error.message : '未知错误'));
       if (!isRetryable(error)) throw error;
     }
-    if (/^https:\/\//i.test(url)) {
+    if (/^https:\/\/[^/]+\//i.test(url) && !/^https:\/\/[^/]*:\d+\//i.test(url)) {
       const fallback = url.replace(/^https:\/\//i, 'http://');
       try {
         return await requestOnce(fallback, relative, 8000);
@@ -384,6 +385,61 @@ function isDirect(url) {
   return /^https?:\/\//i.test(String(url || '').trim());
 }
 
+/** token 解析线路（IP:端口，需宿主不安全模式放行）。 */
+const PARSERS = {
+  xj: { base: 'http://82.156.24.206:12345', path: '/jx/xj22.php?id=' },
+  '91gc': { base: 'http://91.110.167.179:6100', path: '/jx/wy.php?id=' },
+  thzy: { base: 'http://91.110.167.179:856', path: '/jx/thz.php?id=' },
+  meiju: { base: 'http://82.156.24.206:12345', path: '/jx/jxm.php?url=' },
+  djzy: { base: 'http://82.156.24.206:12345', path: '/jx/dj.php?url=' },
+  paopao: { base: 'http://116.211.150.40:856', path: '/duanju/dj.php?id=' },
+  madou: { base: 'http://116.211.150.40:5231', path: '/cg/jx.php?id=' },
+  nnzy10: { base: 'http://116.211.150.40:5231', path: '/cg/jx.php?id=' },
+  leidian: { base: 'http://91.110.167.178:199', path: '/mg/jx.php?id=' },
+  dle: { base: 'http://91.110.167.179:856', path: '/jx/dlejx.php?id=' },
+  zbjx: { base: 'http://192.144.141.22', path: '/jx/migu.php?id=' },
+};
+
+async function resolveParser(playerId, token) {
+  const def = PARSERS[playerId];
+  if (!def) throw host.error('E_NOT_FOUND', '牛牛视频暂不支持该播放线路');
+  const relative = def.path + token;
+  let response;
+  try {
+    response = await host.http.request({
+      url: def.base + relative,
+      method: 'GET',
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      timeout: 15000,
+      responseType: 'text',
+    });
+  } catch (error) {
+    throw host.error('E_NETWORK', '牛牛视频解析线路请求失败：' + (error && error.message ? error.message : '网络不可用') + '（需打开 App「允许不安全的订阅/插件地址」）');
+  }
+  let payload;
+  try {
+    payload = JSON.parse(decryptBody(relative, response.body));
+  } catch (error) {
+    if (error && error.code) throw error;
+    throw host.error('E_PARSE', '牛牛视频解析线路返回内容无法解析');
+  }
+  if (!payload || cleanText(payload.code) !== '200') {
+    throw host.error('E_PARSE', '牛牛视频解析线路返回：' + (cleanText(payload && payload.msg) || '解析未完成'));
+  }
+  const url = cleanText(payload.url);
+  if (!/^https?:\/\//i.test(url)) throw host.error('E_PARSE', '牛牛视频解析线路未返回有效播放地址');
+  const headers = {};
+  String(payload.headers || payload.header || '').split(/\r?\n/).forEach((row) => {
+    const cut = row.indexOf(':');
+    if (cut > 0) {
+      const key = row.slice(0, cut).trim();
+      const value = row.slice(cut + 1).trim();
+      if (key && value) headers[key] = value;
+    }
+  });
+  return { url: url, headers: headers };
+}
+
 function lineOf(source, index) {
   const episodes = [];
   const raw = source && Array.isArray(source.episodes) ? source.episodes : [];
@@ -404,7 +460,7 @@ function lineOf(source, index) {
   };
 }
 
-/** 直链线路优先（token 线路在 idj1 里无法解析），没有任何直链时才退回 token 线路用于浏览。 */
+/** 全部线路展示（无解析器的 token 线路除外），直链排前面。 */
 function linesOf(data) {
   const all = [];
   const sources = Array.isArray(data && data.sources) ? data.sources : [];
@@ -412,15 +468,15 @@ function linesOf(data) {
     const line = lineOf(sources[i], i);
     if (line !== null) all.push(line);
   }
-  const direct = all.filter((line) => line.direct);
-  const chosen = direct.length > 0 ? direct : all;
+  const chosen = all.filter((line) => line.direct || PARSERS[line.playerId]);
+  chosen.sort((a, b) => (a.direct === b.direct ? 0 : a.direct ? -1 : 1));
   const seenName = {};
   for (let i = 0; i < chosen.length; i++) {
     let name = chosen[i].name;
     if (seenName[name]) name = name + ' ' + (i + 1);
     seenName[name] = 1;
     chosen[i].name = name;
-    chosen[i].shown = chosen[i].direct ? name : name + '（需解析）';
+    chosen[i].shown = name;
   }
   return chosen;
 }
@@ -550,10 +606,10 @@ export default {
     const episode = line.episodes[index - 1];
     if (!episode) throw host.error('E_NOT_FOUND', '牛牛视频该集已失效，请刷新详情');
     if (!line.direct || !isDirect(episode.url)) {
-      throw host.error(
-        'E_NOT_FOUND',
-        '「' + line.name + '」使用第三方解析线路，解析服务只提供 IP:端口 接口，App 安全策略不允许脚本访问，暂时无法播放。请切换其他资源线路。'
-      );
+      const resolved = await resolveParser(line.playerId, episode.url);
+      const stream = { name: line.name, url: resolved.url, format: formatOf(resolved.url) };
+      if (Object.keys(resolved.headers).length > 0) stream.headers = resolved.headers;
+      return { streams: [stream] };
     }
     return {
       streams: [

@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.iduanju.video.niuniu",
   "name": "牛牛视频",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": {
     "name": "iDuanJu",
     "contact": "https://nn.123xiangshang.com/"
   },
-  "description": "电影 · 剧集 · 综艺 · 动漫 · 短剧 · 直播 · 热舞 · 传媒 · 吃瓜 · 福利 · 午夜 · AI短剧 · 滴滴 · 嗒嗒（含成人内容）",
+  "description": "电影 · 剧集 · 综艺 · 动漫 · 短剧 · 直播 · 热舞 · 传媒 · 吃瓜 · 福利 · 午夜 · AI短剧 · 滴滴 · 嗒嗒（含成人内容；接口走 :35620，需打开「允许不安全的订阅/插件地址」）",
   "type": "video",
   "adult": true,
   "language": [
@@ -63,7 +63,7 @@
   ],
   "integrity": {
     "files": {
-      "main.js": "sha256-ltQopj7OymmZOQyU7gK0nynWxwTggpSMcJuzVuyNYBc="
+      "main.js": "sha256-K/sIAbdS9Zt2jfh7RwtTt2NB78EhoODZ2ycmDW7DWwI="
     }
   },
   "update": {
