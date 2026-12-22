@@ -37,7 +37,7 @@ const LEGACY_XUA = 'BuildID=com.abc.Butterfly;SysType=ios;DevID=0000000000000000
 const NON_CONSENT = [];
 
 let AI = { base: '', at: 0 };
-let LG = { s: null, loaded: false };
+let LG = { s: null, loaded: false, refreshing: null };
 
 // ---------- text utils ----------
 function utf8Bytes(s) {
@@ -899,8 +899,27 @@ async function lgSession() {
   return await lgLogin();
 }
 
+// App 源多个栏目会并发请求；同一失效 Token 只允许触发一次重新登录。
+async function lgRefreshSession(staleToken) {
+  const current = lgLoad();
+  if (current && current.token && current.token !== staleToken) return current;
+  if (LG.refreshing) return await LG.refreshing;
+  LG.refreshing = (async function () {
+    const latest = lgLoad();
+    if (latest && latest.token && latest.token !== staleToken) return latest;
+    if (latest) { latest.token = ''; latest.at = 0; lgSave(); }
+    return await lgLogin();
+  })();
+  try {
+    return await LG.refreshing;
+  } finally {
+    LG.refreshing = null;
+  }
+}
+
 async function lgRequest(path, params) {
   const s = await lgSession();
+  const usedToken = s.token;
   const base = await lgApiBase();
   let full = path;
   let body;
@@ -919,13 +938,29 @@ async function lgRequest(path, params) {
   try { env = JSON.parse(r.body); } catch (e) { throw host.error('E_PARSE', '黄果旧 API 返回非 JSON'); }
   const code = str(env.code);
   if (code && code !== '200' && code !== '0') {
-    if (code === '5005' || code.indexOf('5005') === 0) {
-      if (s) { s.token = ''; s.at = 0; lgSave(); }
-      const s2 = await lgLogin();
-      const headers2 = Object.assign({}, headers, { 'Authorization': s2.token });
+    const authError = code === '5005' || code.indexOf('5005') === 0 ||
+      code === '5009' || code.indexOf('5009') === 0;
+    if (authError) {
+      const s2 = await lgRefreshSession(usedToken);
+      const headers2 = Object.assign({}, headers, {
+        'Authorization': s2.token,
+        'X-User-Agent': lgXUA(s2.dev),
+      });
       const r2 = await rq(base + full, { headers: headers2, referer: LEGACY_FE + '/', timeout: 8000 });
+      if (r2.status < 200 || r2.status >= 300) {
+        throw host.error('E_HTTP', '黄果旧 API 重试 HTTP ' + r2.status);
+      }
       let env2;
       try { env2 = JSON.parse(r2.body); } catch (e) { throw host.error('E_PARSE', '黄果旧 API 返回非 JSON'); }
+      const retryCode = str(env2.code);
+      const stillUnauthorized = retryCode === '5005' || retryCode.indexOf('5005') === 0 ||
+        retryCode === '5009' || retryCode.indexOf('5009') === 0;
+      if (stillUnauthorized) {
+        const retryMessage = retryCode + ' ' + lgMask(env2.msg, s2);
+        const latest = lgLoad();
+        if (latest && latest.token === s2.token) { latest.token = ''; latest.at = 0; lgSave(); }
+        throw host.error('E_UPSTREAM', retryMessage);
+      }
       return lgUnpack(env2, s2);
     }
     throw host.error('E_UPSTREAM', code + ' ' + lgMask(env.msg, s));
