@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Eric的站源商店",
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-22",
   "categories": [
     {
       "id": "video",
@@ -27,8 +27,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.huangguo/manifest.json",
       "type": "shortdrama",
       "adult": true,
-      "version": "1.1.12",
-      "description": "黄果短剧：换掉已失效的 hgai12/huangguoai.me/huangguoai.ai 镜像，改用官方 go-home 公布的 Cloudflare 高速线路与新 .cc 线路，镜像自学习改读官方 go-home JSON；保留 AI 封面 AES 与 HLS CDN 适配。",
+      "version": "1.1.13",
+      "description": "黄果短剧：修复 App 源 5009 invalid token，自动刷新访客令牌并合并并发重新登录；保留 AI 站镜像自学习、AI 封面 AES 与 HLS CDN 适配。",
       "category": "shortdrama",
       "author": "Eric"
     },
