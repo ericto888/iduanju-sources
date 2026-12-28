@@ -497,7 +497,7 @@ async function discoverYeguoAccess() {
   let entry = '';
   for (let i = 0; i < moduleTags.length; i++) {
     const candidate = absolute(attr(moduleTags[i], 'src'), home.url);
-    if (candidate && candidate.indexOf(origin + '/') === 0 && /\/_nuxt\/.*\.js(?:\?|$)/.test(candidate)) {
+    if (candidate && /\/_nuxt\/[^?#]*\.js(?:\?|$)/.test(candidate)) {
       entry = candidate; break;
     }
   }
@@ -566,7 +566,7 @@ async function discoverYeguoAccess() {
   }
   if (!config) throw host.error('E_PARSE', '野果接口加密配置未找到（入口依赖 ' + orderedImports.length + ' 个，已扫描 ' + scannedModules + ' 个），站点前端可能已更新');
   if (!apiBase) apiBase = origin + '/api.php';
-  if (!/^https:\/\/(?:[a-z0-9-]+\.)?(?:yeguodj\.com|ygdj38\.com|qzbidsdw\.cc|fdeizvfw\.cc)(?::443)?(?:\/|$)/i.test(apiBase)) throw host.error('E_PERMISSION', '野果接口地址不在已授权站点内');
+  if (!/^https:\/\/(?:[a-z0-9-]+\.)?(?:yeguodj\.com|ygdj38\.com|qzbidsdw\.cc|fdeizvfw\.cc|owzwpxeo\.cc)(?::443)?(?:\/|$)/i.test(apiBase)) throw host.error('E_PERMISSION', '野果接口地址不在已授权站点内');
   const access = {
     base: apiBase, site: origin, key: config.key, iv: config.iv, signKey: config.signKey,
     identifier: host.crypto.randomHex(16), loadedAt: Date.now()
