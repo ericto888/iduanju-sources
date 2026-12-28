@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.9.32",
+  "version": "0.9.33",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
@@ -27,7 +27,8 @@
       "im-imgs-bucket.oss-accelerate.aliyuncs.com",
       "worldcup26.ir",
       "xixizb.com",
-      "www.xixizb.com"
+      "www.xixizb.com",
+      "kafeizhibo.cc"
     ],
     "media": [
       "*.miguvideo.com",
@@ -96,6 +97,16 @@
     {
       "key": "xixiEnabled",
       "name": "西西线路",
+      "type": "select",
+      "default": "开启",
+      "options": [
+        "开启",
+        "关闭"
+      ]
+    },
+    {
+      "key": "kafeiReplayEnabled",
+      "name": "咖啡回放线路（完赛后）",
       "type": "select",
       "default": "开启",
       "options": [

@@ -12,7 +12,7 @@ const teamMapGeneratorPath = fileURLToPath(new URL("../scripts/build-football-te
 const teamMapData = JSON.parse(readFileSync(teamMapPath, "utf8"));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isAllowedJrsDecodedMedia, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent, localizedLiveMatchInfo, localizeTeamsPayload },"
+  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isAllowedJrsDecodedMedia, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent, localizedLiveMatchInfo, localizeTeamsPayload, findKafeiReplayMatch },"
 );
 
 
@@ -799,13 +799,13 @@ test("accepts an 88 fixture when kickoff time is the only matching dimension", (
 
 
 test("migrates the legacy source selector and allows independent JRS/88/Migu switches", () => {
-  assert.equal(JSON.stringify(loadPlugin({}).sourceProvidersEnabled()), JSON.stringify({ jrs: true, source88: true, migu: true, xixi: true }));
-  assert.equal(JSON.stringify(loadPlugin({ source: "仅 jrs" }).sourceProvidersEnabled()), JSON.stringify({ jrs: true, source88: false, migu: true, xixi: true }));
-  assert.equal(JSON.stringify(loadPlugin({ source: "仅 88" }).sourceProvidersEnabled()), JSON.stringify({ jrs: false, source88: true, migu: true, xixi: true }));
+  assert.equal(JSON.stringify(loadPlugin({}).sourceProvidersEnabled()), JSON.stringify({ jrs: true, source88: true, migu: true, xixi: true, kafei: true }));
+  assert.equal(JSON.stringify(loadPlugin({ source: "仅 jrs" }).sourceProvidersEnabled()), JSON.stringify({ jrs: true, source88: false, migu: true, xixi: true, kafei: true }));
+  assert.equal(JSON.stringify(loadPlugin({ source: "仅 88" }).sourceProvidersEnabled()), JSON.stringify({ jrs: false, source88: true, migu: true, xixi: true, kafei: true }));
   assert.equal(JSON.stringify(loadPlugin({ jrsEnabled: "关闭", source88Enabled: "开启" }).sourceProvidersEnabled()),
-    JSON.stringify({ jrs: false, source88: true, migu: true, xixi: true }));
+    JSON.stringify({ jrs: false, source88: true, migu: true, xixi: true, kafei: true }));
   assert.equal(JSON.stringify(loadPlugin({ jrsEnabled: "开启", source88Enabled: "关闭", miguEnabled: "关闭" }).sourceProvidersEnabled()),
-    JSON.stringify({ jrs: true, source88: false, migu: false, xixi: true }));
+    JSON.stringify({ jrs: true, source88: false, migu: false, xixi: true, kafei: true }));
 });
 
 test("normalizes English team names for the legacy detail entry point", () => {
@@ -878,4 +878,23 @@ test("publishes the native live protocol manifest and all required entry points"
   for (const method of manifest.capabilities) {
     assert.ok(pluginSource.includes(method + "("), method + " entry point missing");
   }
+});
+
+test("matches finished ESPN matches to coffee replay recordings", () => {
+  const api = loadPlugin();
+  const espn = { home: { name: "Arsenal" }, away: { name: "Chelsea" },
+    date: "2026-12-27", kickoff: "20:00", league: "英超", leagueSlug: "eng.1", status: "finished" };
+  const matches = [
+    { id: "9001", kafeiId: "9001", provider: "kafei", league: "英超", sourceLeagueName: "英超",
+      home: "阿森纳", away: "切尔西", date: "2026-12-27", kickoff: "20:00", status: "finished" },
+    { id: "9002", kafeiId: "9002", provider: "kafei", league: "英超", sourceLeagueName: "英超",
+      home: "利物浦", away: "切尔西", date: "2026-12-27", kickoff: "20:00", status: "finished" }
+  ];
+  const result = api.matchLiveEvent(espn, matches,
+    { jrs: true, source88: true, migu: true, xixi: true, kafei: true });
+  assert.equal(result.matched, true);
+  assert.equal(result.eventId, "kafei:9001");
+  const live = api.matchLiveEvent({ ...espn, status: "live" }, matches,
+    { jrs: false, source88: false, migu: false, xixi: false, kafei: true });
+  assert.equal(live.matched, false);
 });

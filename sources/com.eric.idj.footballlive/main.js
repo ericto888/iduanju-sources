@@ -3874,7 +3874,8 @@ function sourceProvidersEnabled() {
     return fallback;
   }
   return { jrs: resolve('jrsEnabled', legacyJrs), source88: resolve('source88Enabled', legacy88),
-    migu: resolve('miguEnabled', true), xixi: resolve('xixiEnabled', true) };
+    migu: resolve('miguEnabled', true), xixi: resolve('xixiEnabled', true),
+    kafei: resolve('kafeiReplayEnabled', true) };
 }
 function miguMd5(input) {
   const source = unescape(encodeURIComponent(String(input)));
@@ -4314,6 +4315,131 @@ function findXixiSourceMatch(apiMatch, sourceMatches, diagnostics) {
   return candidates[0].source;
 }
 
+// ---------- 咖啡直播录像回放（完赛后） ----------
+const KAFEI_ORIGIN = 'https://kafeizhibo.cc';
+let kafeiReplayCache = { at: 0, date: '', items: [] };
+async function kafeiApi(path) {
+  let res;
+  try {
+    res = await host.http.request({
+      url: KAFEI_ORIGIN + path,
+      headers: { 'User-Agent': UA, 'Referer': KAFEI_ORIGIN + '/', 'Accept': 'application/json' },
+      timeout: 8000, cloudflare: 'off'
+    });
+  } catch (error) {
+    // 接口偶发断连，重试一次。
+    res = await host.http.request({
+      url: KAFEI_ORIGIN + path,
+      headers: { 'User-Agent': UA, 'Referer': KAFEI_ORIGIN + '/', 'Accept': 'application/json' },
+      timeout: 8000, cloudflare: 'off'
+    });
+  }
+  if (!res || res.status < 200 || res.status >= 300) {
+    fail('E_HTTP', '咖啡直播请求失败：HTTP ' + (res ? res.status : 0));
+  }
+  let payload;
+  try { payload = JSON.parse(String(res.body == null ? '' : res.body)); }
+  catch (e) { fail('E_PARSE', '咖啡直播接口返回内容无法解析'); }
+  if (!payload || Number(payload.code) !== 200) fail('E_PARSE', '咖啡直播接口返回异常');
+  return payload.data;
+}
+async function kafeiReplayIndex(date) {
+  const wanted = clean(date);
+  if (kafeiReplayCache.date === wanted && Date.now() - kafeiReplayCache.at < 600000) {
+    return kafeiReplayCache.items;
+  }
+  const items = [];
+  // 录像按开赛时间倒序；翻到早于目标日期前一天为止，最多 8 页防串行拖慢。
+  for (let page = 1; page <= 8; page++) {
+    const rows = await kafeiApi('/api/v1/recordings?page=' + page + '&size=50&type=1');
+    if (!Array.isArray(rows) || !rows.length) break;
+    let oldest = '';
+    rows.forEach(function (row) {
+      const start = clean(row && row.start_time);
+      if (start) oldest = start.slice(0, 10);
+      const id = clean(row && (row.match_id || row.id));
+      if (!/^\d{1,12}$/.test(id)) return;
+      items.push({
+        id: id, kafeiId: id, provider: 'kafei',
+        league: clean(row.league_name), sourceLeagueName: clean(row.league_name),
+        home: clean(row.home_team), away: clean(row.away_team),
+        date: start.slice(0, 10), kickoff: start.slice(11, 16), status: 'finished'
+      });
+    });
+    if (rows.length < 50) break;
+    if (wanted && oldest) {
+      const diff = (Date.parse(oldest + 'T00:00:00Z') - Date.parse(wanted + 'T00:00:00Z')) / 86400000;
+      if (isFinite(diff) && diff < -1) break;
+    }
+  }
+  kafeiReplayCache = { at: Date.now(), date: wanted, items: items };
+  host.log('足球直播 咖啡回放索引：' + JSON.stringify({ date: wanted, matches: items.length }));
+  return items;
+}
+async function kafeiReplayLines(matchId) {
+  const id = clean(matchId);
+  if (!/^\d{1,12}$/.test(id)) fail('E_PARSE', '咖啡回放赛事编号无效');
+  const data = await kafeiApi('/api/v1/match/' + id + '/recordings');
+  const replays = data && Array.isArray(data.replays) ? data.replays : [];
+  return replays.filter(function (r) { return r && clean(r.video_url); })
+    .map(function (r, index) {
+      return { name: clean(r.title) || ('回放' + (index + 1)), url: clean(r.video_url), index: index };
+    });
+}
+function findKafeiReplayMatch(apiMatch, sourceMatches, diagnostics) {
+  const diag = diagnostics || {};
+  diag.sourceCount = Array.isArray(sourceMatches) ? sourceMatches.length : 0;
+  diag.teamMismatch = 0; diag.dateMismatch = 0; diag.ambiguous = false;
+  if (!apiMatch || !apiMatch.home || !apiMatch.away) { diag.reason = 'invalid-api-teams'; return null; }
+  const apiCompetition = clean(apiMatch.apiLeague || apiMatch.league);
+  const apiLeague = normalizedLeagueToken(apiMatch.league || apiMatch.apiLeague);
+  const candidates = [];
+  (sourceMatches || []).forEach(function (source) {
+    if (!source || !/^\d{1,12}$/.test(clean(source.kafeiId || source.id))) return;
+    const direct = sameTeamNameInCompetition(apiMatch.home, source.home, apiCompetition, source.sourceLeagueName || source.league) &&
+      sameTeamNameInCompetition(apiMatch.away, source.away, apiCompetition, source.sourceLeagueName || source.league);
+    const reverse = sameTeamNameInCompetition(apiMatch.home, source.away, apiCompetition, source.sourceLeagueName || source.league) &&
+      sameTeamNameInCompetition(apiMatch.away, source.home, apiCompetition, source.sourceLeagueName || source.league);
+    if (!direct && !reverse) { diag.teamMismatch++; return; }
+    let score = direct ? 120 : 112;
+    const sourceDate = clean(source.date), apiDate = clean(apiMatch.date);
+    let dayDiff = null;
+    if (sourceDate && apiDate) {
+      const a = Date.parse(sourceDate + 'T00:00:00Z'), b = Date.parse(apiDate + 'T00:00:00Z');
+      if (isFinite(a) && isFinite(b)) dayDiff = Math.round((a - b) / 86400000);
+      if (dayDiff === 0) score += 25;
+      else if (dayDiff !== null && Math.abs(dayDiff) === 1) score += 8;
+      else if (dayDiff !== null) { diag.dateMismatch++; return; }
+    } else { score -= 15; }
+    const sourceLeague = normalizedLeagueToken(source.sourceLeagueName || source.league);
+    if (apiLeague && sourceLeague) {
+      if (apiLeague === sourceLeague) score += 18;
+      else score -= 8;
+    }
+    const sourceKickoff = clean(source.kickoff), apiKickoff = clean(apiMatch.kickoff);
+    if (sourceKickoff && apiKickoff) {
+      const a = /^(\d{1,2}):(\d{2})$/.exec(sourceKickoff);
+      const b = /^(\d{1,2}):(\d{2})$/.exec(apiKickoff);
+      if (a && b) {
+        const delta = Math.abs((Number(a[1]) * 60 + Number(a[2])) - (Number(b[1]) * 60 + Number(b[2])));
+        const diff = Math.min(delta, 1440 - delta);
+        if (diff <= 30) score += 12;
+        else if (diff > 180) return;
+      }
+    }
+    candidates.push({ source: source, score: score, direct: direct, dayDiff: dayDiff });
+  });
+  candidates.sort(function (a, b) { return b.score - a.score; });
+  if (!candidates.length) { diag.reason = 'no-team-date-match'; return null; }
+  if (candidates.length > 1 && candidates[0].score - candidates[1].score < 8) {
+    diag.ambiguous = true; diag.reason = 'ambiguous-kafei-matches';
+    return null;
+  }
+  diag.reason = 'matched';
+  diag.selectedKafeiId = clean(candidates[0].source.kafeiId || candidates[0].source.id);
+  return candidates[0].source;
+}
+
 function localizedLiveMatchInfo(matchInfo) {
   if (!matchInfo || typeof matchInfo !== 'object') return matchInfo;
   function localizedTeam(team) {
@@ -4403,6 +4529,20 @@ function matchLiveEvent(espnMatch, sourceMatches, enabled) {
     }
     diagnostics.xixi = xixiDiag;
   }
+  if (flags.kafei && clean(espn.status) === 'finished') {
+    const kafeiItems = candidates.filter(function (item) { return item && item.provider === 'kafei'; });
+    const kafeiDiag = {};
+    try {
+      const found = findKafeiReplayMatch(apiMatch, kafeiItems, kafeiDiag);
+      if (found && /^\d{1,12}$/.test(clean(found.kafeiId || found.id))) {
+        matched.push({ provider: 'kafei', id: clean(found.kafeiId || found.id) });
+      }
+    } catch (e) {
+      kafeiDiag.reason = 'error';
+      kafeiDiag.error = clean(e && e.message ? e.message : e).slice(0, 120);
+    }
+    diagnostics.kafei = kafeiDiag;
+  }
   const eventId = matched.map(function (item) { return item.provider + ':' + item.id; }).join(';');
   return {
     matched: !!eventId,
@@ -4432,7 +4572,8 @@ export default {
     const enabled = sourceProvidersEnabled();
     return { protocol: 1, ready: true, providers: {
       jrs: { enabled: enabled.jrs }, '88': { enabled: enabled.source88 },
-      migu: { enabled: enabled.migu }, xixi: { enabled: enabled.xixi }
+      migu: { enabled: enabled.migu }, xixi: { enabled: enabled.xixi },
+      kafei: { enabled: enabled.kafei }
     }, messages: liveMessages() };
   },
   getLeagueCatalog({ protocol } = {}) {
@@ -4448,6 +4589,20 @@ export default {
   async getMatches({ protocol, date, league, status } = {}) {
     requireLiveProtocol(protocol);
     const enabled = sourceProvidersEnabled();
+    if (clean(status) === 'finished') {
+      // 完赛只查咖啡录像回放，不再请求直播索引。
+      let replayMatches = [];
+      if (enabled.kafei) {
+        try { replayMatches = await kafeiReplayIndex(date); }
+        catch (error) {
+          host.log('足球直播 咖啡回放索引独立失败：' + clean(error && error.message ? error.message : error));
+        }
+      }
+      return { matches: replayMatches, providers: {
+        kafei: { enabled: enabled.kafei, count: replayMatches.length }
+      }, errorCode: replayMatches.length ? '' : 'NO_MATCH',
+        message: replayMatches.length ? '' : '暂无回放线路可用' };
+    }
     const results = await Promise.all([
       enabled.jrs ? jrsIndex().then(function (items) {
         return items.map(function (item) { return Object.assign({}, item, { provider: 'jrs' }); });
@@ -4499,7 +4654,8 @@ export default {
     }));
     if (!result.matched) {
       result.errorCode = 'NO_MATCH';
-      result.message = LIVE_MESSAGES.no_match;
+      result.message = clean(espnMatch && espnMatch.status) === 'finished'
+        ? '暂无回放线路可用' : LIVE_MESSAGES.no_match;
     }
     return result;
   },
@@ -4510,6 +4666,7 @@ export default {
     const source88IdMatch = /(?:^|;)88:(\d{1,12})(?:;|$)/.exec(value);
     const miguIdMatch = /(?:^|;)migu:(\d{1,16})(?:;|$)/.exec(value);
     const xixiIdMatch = /(?:^|;)xixi:(\d{1,12})(?:;|$)/.exec(value);
+    const kafeiIdMatch = /(?:^|;)kafei:(\d{1,12})(?:;|$)/.exec(value);
     const title = jrsTitle(espnMatch);
     const tasks = [
       jrsIdMatch ? jrsDetailLines(jrsIdMatch[1]).then(function (channels) {
@@ -4557,11 +4714,22 @@ export default {
       }).catch(function (error) {
         host.log('足球直播 西西频道读取独立失败：' + clean(error && error.message ? error.message : error));
         return [];
+      }) : Promise.resolve([]),
+      kafeiIdMatch ? kafeiReplayLines(kafeiIdMatch[1]).then(function (items) {
+        return items.map(function (item, index) {
+          const channelId = stableLineFingerprint({ url: 'kafei:' + kafeiIdMatch[1] + ':' + item.index });
+          if (!channelId) return null;
+          return { id: 'kafei-' + (index + 1), name: sourceTaggedName('咖啡回放', item.name),
+            channels: [{ id: channelId, name: sourceTaggedName('咖啡回放', item.name) }] };
+        }).filter(Boolean);
+      }).catch(function (error) {
+        host.log('足球直播 咖啡回放频道读取独立失败：' + clean(error && error.message ? error.message : error));
+        return [];
       }) : Promise.resolve([])
     ];
     // idj1 运行时没有 setTimeout，不能用 Promise.race 做单来源超时上限；
     // 每来源详情请求超时统一压到 8 秒，失败各自 catch 成空线路，整表最慢约 8 秒。
-    const sourceNames = ['jrs', '88', 'migu', 'xixi'];
+    const sourceNames = ['jrs', '88', 'migu', 'xixi', 'kafei'];
     const timedTasks = tasks.map(function (task, index) {
       const startedAt = Date.now();
       return task.then(function (items) {
@@ -4572,16 +4740,17 @@ export default {
     });
     const providerLines = await Promise.all(timedTasks);
     // Keep provider ordering stable regardless of which network request finishes first.
-    const lines = providerLines[0].concat(providerLines[1], providerLines[2], providerLines[3]);
+    const lines = providerLines[0].concat(providerLines[1], providerLines[2], providerLines[3], providerLines[4]);
     if (!lines.length) {
       return { title: title,
         description: 'JRS ' + providerLines[0].length + ' 条，88 ' + providerLines[1].length +
-          ' 条，咪咕 ' + providerLines[2].length + ' 条，西西 ' + providerLines[3].length + ' 条',
-        lines: [], errorCode: 'NO_CHANNELS', message: LIVE_MESSAGES.no_channels };
+          ' 条，咪咕 ' + providerLines[2].length + ' 条，西西 ' + providerLines[3].length + ' 条，咖啡回放 ' + providerLines[4].length + ' 条',
+        lines: [], errorCode: 'NO_CHANNELS',
+        message: clean(espnMatch && espnMatch.status) === 'finished' ? '暂无回放线路可用' : LIVE_MESSAGES.no_channels };
     }
     return { title: title,
       description: 'JRS ' + providerLines[0].length + ' 条，88 ' + providerLines[1].length +
-        ' 条，咪咕 ' + providerLines[2].length + ' 条，西西 ' + providerLines[3].length + ' 条',
+        ' 条，咪咕 ' + providerLines[2].length + ' 条，西西 ' + providerLines[3].length + ' 条，咖啡回放 ' + providerLines[4].length + ' 条',
       lines: lines };
   },
   async resolve({ protocol, eventId, lineId, channelId } = {}) {
@@ -4618,6 +4787,20 @@ export default {
       }));
       return { streams: [{ name: sourceTaggedName('西西', selected[0].name), url: selected[0].url,
         format: 'hls', headers: { Referer: XIXI_ORIGIN + '/', 'User-Agent': UA } }] };
+    } else if (/^kafei-/.test(line)) {
+      const idMatch = /(?:^|;)kafei:(\d{1,12})(?:;|$)/.exec(value);
+      if (!idMatch) fail('E_PARSE', '咖啡回放赛事编号无效');
+      const items = await kafeiReplayLines(idMatch[1]);
+      const selected = items.filter(function (item) {
+        return stableLineFingerprint({ url: 'kafei:' + idMatch[1] + ':' + item.index }) === channel;
+      });
+      if (selected.length !== 1) fail('E_NOT_FOUND', '咖啡回放线路已更新，请刷新线路列表');
+      host.log('足球直播 咖啡回放解析成功：' + JSON.stringify({
+        kafeiId: idMatch[1], lineName: selected[0].name, urlHost: hostOf(selected[0].url)
+      }));
+      // 回放分片不带 Referer（原咖啡插件修复结论），只带 UA。
+      return { streams: [{ name: sourceTaggedName('咖啡回放', selected[0].name), url: selected[0].url,
+        format: 'hls', headers: { 'User-Agent': UA } }] };
     } else if (/^jrs-/.test(line)) {
       const idMatch = /(?:^|;)jrs:(\d{4,12})(?:;|$)/.exec(value);
       if (!idMatch) fail('E_PARSE', 'JRS 赛事编号无效');
