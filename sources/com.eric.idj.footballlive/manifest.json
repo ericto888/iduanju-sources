@@ -2,12 +2,12 @@
   "schema": 1,
   "id": "com.eric.idj.footballlive",
   "name": "足球直播",
-  "version": "0.9.34",
+  "version": "0.9.35",
   "author": {
     "name": "Eric",
     "contact": "https://github.com/ericto888/iduanju-sources"
   },
-  "description": "足球直播插件：支持回放索引强制刷新，并正确标记完赛回放为点播。",
+  "description": "足球直播插件：支持回放索引强制刷新，并在完赛后三小时内重新发现赛后直播线路。",
   "type": "live",
   "adult": false,
   "minAppVersion": "1.6",
