@@ -4343,9 +4343,9 @@ async function kafeiApi(path) {
   if (!payload || Number(payload.code) !== 200) fail('E_PARSE', '咖啡直播接口返回异常');
   return payload.data;
 }
-async function kafeiReplayIndex(date) {
+async function kafeiReplayIndex(date, forceRefresh) {
   const wanted = clean(date);
-  if (kafeiReplayCache.date === wanted && Date.now() - kafeiReplayCache.at < 600000) {
+  if (!forceRefresh && kafeiReplayCache.date === wanted && Date.now() - kafeiReplayCache.at < 600000) {
     return kafeiReplayCache.items;
   }
   const items = [];
@@ -4586,14 +4586,14 @@ export default {
       })
     };
   },
-  async getMatches({ protocol, date, league, status } = {}) {
+  async getMatches({ protocol, date, league, status, forceRefresh } = {}) {
     requireLiveProtocol(protocol);
     const enabled = sourceProvidersEnabled();
     if (clean(status) === 'finished') {
       // 完赛只查咖啡录像回放，不再请求直播索引。
       let replayMatches = [];
       if (enabled.kafei) {
-        try { replayMatches = await kafeiReplayIndex(date); }
+        try { replayMatches = await kafeiReplayIndex(date, forceRefresh === true); }
         catch (error) {
           host.log('足球直播 咖啡回放索引独立失败：' + clean(error && error.message ? error.message : error));
         }
