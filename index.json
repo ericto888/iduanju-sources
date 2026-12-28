@@ -174,6 +174,17 @@
       "description": "牛牛视频（nn.123xiangshang.com:35620）影视聚合：电影/剧集/综艺/动漫/短剧/热舞/传媒/吃瓜/福利/午夜/AI短剧/滴滴/嗒嗒。接口走 AES-128-ECB 加密；需打开 App「允许不安全的订阅/插件地址」放行非标准端口与 IP 解析线路；18+ 封面补齐图床白名单与防盗链 Referer。",
       "category": "video",
       "author": "iDuanJu"
+    },
+    {
+      "id": "com.eric.idj.kafeizhibo",
+      "name": "咖啡直播",
+      "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.kafeizhibo/manifest.json",
+      "type": "video",
+      "adult": false,
+      "version": "1.0.0",
+      "description": "咖啡直播（kafeizhibo.cc）体育赛事直播+录像回放：足球/篮球直播、NBA 回放、足球回放，一条信号一条线路（中文在前、原声在后）。",
+      "category": "video",
+      "author": "iDuanJu"
     }
   ]
 }

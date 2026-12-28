@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "id": "com.eric.idj.kafeizhibo",
+  "name": "咖啡直播",
+  "version": "1.0.0",
+  "author": {
+    "name": "iDuanJu",
+    "contact": "https://kafeizhibo.cc/"
+  },
+  "description": "足球/篮球直播 + 录像回放（含 NBA 回放），一条信号一条线路，中文信号在前",
+  "type": "video",
+  "adult": false,
+  "language": [
+    "zh"
+  ],
+  "minAppVersion": "1.6.50",
+  "entry": "main.js",
+  "permissions": {
+    "http": [
+      "kafeizhibo.cc"
+    ],
+    "media": [
+      "kafeizhibo.cc",
+      "cdn.sportnanoapi.com",
+      "hello.ooo0ooo.top",
+      "pul-tenm.gkykp.com",
+      "*.123kq.live"
+    ],
+    "storage": false
+  },
+  "capabilities": [
+    "home",
+    "category",
+    "search",
+    "detail",
+    "play"
+  ],
+  "integrity": {
+    "files": {
+      "main.js": "sha256-biZtEaygtuQ01DiCv7RWJDf7MvhHxkRfhe2zsKvK5b8="
+    }
+  },
+  "update": {
+    "url": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.kafeizhibo/manifest.json",
+    "channel": "stable"
+  }
+}
