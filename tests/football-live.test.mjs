@@ -904,6 +904,28 @@ test("forceRefresh bypasses the cached finished replay index", async () => {
   assert.equal(requests, 2, "manual forceRefresh should request a fresh replay index");
 });
 
+test("uses live provider discovery instead of coffee recordings during post-match grace", async () => {
+  const requests = [];
+  const api = loadPlugin({}, async (request) => {
+    requests.push(request);
+    return { status: 200, body: "" };
+  });
+  const result = await api.getMatches({
+    protocol: 1,
+    date: "2026-12-27",
+    status: "finished",
+    liveFallback: true
+  });
+
+  assert.ok(requests.length > 0, "grace-period lookup should query live provider indexes");
+  assert.equal(
+    requests.some((request) => JSON.stringify(request).includes("/api/v1/recordings")),
+    false,
+    "grace-period lookup must not switch to the VOD recordings index"
+  );
+  assert.equal(result.providers.kafei, undefined);
+});
+
 test("matches finished ESPN matches to coffee replay recordings", () => {
   const api = loadPlugin();
   const espn = { home: { name: "Arsenal" }, away: { name: "Chelsea" },
