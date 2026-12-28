@@ -4604,6 +4604,15 @@ export default {
       }, errorCode: replayMatches.length ? '' : 'NO_MATCH',
         message: replayMatches.length ? '' : '暂无回放线路可用' };
     }
+    // Manual refresh must invalidate every live-provider match index, not only
+    // the coffee VOD index. Keep in-flight coalescing intact to avoid duplicate
+    // network work when two refreshes overlap.
+    if (bypassCache) {
+      jrsIndexCache.at = 0;
+      sourceIndexCache.at = 0;
+      miguIndexCache.at = 0;
+      xixiIndexCache.at = 0;
+    }
     const results = await Promise.all([
       enabled.jrs ? jrsIndex().then(function (items) {
         return items.map(function (item) { return Object.assign({}, item, { provider: 'jrs' }); });
