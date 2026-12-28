@@ -5075,8 +5075,8 @@ export default {
       : match.status === 'abandoned' ? '腰斩'
       : '未开始';
     return { title: detailTitle || '足球赛事',
-      isLive: true,
-      desc: [statusLine, '直播线路：' + lines.length,
+      isLive: match.status !== 'finished',
+      desc: [statusLine, (match.status === 'finished' ? '回放线路：' : '直播线路：') + lines.length,
         lines.length ? '播放地址将在选择线路后实时解析' : '暂无匹配的88看球直播线路'].filter(Boolean).join('\\n'),
       lines: lines };
   },
