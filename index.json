@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Eric的站源商店",
-  "updatedAt": "2026-12-22",
+  "updatedAt": "2026-12-28",
   "categories": [
     {
       "id": "video",
@@ -93,8 +93,8 @@
       "manifest": "https://raw.githubusercontent.com/ericto888/iduanju-sources/main/sources/com.eric.idj.footballlive/manifest.json",
       "type": "live",
       "adult": false,
-      "version": "0.9.33",
-      "description": "足球直播插件：加载提速（JRS 早停+索引缓存）与 mgxl 线路白名单修复。",
+      "version": "0.9.35",
+      "description": "足球直播插件：回放索引支持强制刷新，完赛后三小时内重新发现赛后直播线路，宽限期结束后加载点播回放。",
       "category": "live",
       "author": "Eric"
     },
