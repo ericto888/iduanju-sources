@@ -12,7 +12,7 @@ const teamMapGeneratorPath = fileURLToPath(new URL("../scripts/build-football-te
 const teamMapData = JSON.parse(readFileSync(teamMapPath, "utf8"));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isAllowedJrsDecodedMedia, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent, localizedLiveMatchInfo, localizeTeamsPayload, findKafeiReplayMatch },"
+  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isAllowedJrsDecodedMedia, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent, localizedLiveMatchInfo, localizeTeamsPayload, findKafeiReplayMatch, getMatches },"
 );
 
 
@@ -27,12 +27,12 @@ test("allows the observed JRS 123kq.live HLS CDN only in the decoded-JRS validat
   assert.equal(api.isAllowedJrsDecodedMedia("https://newtc-qynamipull857xyz.123kq.live/live/index.ts"), false);
 });
 
-function loadPlugin(settings = {}) {
+function loadPlugin(settings = {}, httpRequest = async () => ({ status: 200, body: "" })) {
   const context = {
     module: { exports: {} },
     host: {
       error: (code, message) => Object.assign(new Error(message), { code }),
-      http: { request: async () => ({ status: 200, body: "" }) },
+      http: { request: httpRequest },
       settings,
       log: () => {}
     }
@@ -878,6 +878,30 @@ test("publishes the native live protocol manifest and all required entry points"
   for (const method of manifest.capabilities) {
     assert.ok(pluginSource.includes(method + "("), method + " entry point missing");
   }
+});
+
+test("forceRefresh bypasses the cached finished replay index", async () => {
+  let requests = 0;
+  const api = loadPlugin({}, async () => {
+    requests += 1;
+    return {
+      status: 200,
+      body: JSON.stringify({ code: 200, data: [{
+        match_id: "9001", league_name: "英超", home_team: "阿森纳",
+        away_team: "切尔西", start_time: "2026-12-27 20:00:00"
+      }] })
+    };
+  });
+  const request = { protocol: 1, date: "2026-12-27", status: "finished" };
+  const first = await api.getMatches(request);
+  assert.equal(first.matches.length, 1);
+  assert.equal(requests, 1);
+
+  await api.getMatches(request);
+  assert.equal(requests, 1, "ordinary refresh should reuse the 10-minute cache");
+
+  await api.getMatches({ ...request, forceRefresh: true });
+  assert.equal(requests, 2, "manual forceRefresh should request a fresh replay index");
 });
 
 test("matches finished ESPN matches to coffee replay recordings", () => {
