@@ -27,18 +27,20 @@ test("allows the observed JRS 123kq.live HLS CDN only in the decoded-JRS validat
   assert.equal(api.isAllowedJrsDecodedMedia("https://newtc-qynamipull857xyz.123kq.live/live/index.ts"), false);
 });
 
-function loadPlugin(settings = {}) {
+function loadPlugin(settings = {}, httpRequest = async () => ({ status: 200, body: "" })) {
   const context = {
     module: { exports: {} },
     host: {
       error: (code, message) => Object.assign(new Error(message), { code }),
-      http: { request: async () => ({ status: 200, body: "" }) },
+      http: { request: httpRequest },
       settings,
       log: () => {}
     }
   };
   vm.runInNewContext(pluginSource, context, { filename: "football-live-main.js" });
-  return context.module.exports.__test;
+  const api = context.module.exports.__test;
+  api.getMatches = context.module.exports.getMatches;
+  return api;
 }
 
 test("builds the embedded team map from the centralized JSON without drift", () => {
@@ -897,4 +899,18 @@ test("matches finished ESPN matches to coffee replay recordings", () => {
   const live = api.matchLiveEvent({ ...espn, status: "live" }, matches,
     { jrs: false, source88: false, migu: false, xixi: false, kafei: true });
   assert.equal(live.matched, false);
+});
+
+test("manual finished-match refresh bypasses the cached coffee replay index", async () => {
+  const requests = [];
+  const api = loadPlugin({}, async ({ url }) => {
+    requests.push(url);
+    return { status: 200, body: JSON.stringify({ code: 200, data: [] }) };
+  });
+  await api.getMatches({ protocol: 1, date: "2026-12-27", status: "finished" });
+  assert.equal(requests.length, 1);
+  await api.getMatches({ protocol: 1, date: "2026-12-27", status: "finished" });
+  assert.equal(requests.length, 1, "normal entry should reuse the 10-minute index cache");
+  await api.getMatches({ protocol: 1, date: "2026-12-27", status: "finished", forceRefresh: true });
+  assert.equal(requests.length, 2, "manual refresh must fetch the replay index again");
 });
