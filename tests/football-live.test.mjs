@@ -12,7 +12,7 @@ const teamMapGeneratorPath = fileURLToPath(new URL("../scripts/build-football-te
 const teamMapData = JSON.parse(readFileSync(teamMapPath, "utf8"));
 const pluginSource = readFileSync(pluginPath, "utf8").replace(
   "export default {",
-  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isAllowedJrsDecodedMedia, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent, localizedLiveMatchInfo, localizeTeamsPayload, findKafeiReplayMatch, getMatches },"
+  "module.exports = { __test: { LIVE_MESSAGES, liveMessages, targetListRows, parseMatches, normalizeTeamName, sameTeamName, teamChineseName, find88SourceMatch, stableLineFingerprint, lineEpisodeId, isAllowedMediaHost, isAllowedJrsDecodedMedia, isPotentiallyPlayableLink, extract88PlayerMedia, leagueForMatch, standardLeagueId, build88LeagueMapping, validSourceMatchId, apiLeagueCategories, mergeApiMatchSnapshot, sameTeamNameInCompetition, teamAgeGroup, leagueAgeGroup, explicit88SourceId, jrsChannelLines, playerPageInfo, matchStatusRank, sortMatchesByStatus, sourceMode, jrsParseIndex, jrsFindMatch, scoreLeagues, sourceProvidersEnabled, matchLiveEvent, localizedLiveMatchInfo, localizeTeamsPayload, findKafeiReplayMatch },"
 );
 
 
@@ -38,7 +38,9 @@ function loadPlugin(settings = {}, httpRequest = async () => ({ status: 200, bod
     }
   };
   vm.runInNewContext(pluginSource, context, { filename: "football-live-main.js" });
-  return context.module.exports.__test;
+  const api = context.module.exports.__test;
+  api.getMatches = context.module.exports.getMatches;
+  return api;
 }
 
 test("builds the embedded team map from the centralized JSON without drift", () => {
