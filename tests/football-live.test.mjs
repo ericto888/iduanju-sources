@@ -904,6 +904,27 @@ test("forceRefresh bypasses the cached finished replay index", async () => {
   assert.equal(requests, 2, "manual forceRefresh should request a fresh replay index");
 });
 
+test("forceRefresh bypasses cached live-provider match indexes", async () => {
+  let requests = 0;
+  const api = loadPlugin({}, async () => {
+    requests += 1;
+    return { status: 200, body: "" };
+  });
+  const request = {
+    protocol: 1, date: "2026-12-27", status: "finished", liveFallback: true
+  };
+
+  await api.getMatches(request);
+  const firstRequestCount = requests;
+  assert.ok(firstRequestCount > 0, "initial lookup should request live indexes");
+
+  await api.getMatches(request);
+  assert.equal(requests, firstRequestCount, "ordinary lookup should reuse live index caches");
+
+  await api.getMatches({ ...request, forceRefresh: true });
+  assert.ok(requests > firstRequestCount, "forceRefresh should reload live-provider indexes");
+});
+
 test("uses live provider discovery instead of coffee recordings during post-match grace", async () => {
   const requests = [];
   const api = loadPlugin({}, async (request) => {
